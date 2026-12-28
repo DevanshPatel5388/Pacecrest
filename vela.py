@@ -1,226 +1,272 @@
-from pathlib import Path
-from projects import Projects
-from desktop import Desktop
-from quick import quick_actions
-from PySide6.QtCore import QStandardPaths, QUrl
+"""Vela: starts the app and connects the pages, the services and the notch."""
 import base64
-from glass import acrylic, Glass, reveal, fade_page
-from windows import PasteKey, excluded
-from PySide6.QtCore import QPoint
-from PySide6.QtWidgets import QCheckBox, QComboBox, QSlider
-from PySide6.QtCore import Qt, QMimeData, QSize
-from PySide6.QtGui import QIcon, QPixmap, QImage
-from PySide6.QtWidgets import (QApplication, QPushButton, QWidget, QVBoxLayout,
-    QHBoxLayout, QLabel, QTabWidget, QLineEdit, QListWidget, QListWidgetItem,
-    QListView, QAbstractItemView, QFrame)
-from history import History, Clip
-from lastplayed import LastPlayed
-from media import MediaWorker
-from project_store import protect
-from notch import Trigger, IDLE_SIZE
-from extras import extras
+import time
+import uuid
+from pathlib import Path
 
-STYLE = """
-* {color:#eff4ff; font:14px 'Segoe UI';}
-QFrame#panel {background:#0b1229; border:2px solid #687cdb; border-radius:20px;}
-QPushButton,QLineEdit,QPlainTextEdit,QListWidget {background:#172341;
- border:1px solid #344877; padding:7px; border-radius:10px;}
-QPushButton:hover,QListWidget::item:hover {background:#253960;}
-QPushButton:disabled {color:#7987a5;}
-QTabWidget::pane {border:0;}
-QTabBar::tab {padding:8px 10px; border-radius:13px;}
-QTabBar::tab:selected,QPushButton:checked,QPushButton#next:enabled {
- background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #7237be,stop:1 #086ea7);}
-QListWidget::item:selected {background:#425693;}
-QCheckBox,QComboBox,QComboBox QAbstractItemView {background:#172341;padding:6px;}
-QPushButton {padding:7px 11px; border-radius:8px; background:#1c2945; border:1px solid #354362;}
-QPushButton:pressed {background:#405084;}
-QLineEdit:focus,QPlainTextEdit:focus {border:1px solid #8c9eff;}
-QListWidget {background:rgba(7,15,34,140);border:1px solid #2c3856;}
-QListWidget::item {padding:5px; border-radius:7px;}
-QListWidget#recipes::item {background:#192742; margin:3px; padding:7px;}
-QListWidget#recipes::item:selected {background:#324775; border:1px solid #82aaff;}
-QTabBar::tab {padding:9px 10px; color:#becbe1;}
-QTabBar::tab:selected {color:white; background:#304679; border-radius:9px;}
-QTabBar::tab:hover:!selected {background:#23314d;}
-QComboBox {border:1px solid #354564; border-radius:8px; padding:7px;}
-QPushButton#primary {background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #654ac9,stop:1 #146ac3);font-weight:600;}
-QPushButton#primary:hover {background:#556bdd;}
-QLabel#hint {color:#a7bce1; font-size:13px;}
-"""
+from PySide6.QtCore import QMimeData, QPoint, QStandardPaths, Qt, QUrl
+from PySide6.QtGui import QIcon, QImage, QPixmap
+from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QHBoxLayout, QLabel, QListWidgetItem,
+                               QWidget)
+
+from desktop import Desktop
+from extras import extras
+from history import Clip, History
+from project_store import protect
+from projects import Projects
+from quick import quick_actions
+from services.agenda import Agenda
+from services.camera import Camera
+from services.lastplayed import LastPlayed
+from services.media import MediaWorker
+from ui.clipboard import ClipboardPage
+from ui.elements import GREEN, WHITE, Button, Glide, IconButton, TabBar
+from ui.home import HomePage
+from ui.notch import Notch
+from ui.pages import Pages
+from ui.physics import clock
+from ui.settings import SettingsPage
+from ui.style import STYLE
+from utilities import Shelf
+from windows import PasteKey, excluded
+
+HEADER, FOOTER, SIDE = 46, 30, 24
+HEIGHTS = {"Home": 232, "Clipboard": 292, "Shelf": 372, "Snippets": 372, "Projects": 440,
+           "Tools": 412, "Actions": 372, "Settings": 428}
 
 
 class Vela(QWidget):
+    """The open content of the notch, and the place where features meet."""
+
     def __init__(self):
-        super().__init__(None, Qt.Popup | Qt.FramelessWindowHint)
-        self.setAttribute(Qt.WA_TranslucentBackground)
-        self.setAttribute(Qt.WA_NoMouseReplay)
-        self.setFixedSize(604, 506)
+        super().__init__()
         self.history = History()
+        self.pins = self.history.pins
         self.cb = QApplication.clipboard()
-        self.star = Trigger(self)
+        self.visible_clips = []
         icon = QPixmap()
         icon.loadFromData(base64.b64decode(Path(__file__).with_name("icon.b64").read_bytes()), "ICO")
         if not icon.isNull():
             QApplication.setWindowIcon(QIcon(icon))
-        self.star.setCursor(Qt.PointingHandCursor)
-        self.star.setObjectName("star")
-        self.star.setAccessibleName("Open Vela")
-        self.star.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
-        self.star.setAttribute(Qt.WA_TranslucentBackground)
-        self.star.setFixedSize(IDLE_SIZE)
-        self.star.clicked.connect(self.open_panel)
-        self.place()
-        QApplication.primaryScreen().availableGeometryChanged.connect(self.place)
-        self.star.show()
-        self.star.setToolTip("Vela • click to open or drop files here")
+        self.windows = QApplication.platformName() == "windows"
+        folder = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)) / "Vela"
+        self.media = None
+        self.memory = LastPlayed(folder / "lastplayed.dat", protect) if self.windows else None
+        self.agenda = Agenda(folder / "agenda.dat" if self.windows else None, protect, self)
+        self.camera = Camera(self)
+        self.region = None
 
-        frame = self.glass = Glass()
-        frame.setObjectName("panel")
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(frame)
-        body = QVBoxLayout(frame)
-        body.setContentsMargins(18, 12, 18, 12)
-        top = QHBoxLayout()
-        top.addWidget(QLabel("<span style='font-size:19px;color:#b1bfff'>✦</span>  <b style='font-size:18px'>Vela</b>"))
-        top.addStretch()
-        self.capture = QPushButton("Enable capture")
-        self.capture.setCheckable(True)
-        self.capture.toggled.connect(self.mode)
-        snip = QPushButton("Snip")
-        snip.clicked.connect(self.snip)
-        top.addWidget(snip)
-        top.addWidget(self.capture)
-        quit_button = QPushButton("Exit")
-        quit_button.clicked.connect(QApplication.quit)
-        self.undo = QPushButton("Undo clear")
-        self.undo.hide()
-        self.undo.clicked.connect(self.undo_clear)
-        top.addWidget(self.undo)
-        body.addLayout(top)
-        self.tabs = QTabWidget()
-        body.addWidget(self.tabs)
-        page = QWidget()
-        self.tabs.addTab(page, "Clipboard")
-        layout = QVBoxLayout(page)
-        self.search = QLineEdit()
-        self.search.setPlaceholderText("Search copied text or type Image")
-        self.search.textChanged.connect(self.refresh)
-        filters = QHBoxLayout()
-        filters.addWidget(self.search)
-        self.kind = QComboBox()
-        self.kind.addItems(["All", "Images", "Text", "Pinned", "Queue"])
-        self.kind.currentIndexChanged.connect(self.change_filter)
-        delete = QPushButton("Remove")
-        delete.clicked.connect(self.remove_clips)
-        filters.addWidget(delete)
-        filters.addWidget(self.kind)
-        layout.addLayout(filters)
-        self.pins = self.history.pins
-        self.cards = QListWidget()
-        self.cards.setViewMode(QListView.IconMode)
-        self.cards.setMovement(QListView.Static)
-        self.cards.setResizeMode(QListView.Adjust)
-        self.cards.setSelectionMode(QAbstractItemView.NoSelection)
-        self.cards.setGridSize(QSize(170, 121))
-        self.cards.setIconSize(QSize(148, 90))
-        self.cards.itemClicked.connect(self.toggle)
-        layout.addWidget(self.cards)
-        row = QHBoxLayout()
-        layout.addLayout(row)
-        self.enqueue = QPushButton()
-        self.enqueue.clicked.connect(self.prepare)
-        self.next = QPushButton()
-        self.next.setObjectName("next")
-        self.next.clicked.connect(self.advance)
-        clear = QPushButton("Clear history")
-        clear.clicked.connect(self.clear)
-        pin = QPushButton("Pin / unpin")
-        pin.clicked.connect(self.pin)
-        for button in (self.enqueue, self.next, pin, clear):
-            row.addWidget(button)
-        self.status = QLabel()
-        self.status.setTextFormat(Qt.PlainText)
-        self.status.setWordWrap(True)
-        self.status.setObjectName("hint")
-        body.addWidget(self.status)
+        self.tabs = Pages()
+        self.build_frame()
+        self.home = HomePage(self.agenda, self.camera)
+        self.tabs.addTab(self.home, "Home")
+        self.notch = Notch(self)
+        self.glass = self.notch.glass
+        self.build_clipboard()
         extras(self.tabs, self.cb, self.write, self.history, self.status, self.offer_undo)
         self.projects = Projects(self)
         self.tabs.addTab(self.projects, "Projects")
         self.tabs.addTab(quick_actions(self), "Actions")
-        settings = QWidget()
-        self.tabs.addTab(settings, "Settings")
-        form = QVBoxLayout(settings)
-        themes = QComboBox()
-        themes.addItems(["Aurora", "Glacier", "Ember"])
-        themes.currentIndexChanged.connect(self.set_theme)
-        form.addWidget(themes)
-        form.addWidget(QLabel("Glass opacity"))
-        opacity = QSlider(Qt.Horizontal)
-        opacity.setRange(175, 255)
-        opacity.setValue(frame.alpha)
-        opacity.valueChanged.connect(self.set_alpha)
-        form.addWidget(opacity)
-        self.reduce = QCheckBox("Reduce motion")
-        effects = QHBoxLayout()
-        effects.addWidget(self.reduce)
-        self.blur = QCheckBox("Windows acrylic")
-        self.blur.setChecked(True)
-        self.blur.toggled.connect(self.apply_blur)
-        effects.addWidget(self.blur)
-        effects.addWidget(quit_button)
-        form.addLayout(effects)
-        self.key = PasteKey(self)
-        QApplication.instance().installNativeEventFilter(self.key)
-        self.shortcut = QCheckBox("Ctrl+Alt+F8 • paste next into the active window")
-        self.shortcut.clicked.connect(self.hotkey)
-        form.addWidget(self.shortcut)
-        form.addWidget(QLabel("Skip these Windows apps during capture and shortcut paste"))
-        self.exclusions = QLineEdit("keepass.exe, keepassxc.exe, 1password.exe, bitwarden.exe")
-        form.addWidget(self.exclusions)
-        self.player = QCheckBox("Show media player on the notch")
-        self.player.setChecked(True)
-        form.addWidget(self.player)
-        self.desktop = Desktop(self, form, themes, opacity)
-        self.place()
-        self.media = None
-        self.memory = None
-        if QApplication.platformName() == "windows":
-            folder = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation))
-            self.memory = LastPlayed(folder / "Vela" / "lastplayed.dat", protect)
-        self.player.toggled.connect(self.set_player)
+        self.build_settings()
+        for name in ("Home", "Clipboard", "Shelf", "Snippets", "Projects", "Tools", "Actions"):
+            self.bar.add(name)
+        self.tabs.currentChanged.connect(self.page_changed)
+        self.page_changed("Home")
+        self.bar.chosen.connect(self.open_page)
+        for area in self.findChildren(QAbstractScrollArea):
+            if area is not self.cards:
+                area.glide = Glide(area)
+
+        self.home.player.command.connect(self.notch.request)
+        self.home.snip.clicked.connect(self.snip)
+        self.home.read_text.clicked.connect(self.read_screen)
+        self.home.add_calendar.connect(lambda: self.open_page("Settings"))
+        self.camera.failed.connect(self.status.setText)
+        self.agenda.failed.connect(self.status.setText)
+        if self.windows:
+            self.agenda.restore()
+            self.calendar.setText(self.agenda.source)
+        app = QApplication.instance()
+        app.aboutToQuit.connect(self.shut_down)
         self.set_player(self.player.isChecked())
-        QApplication.instance().aboutToQuit.connect(self.stop_media)
-        form.addStretch()
-        self.tabs.currentChanged.connect(lambda i: fade_page(self.tabs.widget(i), not self.reduce.isChecked()))
         self.cb.dataChanged.connect(self.read)
-        self.search.setClearButtonEnabled(True)
-        self.search.setPlaceholderText("Click to copy • Ctrl+click to queue")
-        self.empty = QLabel(self.cards.viewport())
-        self.empty.setAlignment(Qt.AlignCenter)
-        self.empty.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self.empty.setStyleSheet("color:#abbad3;")
         self.mode(False)
         self.key.register_open()
-        self.refresh()
+        self.place()
+        app.primaryScreen().availableGeometryChanged.connect(self.place)
+        self.notch.show()
+
+    # Building
+
+    def build_frame(self):
+        """Header with tabs and shortcuts, footer with the status line."""
+        self.head = QWidget(self)
+        row = QHBoxLayout(self.head)
+        row.setContentsMargins(0, 10, 0, 4)
+        row.setSpacing(4)
+        self.bar = TabBar()
+        row.addWidget(self.bar)
+        row.addStretch()
+        self.time = QLabel()
+        self.time.setObjectName("hint")
+        row.addWidget(self.time)
+        row.addSpacing(6)
+        self.dot = IconButton("record", "Clipboard capture")
+        self.dot.clicked.connect(lambda: self.capture.toggle())
+        cut = IconButton("snip", "Snip")
+        cut.clicked.connect(self.snip)
+        gear = IconButton("settings", "Settings")
+        gear.clicked.connect(lambda: self.open_page("Settings"))
+        for button in (self.dot, cut, gear):
+            row.addWidget(button)
+        self.tabs.setParent(self)
+        self.foot = QWidget(self)
+        line = QHBoxLayout(self.foot)
+        line.setContentsMargins(0, 0, 0, 6)
+        self.status = QLabel()
+        self.status.setTextFormat(Qt.PlainText)
+        self.status.setObjectName("hint")
+        line.addWidget(self.status, 1)
+        self.undo = Button("Undo clear")
+        self.undo.setFixedHeight(24)
+        self.undo.hide()
+        self.undo.clicked.connect(self.undo_clear)
+        line.addWidget(self.undo)
+
+    def build_clipboard(self):
+        page = ClipboardPage(
+            lambda row: self.visible_clips[row] if row < len(self.visible_clips) else None,
+            lambda clip: (self.history.selected.index(clip) + 1 if clip in self.history.selected else 0,
+                          clip in self.pins))
+        self.tabs.addTab(page, "Clipboard")
+        self.search, self.kind, self.cards = page.search, page.kind, page.cards
+        self.capture, self.enqueue, self.next, self.empty = page.capture, page.enqueue, page.next, page.empty
+        self.search.textChanged.connect(self.refresh)
+        self.kind.currentIndexChanged.connect(self.change_filter)
+        self.cards.itemClicked.connect(self.toggle)
+        for button, action in ((page.capture.toggled, self.mode), (page.delete.clicked, self.remove_clips),
+                               (page.enqueue.clicked, self.prepare), (page.next.clicked, self.advance),
+                               (page.clear.clicked, self.clear), (page.pin.clicked, self.pin)):
+            button.connect(action)
+
+    def build_settings(self):
+        page = SettingsPage()
+        self.tabs.addTab(page, "Settings")
+        self.blur, self.reduce, self.player = page.blur, page.reduce, page.player
+        self.live, self.shortcut, self.exclusions = page.live, page.shortcut, page.exclusions
+        self.calendar = page.calendar
+        page.opacity.setValue(self.glass.alpha)
+        page.themes.currentIndexChanged.connect(self.set_theme)
+        page.opacity.valueChanged.connect(self.set_alpha)
+        page.reduce.toggled.connect(lambda on: setattr(clock, "reduced", on))
+        page.blur.toggled.connect(self.set_glass)
+        page.live.toggled.connect(self.notch.set_live)
+        page.player.toggled.connect(self.set_player)
+        page.shortcut.clicked.connect(self.hotkey)
+        page.quit.clicked.connect(QApplication.quit)
+        page.use.clicked.connect(self.use_calendar)
+        self.key = PasteKey(self)
+        QApplication.instance().installNativeEventFilter(self.key)
+        self.desktop = Desktop(self, page.look, page.themes, page.opacity)
+        page.look.addStretch()
+
+    # Notch hooks
+
+    @property
+    def is_open(self):
+        return self.notch.is_open
+
+    def open_height(self):
+        return HEIGHTS[self.tabs.name]
+
+    def resizeEvent(self, event):
+        width, height = self.width() - 2 * SIDE, self.height()
+        self.head.setGeometry(SIDE, 0, width, HEADER)
+        self.tabs.setGeometry(SIDE, HEADER, width, height - HEADER - FOOTER)
+        self.foot.setGeometry(SIDE, height - FOOTER, width, FOOTER)
+
+    def woke(self):
+        """The notch is opening."""
+        self.time.setText(time.strftime("%a %d  %I:%M %p").replace("  0", "  "))
+        self.home.wake()
+
+    def rested(self):
+        """The notch is closing. The camera must be off by the time it has closed."""
+        self.home.rest()
+
+    def dropped(self, data):
+        shelf = self.findChild(Shelf)
+        shelf.collect(data)
+        self.open_page("Shelf")
+        self.status.setText(f"{shelf.count()} files in this shelf collection")
+
+    def show_track(self, track):
+        self.home.player.show_track(track)
+
+    def open_page(self, name):
+        self.tabs.open(name)
+
+    def page_changed(self, name):
+        self.bar.select(name)
+        self.home.rest()
+        self.notch.grow()
+
+    def open_panel(self):
+        self.notch.expand()
+
+    def place(self, *_):
+        """Put the notch at the chosen edge position of the chosen display."""
+        desktop = getattr(self, "desktop", None)
+        screen = desktop.screen() if desktop else QApplication.primaryScreen()
+        if not screen:
+            return
+        area = screen.availableGeometry()
+        anchor = desktop.anchor.currentIndex() if desktop else 0
+        x = [area.center().x(), area.left() + 70, area.right() - 70][anchor]
+        self.notch.place(QPoint(x, area.top()), area)
+
+    # Screen tools
 
     def snip(self):
         from capture import Region
         self.region = Region(self)
+
+    def read_screen(self):
+        """Snip, then read the text in the picture."""
+        self.snip()
+        self.region.saved = self.read_picture
+
+    def read_picture(self):
+        self.open_page("Tools")
+        self.open_panel()
+        self.tabs.page("Tools").scan.click()
 
     def save_capture(self, image):
         if self.write(image) and self.capture.isChecked():
             self.history.add(Clip(f"Image {image.width()}×{image.height()}", image, image.sizeInBytes()))
             self.refresh()
 
+    # Settings
+
     def set_theme(self, index):
         self.glass.theme = index
-        self.glass.update()
+        self.notch.update()
 
     def set_alpha(self, value):
         self.glass.alpha = value
-        self.glass.update()
+        self.notch.update()
+
+    def set_glass(self, on):
+        """Show the desktop through the notch, or keep it solid."""
+        self.glass.enabled = on
+        if self.is_open:
+            self.notch.see(covered=True)
+        self.notch.follow_scenery()
+        self.notch.update()
+
+    def use_calendar(self):
+        self.agenda.set_source(self.calendar.text())
+        self.status.setText("Calendar added" if self.agenda.source else "Calendar removed")
 
     def blocked(self):
         return {part.strip().casefold() for part in self.exclusions.text().split(",") if part.strip()}
@@ -231,6 +277,42 @@ class Vela(QWidget):
             self.status.setText("Shortcut unavailable")
         elif not on:
             self.key.enable(False)
+
+    # Media
+
+    def stop_media(self):
+        """Stop the worker and keep the last track for the next start."""
+        if self.media:
+            self.media.changed.disconnect()
+            self.media.stop()
+            self.media.wait(4000)
+            self.media = None
+            self.notch.send = lambda name, value=0.0: None
+        if self.memory:
+            self.memory.save()
+
+    def set_player(self, on):
+        """Start or stop watching for media. Windows only."""
+        self.stop_media()
+        if not on:
+            self.notch.forget()
+            if self.memory:
+                self.memory.forget()
+        elif self.windows:
+            self.notch.show_track(self.memory.load())
+            self.media = MediaWorker(self)
+            self.media.changed.connect(self.notch.show_track)
+            self.media.changed.connect(self.memory.update)
+            self.media.failed.connect(self.status.setText)
+            self.notch.send = self.media.send
+            self.media.start()
+
+    def shut_down(self):
+        self.camera.stop()
+        self.stop_media()
+        self.agenda.stop()
+
+    # Clipboard
 
     def change_filter(self):
         self.history.selected.clear()
@@ -250,80 +332,11 @@ class Vela(QWidget):
         self.history.selected.clear()
         self.refresh()
 
-    def place(self):
-        desktop = getattr(self, "desktop", None)
-        screen = desktop.screen() if desktop else QApplication.primaryScreen()
-        if not screen:
-            return
-        area = screen.availableGeometry()
-        anchor = desktop.anchor.currentIndex() if desktop else 0
-        center = [area.center().x(), area.left()+70, area.right()-70][anchor]
-        self.place_notch()
-        x = max(area.left(), min(center-self.width()//2, area.right()-self.width()+1))
-        self.move(x, area.top() + self.star.height() + 6)
-
-    def place_notch(self):
-        desktop = getattr(self, "desktop", None)
-        screen = desktop.screen() if desktop else QApplication.primaryScreen()
-        if not screen:
-            return
-        area = screen.availableGeometry()
-        anchor = desktop.anchor.currentIndex() if desktop else 0
-        center = [area.center().x(), area.left()+70, area.right()-70][anchor]
-        width = self.star.width()
-        x = max(area.left(), min(center - width//2, area.right() - width + 1))
-        self.star.move(x, area.top())
-
-    def stop_media(self):
-        """Stop the worker and keep the last track for the next start."""
-        if self.media:
-            self.media.changed.disconnect()
-            self.media.stop()
-            self.media.wait(4000)
-            self.media = None
-            self.star.send = lambda name: None
-        if self.memory:
-            self.memory.save()
-
-    def set_player(self, on):
-        """Start or stop watching for media. Windows only."""
-        self.stop_media()
-        if not on:
-            self.star.forget()
-            if self.memory:
-                self.memory.forget()
-        elif QApplication.platformName() == "windows":
-            self.star.show_track(self.memory.load())
-            self.media = MediaWorker(self)
-            self.media.changed.connect(self.star.show_track)
-            self.media.changed.connect(self.memory.update)
-            self.media.failed.connect(self.status.setText)
-            self.star.send = self.media.send
-            self.media.start()
-
-    def apply_blur(self):
-        active = acrylic(self, self.blur.isChecked())
-        self.blur.setToolTip("Desktop acrylic requested" if active else "Using gradient glass")
-        if self.isVisible() and self.blur.isChecked() and not active:
-            self.status.setText("Using gradient glass • native acrylic unavailable")
-
-    def open_panel(self):
-        self.place()
-        end = self.pos()
-        self.apply_blur()
-        self.show()
-        reveal(self, end - QPoint(0, 18), end, 0 if self.reduce.isChecked() else 230)
-        self.activateWindow()
-
-    def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Escape:
-            reveal(self, self.pos(), self.pos()-QPoint(0, 12), 0 if self.reduce.isChecked() else 125, True)
-        else:
-            super().keyPressEvent(event)
-
     def mode(self, enabled):
         self.refresh()
-        self.star.set_capturing(enabled)
+        self.notch.set_capturing(enabled)
+        self.dot.show_icon("record", GREEN if enabled else WHITE)
+        self.dot.setToolTip("Clipboard capture is on" if enabled else "Clipboard capture is off")
         self.capture.setText("Pause capture" if enabled else "Enable capture")
         self.status.setText("Capturing new text and images • pause before copying secrets"
                             if enabled else "Capture off • enable to collect new copies until exit")
@@ -359,35 +372,33 @@ class Vela(QWidget):
 
     def refresh(self):
         h = self.history
-        scroll = self.cards.verticalScrollBar()
+        scroll = self.cards.horizontalScrollBar()
         position = scroll.value()
-        self.cards.clear()
-        self.visible_clips = []
         self.pins.intersection_update(h.items)
         mode = self.kind.currentText()
+        self.visible_clips = []
         for clip in (h.queue if mode == "Queue" else h.items):
             if mode == "Pinned" and clip not in self.pins:
                 continue
             if mode in ("Images", "Text") and isinstance(clip.value, QImage) != (mode == "Images"):
                 continue
-            if self.search.text().casefold() not in clip.label.casefold():
-                continue
-            self.visible_clips.append(clip)
-            prefix = f"✓ {h.selected.index(clip)+1}  " if clip in h.selected else ""
-            item = QListWidgetItem(prefix + ("★ " if clip in self.pins else "") + clip.label[:80])
+            if self.search.text().casefold() in clip.label.casefold():
+                self.visible_clips.append(clip)
+        self.cards.clear()
+        for clip in self.visible_clips:
+            order = h.selected.index(clip) + 1 if clip in h.selected else 0
+            item = QListWidgetItem()
+            item.setData(Qt.AccessibleTextRole, (f"Selected {order}. " if order else "") + clip.label[:80])
             if isinstance(clip.value, QImage):
                 if not hasattr(clip, "thumbnail"):
-                    thumb = clip.value.scaled(148, 90, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                    thumb = clip.value.scaled(340, 160, Qt.KeepAspectRatio, Qt.SmoothTransformation)
                     clip.thumbnail = QIcon(QPixmap.fromImage(thumb))
-                item.setIcon(clip.thumbnail)
             else:
                 item.setToolTip("Text • " + clip.label[:300])
-            if prefix:
-                from PySide6.QtGui import QColor
-                item.setBackground(QColor("#443986"))
             self.cards.addItem(item)
-        self.empty.setGeometry(0, 10, 516, 92)
-        self.empty.setText("Enable capture, then copy text or an image" if not h.items and not self.capture.isChecked() and mode == "All" else "Copy text or an image to get started" if not h.items and mode == "All" else "No matching clips")
+        fresh = not h.items and mode == "All"
+        self.empty.setText("Enable capture, then copy text or an image" if fresh and not self.capture.isChecked()
+                           else "Copy text or an image to get started" if fresh else "No matching clips")
         self.empty.setVisible(not self.visible_clips)
         scroll.setValue(position)
         self.enqueue.setText(f"Queue {len(h.selected)}")
@@ -420,7 +431,6 @@ class Vela(QWidget):
         elif isinstance(value, str):
             data.setText(value)
 
-        import uuid
         token = uuid.uuid4().bytes
         data.setData("application/x-vela-local", token)
         self.cb.setMimeData(data)
@@ -429,7 +439,7 @@ class Vela(QWidget):
             self.status.setText("Clipboard busy • please retry")
             return False
         self.status.setText("Copied • Ctrl+V in the destination")
-        self.hide()
+        self.notch.collapse()
         return True
 
     def advance(self):
@@ -481,4 +491,3 @@ if __name__ == "__main__":
     app.setStyleSheet(STYLE)
     vela = Vela()
     app.exec()
-

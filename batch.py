@@ -1,8 +1,9 @@
 from pathlib import Path
 from tempfile import mkdtemp
 from PySide6.QtGui import QImageReader
-from PySide6.QtWidgets import QFileDialog, QPushButton, QHBoxLayout
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout
 from PySide6.QtCore import QThread, Signal
+from ui.elements import Button
 
 
 def convert(paths, destination, kind):
@@ -69,7 +70,7 @@ def add_batch(layout, shelf, status):
     QApplication.instance().aboutToQuit.connect(lambda: worker.wait())
     worker.finished.connect(lambda: [b.setEnabled(True) for b in buttons])
     for name in ("Merge PDFs", "Split PDF", "Batch PNG"):
-        button = QPushButton(name)
+        button = Button(name)
         button.clicked.connect(lambda checked=False, action=name: run(action))
         buttons.append(button)
         row.addWidget(button)

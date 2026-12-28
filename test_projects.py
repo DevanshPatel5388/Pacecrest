@@ -28,7 +28,7 @@ class ProjectTests(unittest.TestCase):
         v.history.queue.clear()
         p.start()
         self.assertEqual(v.history.queue[1].value, "first")
-        v.star.close()
+        v.notch.close()
         v.close()
 
     def test_images(self):

@@ -4,6 +4,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 from PySide6.QtCore import QMimeData, QUrl, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
+from ui.physics import clock
 from vela import Vela, STYLE
 from utilities import Shelf
 
@@ -16,28 +17,32 @@ class Features(unittest.TestCase):
 
     def setUp(self):
         self.v = Vela()
-        self.v.star.click()
+        self.v.notch.click()
+        clock.settle()
 
     def tearDown(self):
-        self.v.hide()
-        self.v.star.close()
+        self.v.notch.close()
         self.v.deleteLater()
         self.app.processEvents()
 
     def test_glass(self):
         v = self.v
-        QTest.qWait(250)
-        self.assertEqual(v.y(), QApplication.primaryScreen().availableGeometry().top()+38)
-        for i in range(5):
-            v.tabs.setCurrentIndex(i)
-            QTest.qWait(180)
-            self.assertFalse(v.grab().isNull())
+        top = QApplication.primaryScreen().availableGeometry().top()
+        self.assertEqual(v.notch.y(), top)
+        for name in list(v.tabs.items):
+            v.open_page(name)
+            clock.settle()
+            self.assertAlmostEqual(v.notch.h.value, v.open_height(), delta=1)
+            self.assertTrue(v.tabs.page(name).isVisible())
+            self.assertFalse(v.notch.grab().isNull())
         v.set_alpha(180)
         v.set_theme(2)
         self.assertEqual(v.glass.alpha, 180)
-        QTest.keyClick(v, Qt.Key_Escape)
-        QTest.qWait(180)
+        QTest.keyClick(v.notch, Qt.Key_Escape)
+        clock.settle()
+        self.assertFalse(v.is_open)
         self.assertFalse(v.isVisible())
+        self.assertLess(v.notch.width(), 260)  # At rest the window covers only the notch.
 
     def test_shelf(self):
         shelf = self.v.findChild(Shelf)

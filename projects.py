@@ -1,10 +1,11 @@
 from pathlib import Path
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QComboBox, QPushButton,
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
     QLineEdit, QListWidget, QListWidgetItem, QFileDialog, QInputDialog)
 from PySide6.QtGui import QImage, QIcon, QPixmap
 from PySide6.QtCore import Qt, QSize
 from project_store import decode, save_project, load_project, export_notes
 from utilities import Shelf
+from ui.elements import Button, Choice
 
 
 class Projects(QWidget):
@@ -13,13 +14,15 @@ class Projects(QWidget):
         self.panel = panel
         self.groups = {"Research": []}
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 2, 0, 0)
+        layout.setSpacing(8)
 
         def row(*parts):
             line = QHBoxLayout()
             for part in parts:
                 if isinstance(part, tuple):
                     label, action = part
-                    part = QPushButton(label)
+                    part = Button(label)
                     if label == "Start queue":
                         part.setObjectName("primary")
                     if label in ("↑", "↓"):
@@ -28,7 +31,7 @@ class Projects(QWidget):
                 line.addWidget(part)
             layout.addLayout(line)
 
-        self.combo = QComboBox()
+        self.combo = Choice()
         self.combo.addItem("Research")
         self.combo.currentTextChanged.connect(self.render)
         row(self.combo, ("New", self.new), ("Open", self.open_saved),
@@ -147,7 +150,7 @@ class Projects(QWidget):
             self.panel.history.selected.clear()
             self.panel.search.clear()
             self.panel.kind.setCurrentText("Queue")
-            self.panel.tabs.setCurrentIndex(0)
+            self.panel.open_page("Clipboard")
             self.panel.refresh()
             self.panel.status.setText("Recipe ready • Copy next or use your enabled shortcut")
 

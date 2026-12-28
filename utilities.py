@@ -1,8 +1,9 @@
 from pathlib import Path
 from PySide6.QtCore import QMimeData, QUrl, Qt, QProcess, QBuffer, QIODevice
 from PySide6.QtGui import QDrag, QImage
-from PySide6.QtWidgets import (QListWidget, QAbstractItemView, QPushButton,
-    QPlainTextEdit, QComboBox, QHBoxLayout, QLineEdit, QInputDialog, QFileDialog)
+from PySide6.QtWidgets import (QListWidget, QListView, QAbstractItemView,
+    QPlainTextEdit, QHBoxLayout, QLineEdit, QInputDialog, QFileDialog)
+from ui.elements import Button, FileTile
 
 
 class Shelf(QListWidget):
@@ -11,6 +12,12 @@ class Shelf(QListWidget):
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.setDragDropMode(QAbstractItemView.DragDrop)
         self.setDefaultDropAction(Qt.CopyAction)
+        self.setFlow(QListView.LeftToRight)
+        self.setWrapping(True)
+        self.setResizeMode(QListView.Adjust)
+        self.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.setMouseTracking(True)
+        self.setItemDelegate(FileTile(self))
 
     def dragEnterEvent(self, event):
         if event.mimeData().hasUrls():
@@ -93,13 +100,14 @@ def tools(layout, clipboard, write, status):
 
     row = QHBoxLayout()
     layout.addLayout(row)
-    scan = QPushButton("Extract text")
+    scan = Button("Extract text")
     scan.clicked.connect(recognize)
     row.addWidget(scan)
-    copy = QPushButton("Copy result")
+    copy = Button("Copy result")
     copy.clicked.connect(lambda: result.toPlainText() and write(result.toPlainText()))
     row.addWidget(copy)
-    save = QPushButton("Export image…")
+    save = Button("Export image…")
     save.clicked.connect(export)
     row.addWidget(save)
     layout.addWidget(result, 1)
+    return scan

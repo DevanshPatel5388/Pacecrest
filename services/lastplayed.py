@@ -9,7 +9,7 @@ from urllib.parse import quote, quote_plus
 
 from PySide6.QtCore import QIODevice, QSaveFile
 
-from media import Track
+from services.media import Track
 
 
 class LastPlayed:

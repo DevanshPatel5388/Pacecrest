@@ -1,26 +1,36 @@
 from utilities import Shelf, tools
 from batch import add_batch
-from PySide6.QtWidgets import QHBoxLayout, QComboBox, QLineEdit
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit
 from PySide6.QtCore import QMimeData, QUrl, Qt
-from PySide6.QtWidgets import (QWidget, QVBoxLayout, QPushButton, QListWidget,
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QListWidget,
                                QPlainTextEdit, QLabel, QAbstractItemView)
 from pathlib import Path
+from ui.elements import Button, Choice
 
 
 def extras(tabs, clipboard, write, history, status, offer_undo):
     def page(name):
         widget = QWidget()
         tabs.addTab(widget, name)
-        return QVBoxLayout(widget)
+        column = QVBoxLayout(widget)
+        column.setContentsMargins(0, 2, 0, 0)
+        column.setSpacing(8)
+        return column
 
-    def button(label, action):
-        b = QPushButton(label)
-        b.clicked.connect(action)
-        layout.addWidget(b)
+    def buttons(*pairs):
+        line = QHBoxLayout()
+        line.setSpacing(8)
+        for label, action in pairs:
+            b = Button(label)
+            b.clicked.connect(action)
+            line.addWidget(b)
+        line.addStretch()
+        layout.addLayout(line)
 
     layout = page("Shelf")
-    layout.addWidget(QLabel("Drop files here • Ctrl-click to select several • drag out to copy"))
-    groups = QComboBox()
+    hint = QLabel("Drop files here • Ctrl-click to select several • drag out to copy")
+    hint.setObjectName("hint")
+    groups = Choice()
     groups.addItem("Inbox")
     name = QLineEdit()
     name.setPlaceholderText("New collection")
@@ -28,8 +38,10 @@ def extras(tabs, clipboard, write, history, status, offer_undo):
     layout.addLayout(row)
     row.addWidget(groups)
     row.addWidget(name)
-    add = QPushButton("+")
+    add = Button("+")
     row.addWidget(add)
+    row.addStretch()
+    row.addWidget(hint)
     files = Shelf()
     layout.addWidget(files)
     folders = {}
@@ -75,22 +87,22 @@ def extras(tabs, clipboard, write, history, status, offer_undo):
         data.setUrls([QUrl.fromLocalFile(p) for p in paths])
         write(data)
 
+    line = QHBoxLayout()
+    layout.addLayout(line)
     for pair in [
         [("Add copied files", lambda: files.collect(clipboard.mimeData())), ("Copy selected files", send_files)],
         [("Copy paths", lambda: files.paths() and write(chr(10).join(files.paths()))), ("Clear shelf", lambda: clear_list(files))]
     ]:
-        line = QHBoxLayout()
         for label, callback in pair:
-            control = QPushButton(label)
+            control = Button(label)
             control.clicked.connect(callback)
             line.addWidget(control)
-        layout.addLayout(line)
     add_batch(layout, files, status)
 
     layout = page("Snippets")
     notes = QListWidget()
     entry = QPlainTextEdit()
-    entry.setPlaceholderText("Reusable text • kept until exit")
+    entry.setPlaceholderText("Reusable text")
     layout.addWidget(notes)
     layout.addWidget(entry)
 
@@ -99,9 +111,10 @@ def extras(tabs, clipboard, write, history, status, offer_undo):
             notes.addItem(entry.toPlainText())
             entry.clear()
 
-    button("Save snippet", save)
-    button("Copy selected snippet", lambda: notes.currentItem() and write(notes.currentItem().text()))
-    button("Clear snippets", lambda: clear_list(notes))
+    entry.setFixedHeight(84)
+    buttons(("Save snippet", save),
+            ("Copy selected snippet", lambda: notes.currentItem() and write(notes.currentItem().text())),
+            ("Clear snippets", lambda: clear_list(notes)))
 
     from PySide6.QtWidgets import QApplication
     if QApplication.platformName() == "windows":
@@ -182,7 +195,6 @@ def extras(tabs, clipboard, write, history, status, offer_undo):
             write(image.scaled(1200, 1200, Qt.KeepAspectRatio, Qt.SmoothTransformation)
                   if max(image.width(), image.height()) > 1200 else image)
 
-    button("Copy as plain text", plain)
-    button("Join selected text cards with new lines", merge)
-    button("Fit clipboard image within 1200 × 1200", resize)
-    tools(layout, clipboard, write, status)
+    buttons(("Copy as plain text", plain), ("Join selected text cards with new lines", merge),
+            ("Fit clipboard image within 1200 × 1200", resize))
+    tabs.page("Tools").scan = tools(layout, clipboard, write, status)

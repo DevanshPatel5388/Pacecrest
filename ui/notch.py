@@ -1,0 +1,420 @@
+"""The notch: one window that rests at the screen edge and springs open into the panel."""
+from dataclasses import replace
+
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPixmap
+from PySide6.QtWidgets import QApplication, QWidget
+
+import windows
+from services import volume
+from services.lastplayed import search_link
+from ui.elements import GREEN, Crossfade
+from ui.material import Glass
+from ui.pages import picture
+from ui.physics import FADE, SHAPE, Value, clock, rubber
+from ui.player import CompactPlayer
+
+RESTING = (190, 32, 14)   # width, height, corner radius
+PLAYING = (430, 52, 20)
+OPEN_RADIUS = 32
+OPEN_WIDTH = 860
+EAR = 10                  # flare where the notch meets the screen edge
+MARGIN = 46               # room around the open notch for its shadow and overshoot
+
+
+class Notch(QWidget):
+    """Owns the shape, the glass and the change between closed and open.
+
+    panel is the open content. It needs open_height() and three hooks: woke(), rested()
+    and dropped(mime data).
+    """
+
+    def __init__(self, panel):
+        super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+                         | Qt.NoDropShadowWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
+        self.setAcceptDrops(True)
+        self.setMouseTracking(True)
+        self.setAccessibleName("Vela")
+        self.setToolTip("Vela \u2022 click to open or drop files here")
+        self.panel = panel
+        self.glass = Glass()
+        self.is_open = False
+        self.track = None
+        self.last = None
+        self.capturing = False
+        self.live = False
+        self.still = None              # finished glass, kept while nothing moves
+        self.home = QPoint(0, 0)       # top centre of the notch on the screen
+        self.limits = QRect(0, 0, 1280, 720)
+        self.previous = None           # window to return the keyboard to
+        self.grip = None               # where a pull started
+        self.pulled = 0.0
+        self.send = lambda name, value=0.0: None
+        self.reopen = lambda track: QDesktopServices.openUrl(QUrl(search_link(track)))
+        self.look = self.photograph
+
+        width, height, radius = RESTING
+        self.w, self.h = Value(self, width, SHAPE, 1.0, .05), Value(self, height, SHAPE, 1.0, .05)
+        self.x_ = Value(self, 0, SHAPE, 1.0, .05)
+        self.radius = Value(self, radius, SHAPE, 1.0, .05)
+        self.amount = Value(self, 0, FADE)
+
+        self.view = QWidget(self)      # clips the content to the moving shape
+        self.compact = CompactPlayer()
+        self.compact.setParent(self.view)
+        self.compact.setFixedSize(PLAYING[0], PLAYING[1])
+        self.compact.command.connect(self.request)
+        self.compact.hide()
+        panel.setParent(self.view)
+        panel.hide()
+        self.veil = Crossfade(self.view, grow=0.92)
+        self.watch = QTimer(self)
+        self.watch.timeout.connect(self.check)
+        self.scenery = QTimer(self)
+        self.scenery.setInterval(400)
+        self.scenery.timeout.connect(self.see_again)
+
+    # Shape and place
+
+    def closed_shape(self):
+        return PLAYING if self.track else RESTING
+
+    def open_size(self):
+        return min(OPEN_WIDTH, self.limits.width() - 24), self.panel.open_height()
+
+    def centre_for(self, width):
+        """Keep the notch inside the screen when it sits near a corner."""
+        half = width / 2 + EAR
+        return min(max(self.home.x(), self.limits.left() + half), self.limits.right() + 1 - half)
+
+    def place(self, home, limits):
+        """@param home top centre in screen coordinates. @param limits usable screen area."""
+        self.home, self.limits = home, limits
+        self.reshape(jump=True)
+
+    def reshape(self, jump=False, hover=False):
+        """Send the shape to where the current state wants it."""
+        if self.is_open:
+            width, height = self.open_size()
+            radius, glass = OPEN_RADIUS, 1
+            self.panel.setFixedSize(width, height)
+        else:
+            width, height, radius = self.closed_shape()
+            glass = 0
+            if hover:
+                width, height = width + 12, height + 4
+        for value, target in ((self.w, width), (self.h, height), (self.radius, radius),
+                              (self.x_, self.centre_for(width)), (self.amount, glass)):
+            value.jump(target) if jump else value.to(target)
+        self.stretch_canvas()
+        self.on_frame()
+
+    def stretch_canvas(self):
+        """Size the window for everything the motion may touch, and no more at rest."""
+        width, height, _ = self.closed_shape()
+        moving = self.is_open or self.amount.value > .01 or self.w.value > PLAYING[0] + 30
+        if moving:
+            width, height = max(width, self.open_size()[0]), max(self.open_size()[1], self.h.value) + MARGIN
+            side = MARGIN
+        else:
+            width = max(width, PLAYING[0]) if self.w in clock.active.values() or self.w.value > width else width
+            height, side = max(height, self.h.value) + 14, EAR + 10
+        left = min(self.centre_for(width), self.x_.value) - width / 2 - side
+        right = max(self.centre_for(width), self.x_.value) + width / 2 + side
+        box = QRect(int(left), self.home.y(), int(right - left) + 1, int(height) + 1)
+        if box != self.geometry():
+            self.setGeometry(box)
+
+    def shape_rect(self):
+        """The notch outline in widget coordinates."""
+        return QRectF(self.x_.value - self.w.value / 2 - self.x(), 0, self.w.value, self.h.value)
+
+    def on_frame(self):
+        r = self.shape_rect().toRect()
+        self.view.setGeometry(r)
+        for child in (self.compact, self.panel):
+            child.move((r.width() - child.width()) // 2, 0)
+        self.veil.setGeometry(self.view.rect())
+        self.veil.corner = max(0.0, self.radius.value)
+        if not self.is_open and not self.moving():
+            self.stretch_canvas()
+            self.view.setGeometry(self.shape_rect().toRect())
+        self.update()
+
+    def moving(self):
+        return any(id(v) in clock.active for v in (self.w, self.h, self.x_, self.amount))
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        r = self.shape_rect()
+        if self.moving():
+            self.still = None
+            self.paint_glass(p, r)
+        else:  # At rest the glass is drawn once and reused while elements animate on it.
+            ratio = self.devicePixelRatioF()
+            key = (r.getRect(), self.radius.value, self.glass.look(), self.pos(), self.size(), ratio)
+            if not self.still or self.still[0] != key:
+                shot = QPixmap(self.size() * ratio)
+                shot.setDevicePixelRatio(ratio)
+                shot.fill(Qt.transparent)
+                layer = QPainter(shot)
+                self.paint_glass(layer, r)
+                layer.end()
+                self.still = (key, shot)
+            p.drawPixmap(0, 0, self.still[1])
+        if self.capturing and not self.is_open:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(GREEN))
+            p.drawEllipse(QRectF(r.right() - 13, 7, 6, 6))
+
+    def paint_glass(self, p, r):
+        self.glass.paint(p, r, self.radius.value, EAR, min(1.0, max(0.0, self.amount.value)), self.pos())
+
+    # Backdrop
+
+    def photograph(self, area):
+        """Return the desktop pixels behind area."""
+        screen = QApplication.screenAt(area.center()) or QApplication.primaryScreen()
+        if QApplication.platformName() == "offscreen":
+            return None
+        origin = screen.geometry().topLeft()
+        return screen.grabWindow(0, area.x() - origin.x(), area.y() - origin.y(),
+                                 area.width(), area.height()).toImage()
+
+    def backdrop_area(self):
+        width, height = self.open_size()
+        centre = self.centre_for(width)
+        return QRect(int(centre - width / 2) - 24, self.home.y(), width + 48, 560) & self.limits
+
+    def see(self, covered=True):
+        if not self.glass.enabled:
+            self.glass.see(None, QRect())
+            return
+        area = self.backdrop_area()
+        shape = self.shape_rect().translated(self.pos()).toAlignedRect().adjusted(-EAR, 0, EAR, 2)
+        self.glass.see(self.look(area), area, shape if covered else None)
+
+    def see_again(self):
+        if self.is_open and not self.moving():
+            self.see(covered=False)
+            self.update()
+
+    def set_live(self, on):
+        """Keep the glass up to date while open. Screen pictures then leave Vela out."""
+        self.live = on
+        self.follow_scenery()
+
+    def follow_scenery(self):
+        want = self.live and self.is_open and self.glass.enabled
+        if QApplication.platformName() == "windows":
+            ready = windows.hide_from_capture(int(self.winId()), want)
+            if want and ready:
+                self.scenery.start()
+                return
+        self.scenery.stop()
+
+    # Open and close
+
+    def click(self):
+        self.expand()
+
+    def expand(self, focus=True):
+        """Open the notch."""
+        self.show()
+        if self.is_open:
+            self.activateWindow()
+            return
+        if QApplication.platformName() == "windows":
+            self.previous = windows.foreground()
+            windows.accept_focus(int(self.winId()), True)
+        self.see()
+        old = self.contents()
+        self.is_open = True
+        self.setToolTip("")
+        self.panel.woke()
+        self.reshape()
+        self.swap(old, self.panel, self.compact)
+        self.follow_scenery()
+        self.watch.start(700)
+        if focus:
+            self.raise_()
+            self.activateWindow()
+            self.panel.setFocus()
+
+    def collapse(self, give_back=True):
+        """Close the notch and hand the keyboard back."""
+        if not self.is_open:
+            return
+        self.watch.stop()
+        old = self.contents()
+        self.is_open = False
+        self.follow_scenery()
+        self.panel.rested()
+        self.reshape()
+        self.show_track_tip()
+        self.swap(old, self.compact if self.track else None, self.panel)
+        if QApplication.platformName() == "windows":
+            if give_back and self.isActiveWindow():
+                windows.give_back(self.previous)
+            windows.accept_focus(int(self.winId()), False)
+
+    def contents(self):
+        """A picture of what the notch shows now, even halfway through a change."""
+        if clock.reduced or not self.isVisible():
+            return None
+        for part in (self.veil, self.panel, self.compact):
+            if part.isVisible():
+                return picture(part) if part is not self.veil else part.grab()
+        return None
+
+    def swap(self, old, live, gone):
+        """Blend to other content. It takes clicks once it is fully in place."""
+        self.veil.after = None
+        for part in (self.panel, self.compact):
+            part.hide()
+        if live is not None and not clock.reduced:
+            live.ensurePolished()
+            new = picture(live)
+        else:
+            new = None
+        self.veil.setGeometry(self.view.rect())
+        self.veil.run(old, new, lambda: self.settle(live))
+
+    def settle(self, live):
+        if live is not None:
+            live.show()
+            if live is self.panel and self.isActiveWindow():
+                self.panel.setFocus()
+
+    def grow(self):
+        """Follow a page that needs another height."""
+        if self.is_open:
+            self.reshape()
+
+    # Media
+
+    def request(self, name, value=0.0):
+        """Pass a media command on, or look the song up again if its player was closed."""
+        if name == "toggle" and self.track and not self.track.live:
+            self.reopen(self.track)
+        else:
+            self.send(name, value)
+
+    def show_track(self, track):
+        """Show a live track. Without one, fall back to the last one played."""
+        if track:
+            self.last = replace(track, playing=False, can_previous=False, can_next=False, live=False)
+        else:
+            track = self.last
+        changed = bool(track) != bool(self.track)
+        self.track = track
+        if track:
+            self.compact.show_track(track)
+        self.panel.show_track(track)
+        if self.is_open:
+            return
+        self.show_track_tip()
+        if changed:
+            old = self.contents()
+            self.reshape()
+            self.swap(old, self.compact if track else None, None)
+
+    def show_track_tip(self):
+        t = self.track
+        self.setToolTip(f"{t.title}\n{t.artist}\nScroll to change volume" if t
+                        else "Vela \u2022 click to open or drop files here")
+
+    def forget(self):
+        self.last = None
+        self.show_track(None)
+
+    def set_capturing(self, on):
+        """Show a green dot while clipboard capture is on."""
+        self.capturing = on
+        self.update()
+
+    # Input
+
+    def enterEvent(self, event):
+        if not self.is_open:
+            self.reshape(hover=True)
+
+    def leaveEvent(self, event):
+        if not self.is_open and self.grip is None:
+            self.reshape()
+
+    def mousePressEvent(self, event):
+        if event.button() != Qt.LeftButton:
+            return
+        if self.is_open and not self.shape_rect().contains(event.position()):
+            self.collapse()  # a click on the shadow is a click outside
+            return
+        self.grip, self.pulled = event.globalPosition().y(), 0.0
+
+    def mouseMoveEvent(self, event):
+        """Pull the notch like a rubber sheet: down to open, up to close."""
+        if self.grip is None:
+            return
+        self.pulled = event.globalPosition().y() - self.grip
+        way = min(0.0, self.pulled) if self.is_open else max(0.0, self.pulled)
+        base = self.open_size()[1] if self.is_open else self.closed_shape()[1]
+        self.h.jump(base + rubber(way, 90))
+        self.stretch_canvas()
+        self.on_frame()
+
+    def mouseReleaseEvent(self, event):
+        if self.grip is None:
+            return
+        self.grip = None
+        if not self.is_open and (abs(self.pulled) < 5 or self.pulled > 24):
+            self.expand()
+        elif self.is_open and self.pulled < -36:
+            self.collapse()
+        else:
+            self.reshape()
+
+    def wheelEvent(self, event):
+        if self.track and not self.is_open and event.angleDelta().y():
+            volume.nudge(event.angleDelta().y())
+        event.accept()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_Escape and self.is_open:
+            self.collapse()
+        else:
+            super().keyPressEvent(event)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.ActivationChange and self.is_open and not self.isActiveWindow():
+            QTimer.singleShot(60, self.left)
+
+    def left(self):
+        """Close when the person moved to another program, not to one of Vela's own dialogs."""
+        busy = (QApplication.activeModalWidget() or QApplication.activePopupWidget()
+                or QApplication.activeWindow())
+        if self.is_open and not busy:
+            self.collapse(give_back=False)
+
+    def check(self):
+        """Close a notch that a passing drag opened and nobody used."""
+        if self.is_open and not self.isActiveWindow() and not self.geometry().contains(self.cursor().pos()):
+            self.left()
+
+    def dragEnterEvent(self, event):
+        if any(u.isLocalFile() for u in event.mimeData().urls()):
+            event.setDropAction(Qt.CopyAction)
+            event.accept()
+            if not self.is_open:
+                self.panel.open_page("Shelf")
+                self.expand(focus=False)
+
+    def dragMoveEvent(self, event):
+        event.setDropAction(Qt.CopyAction)
+        event.accept()
+
+    def dropEvent(self, event):
+        self.panel.dropped(event.mimeData())
+        event.setDropAction(Qt.CopyAction)
+        event.accept()

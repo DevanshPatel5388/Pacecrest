@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+import time
+from dataclasses import dataclass, field
 
 
 @dataclass(eq=False)
@@ -6,6 +7,16 @@ class Clip:
     label: str
     value: object
     size: int
+    copied: float = field(default_factory=time.time)
+
+    def about(self):
+        """What it is and how long ago it was copied."""
+        minutes = int((time.time() - self.copied) // 60)
+        age = "just now" if minutes < 1 else f"{minutes} min" if minutes < 60 else f"{minutes // 60} h"
+        kind = "Text" if isinstance(self.value, str) else "File" if hasattr(self.value, "suffix") else "Image"
+        if kind == "Text" and self.value.strip().lower().startswith(("http://", "https://")):
+            kind = "Link"
+        return f"{kind} \u2022 {age}"
 
 
 class History:

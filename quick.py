@@ -1,5 +1,6 @@
 import json
-from PySide6.QtWidgets import QLineEdit, QListWidget, QVBoxLayout, QWidget, QPushButton
+from PySide6.QtWidgets import QLineEdit, QListWidget, QVBoxLayout, QWidget
+from ui.elements import Button
 
 
 def transform(name, text):
@@ -15,6 +16,8 @@ def transform(name, text):
 def quick_actions(panel):
     page = QWidget()
     layout = QVBoxLayout(page)
+    layout.setContentsMargins(0, 2, 0, 0)
+    layout.setSpacing(8)
     query = QLineEdit()
     query.setPlaceholderText("Search actions • Enter to run")
     layout.addWidget(query)
@@ -37,11 +40,11 @@ def quick_actions(panel):
         f"{len(panel.cb.text().split())} words • {len(panel.cb.text())} characters")
     actions["Snip and redact screen"] = panel.snip
     actions["Start current project queue"] = panel.projects.start
-    for button in panel.tabs.widget(3).findChildren(QPushButton):
+    for button in panel.tabs.page("Tools").findChildren(Button):
         if button.text() in ("Copy as plain text", "Fit clipboard image within 1200 × 1200",
                               "Extract text", "Export image…"):
             def tool(b=button):
-                panel.tabs.setCurrentIndex(3)
+                panel.open_page("Tools")
                 b.click()
             actions[button.text()] = tool
 
@@ -57,7 +60,7 @@ def quick_actions(panel):
     query.textChanged.connect(search)
     query.returnPressed.connect(run)
     results.itemActivated.connect(run)
-    button = QPushButton("Run selected action")
+    button = Button("Run selected action")
     button.clicked.connect(run)
     layout.addWidget(button)
     search()

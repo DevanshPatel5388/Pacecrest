@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace as Fake
 
-from lastplayed import LastPlayed, search_link
-from media import PLAYING, Reader, Track, pick
+from services.lastplayed import LastPlayed, search_link
+from services.media import PLAYING, Reader, Track, pick
 
 
 async def done(value):
@@ -67,38 +67,51 @@ class MediaTest(unittest.TestCase):
         from winrt.windows.storage.streams import Buffer
         self.assertEqual(len(memoryview(Buffer(8))[:0]), 0)
 
-    def test_notch_switches_between_star_and_player(self):
+    def test_notch_grows_into_a_player_and_opens(self):
+        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtTest import QTest
         from PySide6.QtWidgets import QApplication
+        from ui.physics import clock
         from vela import Vela
         app = QApplication.instance() or QApplication([])
         if app.platformName() != "offscreen":
             self.skipTest("Needs offscreen Qt to leave the real clipboard alone")
         vela = Vela()
-        notch, sent = vela.star, []
-        notch.send = sent.append
-        idle = notch.size()
-        notch.show_track(Track("browser", "A very long song title " * 4, "Artist", True, False, True))
-        self.assertGreater(notch.width(), idle.width())
-        self.assertTrue(notch.title.text().endswith("\u2026"))
-        self.assertFalse(notch.buttons["previous"].isEnabled())
-        notch.buttons["toggle"].click()
-        notch.buttons["next"].click()
-        self.assertEqual(sent, ["toggle", "next"])
-        self.assertFalse(vela.isVisible())
-        from PySide6.QtCore import QPoint, Qt
-        from PySide6.QtTest import QTest
-        QTest.mouseClick(notch.player, Qt.LeftButton, pos=QPoint(20, 20))
-        self.assertTrue(vela.isVisible())  # Clicking the cover still opens Vela.
-        vela.hide()
+        notch, sent = vela.notch, []
+        notch.send = lambda name, value=0.0: sent.append((name, value))
+        clock.settle()
+        idle = notch.w.value
+        track = Track("browser", "A very long song title " * 4, "Artist", True, False, True, b"", 30.0, 120.0)
+        notch.show_track(track)
+        clock.settle()
+        small = notch.compact
+        self.assertGreater(notch.w.value, idle)
+        self.assertTrue(small.isVisible())
+        self.assertTrue(small.title.text().endswith("\u2026"))
+        self.assertFalse(small.buttons["previous"].isEnabled())
+        small.buttons["toggle"].click()
+        small.buttons["next"].click()
+        self.assertEqual(sent, [("toggle", 0.0), ("next", 0.0)])
+        self.assertFalse(vela.is_open)
+        QTest.mouseClick(small, Qt.LeftButton, pos=QPoint(20, 20))
+        self.assertTrue(vela.is_open)  # Clicking the cover opens Vela.
+        clock.settle()
+        self.assertTrue(vela.isVisible())
+        self.assertFalse(small.isVisible())
+        vela.home.player.seek.moved.emit(.5)
+        self.assertEqual(sent[-1], ("seek", 60.0))
+        notch.collapse()
         notch.show_track(None)  # The player closed: the track stays, ready to resume.
+        clock.settle()
         self.assertFalse(notch.track.live)
         reopened = []
         notch.reopen = reopened.append
-        notch.buttons["toggle"].click()
-        self.assertEqual(reopened[0].title, notch.track.title)
-        self.assertEqual(sent, ["toggle", "next"])
+        small.buttons["toggle"].click()
+        self.assertEqual(reopened[0].title, track.title)
+        self.assertEqual(len(sent), 3)
         notch.forget()
-        self.assertEqual(notch.size(), idle)
+        clock.settle()
+        self.assertEqual(notch.w.value, idle)
         notch.close()
 
 

@@ -37,6 +37,37 @@ def excluded(names):
                (user.GetClipboardOwner(), user.GetForegroundWindow()))
 
 
+def foreground():
+    """Return the window the person is working in."""
+    return user.GetForegroundWindow() if WINDOWS else None
+
+
+def give_back(hwnd):
+    """Return the keyboard to the window that had it before Vela opened."""
+    if WINDOWS and hwnd and user.IsWindow(w.HWND(hwnd)):
+        user.SetForegroundWindow(w.HWND(hwnd))
+
+
+def accept_focus(hwnd, on):
+    """Let clicks activate a window, or keep the person's current window active."""
+    if not WINDOWS:
+        return
+    read, write = user.GetWindowLongPtrW, user.SetWindowLongPtrW
+    read.restype = write.restype = c.c_ssize_t
+    read.argtypes = [w.HWND, c.c_int]
+    write.argtypes = [w.HWND, c.c_int, c.c_ssize_t]
+    style = read(hwnd, -20)
+    flag = 0x08000000  # WS_EX_NOACTIVATE
+    write(hwnd, -20, style & ~flag if on else style | flag)
+
+
+def hide_from_capture(hwnd, on):
+    """Leave a window out of screen pictures. Needs Windows 10 2004. @return success."""
+    if not WINDOWS or sys.getwindowsversion().build < 19041:
+        return False
+    return bool(user.SetWindowDisplayAffinity(w.HWND(hwnd), 0x11 if on else 0))
+
+
 class PasteKey(QAbstractNativeEventFilter):
     def __init__(self, panel):
         super().__init__()
@@ -73,7 +104,7 @@ class PasteKey(QAbstractNativeEventFilter):
 
     def send(self, target, retries):
         panel = self.panel
-        if not self.active or panel.isVisible() or not target or not panel.history.queue:
+        if not self.active or panel.is_open or not target or not panel.history.queue:
             return
         if target != user.GetForegroundWindow() or executable(target) in panel.blocked():
             return

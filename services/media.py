@@ -5,7 +5,6 @@ recorded or sent over the network.
 """
 import asyncio
 import queue
-import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -132,8 +131,12 @@ class Reader:
                      bool(controls.is_previous_enabled), bool(controls.is_next_enabled), self.art,
                      *timeline(self.session, playing))
 
-    async def command(self, name):
+    async def command(self, name, value=0.0):
+        """Run previous, toggle, next, or seek to a second."""
         if self.session is None:
+            return
+        if name == "seek":
+            await wait(self.session.try_change_playback_position_async(int(value * 10_000_000)))
             return
         call = {"previous": self.session.try_skip_previous_async,
                 "toggle": self.session.try_toggle_play_pause_async,
@@ -150,8 +153,8 @@ class MediaWorker(QThread):
         super().__init__(parent)
         self.commands = queue.Queue()
 
-    def send(self, name):
-        self.commands.put(name)
+    def send(self, name, value=0.0):
+        self.commands.put((name, value))
 
     def stop(self):
         self.commands.put(None)
@@ -179,26 +182,13 @@ class MediaWorker(QThread):
                 shown = track
                 self.changed.emit(track)
             try:
-                name = self.commands.get(timeout=1)
+                request = self.commands.get(timeout=1)
             except queue.Empty:
                 continue
-            if name is None:
+            if request is None:
                 return
             try:
-                await reader.command(name)
+                await reader.command(*request)
                 await asyncio.sleep(0.15)
             except (OSError, asyncio.TimeoutError):
                 pass
-
-
-def volume(direction):
-    """Press the Windows volume key once. Windows shows its own volume overlay.
-
-    @param direction positive for louder, negative for quieter.
-    """
-    if sys.platform != "win32":
-        return
-    import ctypes
-    key = 0xAF if direction > 0 else 0xAE
-    for flags in (1, 3):  # extended key down, then up
-        ctypes.windll.user32.keybd_event(key, 0, flags, 0)

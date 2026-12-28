@@ -3,7 +3,8 @@ import ctypes as c
 from ctypes import wintypes as w
 import sys
 from PySide6.QtCore import QSettings, QTimer, Qt
-from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QCheckBox, QComboBox, QHBoxLayout
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QHBoxLayout, QVBoxLayout
+from ui.elements import Choice, Switch
 
 
 def fullscreen(screen):
@@ -32,16 +33,16 @@ class Desktop:
         self.panel = panel
         app = QApplication.instance()
         self.settings = QSettings("Vela", "Desktop") if app.platformName() != "offscreen" else None
-        self.display = QComboBox()
-        self.anchor = QComboBox()
+        self.display = Choice()
+        self.anchor = Choice()
         self.anchor.addItems(["Top center", "Top left", "Top right"])
         row = QHBoxLayout()
         row.addWidget(self.display, 1)
         row.addWidget(self.anchor)
         form.addLayout(row)
-        self.auto = QCheckBox("Hide notch in full screen")
+        self.auto = Switch("Hide notch in full screen")
         self.auto.setChecked(True)
-        options = QHBoxLayout()
+        options = QVBoxLayout()
         options.addWidget(self.auto)
         form.addLayout(options)
         if sys.platform == "win32" and self.settings:
@@ -59,7 +60,7 @@ class Desktop:
                     box.setCurrentIndex(index)
                 box.currentTextChanged.connect(lambda value, k=key: self.settings.setValue(k, value))
             for key, box in [('acrylic', panel.blur), ('reduce', panel.reduce), ('fullscreen', self.auto),
-                             ('player', panel.player)]:
+                             ('player', panel.player), ('live', panel.live)]:
                 box.setChecked(self.settings.value(key, box.isChecked(), type=bool))
                 box.toggled.connect(lambda value, k=key: self.settings.setValue(k, value))
             opacity.setValue(self.settings.value("opacity", opacity.value(), type=int))
@@ -92,7 +93,7 @@ class Desktop:
         script = Path(__file__).resolve().with_name("vela.py")
         command = (f'"{exe}"' if getattr(sys, "frozen", False)
                    else f'"{exe.with_name("pythonw.exe")}" "{script}"')
-        box = QCheckBox("Start with Windows")
+        box = Switch("Start with Windows")
         options.addWidget(box)
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as handle:
@@ -137,5 +138,5 @@ class Desktop:
         region = getattr(self.panel, "region", None)
         if region and (region.isVisible() or not hasattr(region, "source")):
             return
-        hide = self.auto.isChecked() and not self.panel.isVisible() and fullscreen(self.screen())
-        self.panel.star.setVisible(not hide)
+        hide = self.auto.isChecked() and not self.panel.is_open and fullscreen(self.screen())
+        self.panel.notch.setVisible(not hide)

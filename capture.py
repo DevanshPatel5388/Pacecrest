@@ -1,7 +1,8 @@
 from math import atan2, cos, sin
 from PySide6.QtCore import Qt, QTimer, QRect, QPointF
 from PySide6.QtGui import QPainter, QColor, QPen
-from PySide6.QtWidgets import QWidget, QHBoxLayout, QPushButton, QButtonGroup
+from PySide6.QtWidgets import QWidget, QHBoxLayout, QButtonGroup
+from ui.elements import Button
 
 
 def draw_marks(p, marks):
@@ -42,7 +43,7 @@ class Region(QWidget):
         layout = QHBoxLayout(self.bar)
         self.group = QButtonGroup(self)
         for i, name in enumerate(["Redact", "Arrow", "Highlight", "Box", "Undo", "Copy", "Cancel"]):
-            button = QPushButton(name)
+            button = Button(name)
             button.setFocusPolicy(Qt.NoFocus)
             layout.addWidget(button)
             if i < 4:
@@ -52,8 +53,9 @@ class Region(QWidget):
             else:
                 button.clicked.connect([self.undo, self.copy, self.close][i-4])
         self.bar.hide()
-        panel.hide()
-        panel.star.hide()
+        self.saved = None
+        panel.notch.collapse(give_back=False)
+        panel.notch.hide()
         QTimer.singleShot(220, self.begin)
 
     def begin(self):
@@ -140,6 +142,8 @@ class Region(QWidget):
         p.end()
         self.panel.save_capture(image.copy(pixels & image.rect()))
         self.close()
+        if self.saved:
+            self.saved()
 
     def keyPressEvent(self, event):
         key = event.key()
@@ -156,5 +160,5 @@ class Region(QWidget):
 
     def closeEvent(self, event):
         self.source = None
-        self.panel.star.show()
+        self.panel.notch.show()
         event.accept()

@@ -6,6 +6,7 @@ from PySide6.QtGui import QImage, QColor
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from history import History, Clip
+from ui.physics import clock
 from vela import Vela, STYLE
 
 
@@ -25,7 +26,10 @@ class Tests(unittest.TestCase):
         app = QApplication.instance() or QApplication([])
         app.setStyleSheet(STYLE)
         v = Vela()
-        v.star.click()
+        clock.reduced = True
+        self.addCleanup(setattr, clock, "reduced", False)
+        v.notch.click()
+        v.open_page("Clipboard")
         app.processEvents()
         self.assertTrue(v.isVisible())
         v.cb.setText("ignored")
@@ -44,8 +48,10 @@ class Tests(unittest.TestCase):
         v.enqueue.click()
         v.cb.setText("new copy")
         for color in ["blue", "green", "red"]:
-            v.star.click() if not v.isVisible() else None
+            v.notch.click()
+            self.assertTrue(v.is_open)
             v.next.click()
+            self.assertFalse(v.is_open)
             self.assertEqual(v.cb.image().pixelColor(0, 0), QColor(color))
         self.assertEqual(len(v.history.items), 4)
         v.search.setText("new")
@@ -53,7 +59,7 @@ class Tests(unittest.TestCase):
         v.clear()
         self.assertFalse(v.history.items)
         v.cb.clear()
-        v.star.close()
+        v.notch.close()
         v.close()
 
 

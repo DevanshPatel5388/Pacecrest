@@ -11,7 +11,7 @@ import windows
 
 BROWSERS = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "arc.exe",
             "chromium.exe", "librewolf.exe", "waterfox.exe", "zen.exe"}
-EDIT = 50004
+EDIT, COMBO = 50004, 50003
 CLOSED = {50030, 50009, 50010, 50011}    # pages and menus: never searched, and large
 CONTROL_TYPE, HAS_FOCUS, AUTOMATION_ID, CLASS_NAME, VALUE = 30003, 30008, 30011, 30012, 30045
 MOST_NODES = 500    # a browser frame is far smaller than this
@@ -140,9 +140,10 @@ class Reader:
             while child and seen < MOST_NODES:
                 seen += 1
                 kind = child.read(CONTROL_TYPE)
+                if kind in (EDIT, COMBO) and (  # Chromium has a text box, Firefox a combo box.
+                        child.read(CLASS_NAME) == "OmniboxViewViews" or child.read(AUTOMATION_ID) == "urlbar-input"):
+                    return child
                 if kind == EDIT:
-                    if child.read(CLASS_NAME) == "OmniboxViewViews" or child.read(AUTOMATION_ID) == "urlbar-input":
-                        return child
                     first = first or child
                 elif kind not in CLOSED:
                     line.append(child)

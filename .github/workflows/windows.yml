@@ -1,0 +1,23 @@
+name: Vela Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feature/vela-notch]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build per-user installer
+        shell: cmd
+        run: call Build-Vela.cmd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vela-Windows
+          path: dist/Vela-Setup.exe
+          if-no-files-found: error

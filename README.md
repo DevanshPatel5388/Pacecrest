@@ -1,1 +1,46 @@
 # Vela
+
+Version 0.3 • A click-to-open Windows productivity notch. Choose the display and top-edge position in Settings.
+
+## Run on Windows 11
+
+1. Install 64-bit Python 3.12 with the Python launcher (py). Extract the repository ZIP.
+2. Double-click Start-Vela.cmd. First launch needs internet to install PySide6-Essentials 6.12.1 and pypdf 6.21.4 into a local .venv. No administrator rights required.
+3. Click the star at the top center. Choose Exit to stop Vela.
+
+For debugging run `.venv\Scripts\python.exe vela.py` from the extracted folder.
+
+## Try the paste queue
+
+Enable capture, then copy three separate images using Copy image or Snipping Tool. Click the star and select thumbnails in the desired order. Queue replaces any previous queue. Copy next closes the panel. Click the target document and press Ctrl+V. Repeat Copy next and paste for each item.
+
+Explorer files use Shelf. Copy files in Explorer, choose Add copied files, select paths and Copy selected files. Paths must still exist. Snippets last for this session. Tools operate on the current clipboard or selected history cards.
+
+## Privacy and limits
+
+Capture starts off. While enabled it can collect sensitive data from any app. Pause before copying secrets. Settings allows Windows process-name exclusions. These are best-effort because clipboard ownership can be unavailable. Explicit Snip and Shelf actions are manual. Do not rely on exclusions to protect secrets. Clear history removes Vela's queue and captured items only. Clear Shelf and Snippets separately. Exit discards session state. Windows clipboard, history and sync remain independent.
+
+History evicts oldest unpinned entries including queued items past 24 entries or 64 MiB estimated payload. This is not a process memory limit. The optional Windows paste shortcut sends Ctrl+V.
+
+## Windows desktop and file tools
+
+- The tray menu opens Vela, pauses capture, clears history or exits. Fullscreen hiding can be switched off.
+- On Shelf select PDF files to merge or one PDF to split into pages. Batch PNG converts selected images. Each job creates a new output directory. Failed jobs may leave partial output.
+- See [Projects and Actions](PROJECTS.md) for protected project saves, mixed queues and unencrypted exports.
+
+## What's new
+
+- Settings offers three gradient palettes, glass opacity and reduced motion. Windows acrylic requests a native backdrop on Windows 11 build 22621 or newer, with gradient glass as fallback. Reduce motion disables the spring opening. Appearance, placement, full-screen hiding and application exclusions persist locally. Capture and automatic paste start off.
+- Clipboard supports search, type filters and session stars. Stars protect clips from eviction until unpinned or cleared. Unselect and reselect to adjust order before queuing.
+- Turn on Ctrl+Alt+F8 in Settings to send one queued paste per press while the panel is closed. Check the target first. An application may reject the paste after the queue advances. Use Copy next for manual control.
+- Drop local files onto the collapsed star, or use Shelf to keep named collections of paths. Ctrl-click to select several. Drag out to compatible targets.
+- Snip captures the selected display. Drag a crop, then choose Redact, Arrow, Highlight or Box with keys 1–4. Drag to draw. Space hides the toolbar and Ctrl+Z undoes. Backspace undoes, Enter copies and Esc cancels.
+- Tools exports PNG, JPEG or WebP where supported. Extract text uses local Windows OCR via PowerShell. Windows policy and installed OCR languages may affect availability. Text remains for review before copying.
+
+## Windows packaging
+
+Build-Vela.cmd requires the Python launcher and Inno Setup 6 in its default Program Files (x86) location. It creates a separate .build environment, runs tests and builds dist/Vela-Setup.exe with PyInstaller and Inno Setup. The installer targets the current user. The Windows workflow is configured to upload the unsigned installer on a successful build. No signed release yet.
+
+## Verification
+
+Run `python -m unittest -v` with PySide6-Essentials installed. UI test uses offscreen Qt and skips Windows to avoid changing real clipboard data. Manually check click-only opening, Esc and outside dismissal, Word image paste order, Explorer paths, pause and clear, scaling, and top-edge overlap. Windows validation pending.

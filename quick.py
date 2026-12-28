@@ -1,0 +1,64 @@
+import json
+from PySide6.QtWidgets import QLineEdit, QListWidget, QVBoxLayout, QWidget, QPushButton
+
+
+def transform(name, text):
+    if name == "Format JSON":
+        return json.dumps(json.loads(text), ensure_ascii=False, indent=2)
+    if name == "Remove duplicate lines":
+        return "\n".join(dict.fromkeys(text.splitlines()))
+    if name == "Trim lines":
+        return "\n".join(line.strip() for line in text.splitlines())
+    raise ValueError(name)
+
+
+def quick_actions(panel):
+    page = QWidget()
+    layout = QVBoxLayout(page)
+    query = QLineEdit()
+    query.setPlaceholderText("Search actions • Enter to run")
+    layout.addWidget(query)
+    results = QListWidget()
+    layout.addWidget(results)
+
+    def apply(name):
+        text = panel.cb.text()
+        if not text:
+            panel.status.setText("Copy text first")
+            return
+        try:
+            panel.write(transform(name, text))
+        except (ValueError, RecursionError):
+            panel.status.setText("Unable to format this JSON")
+
+    actions = {name: lambda n=name: apply(n) for name in
+               ("Format JSON", "Trim lines", "Remove duplicate lines")}
+    actions["Count words and characters"] = lambda: panel.status.setText(
+        f"{len(panel.cb.text().split())} words • {len(panel.cb.text())} characters")
+    actions["Snip and redact screen"] = panel.snip
+    actions["Start current project queue"] = panel.projects.start
+    for button in panel.tabs.widget(3).findChildren(QPushButton):
+        if button.text() in ("Copy as plain text", "Fit clipboard image within 1200 × 1200",
+                              "Extract text", "Export image…"):
+            def tool(b=button):
+                panel.tabs.setCurrentIndex(3)
+                b.click()
+            actions[button.text()] = tool
+
+    def search():
+        results.clear()
+        results.addItems([name for name in actions if query.text().casefold() in name.casefold()])
+        results.setCurrentRow(0)
+
+    def run():
+        if results.currentItem():
+            actions[results.currentItem().text()]()
+
+    query.textChanged.connect(search)
+    query.returnPressed.connect(run)
+    results.itemActivated.connect(run)
+    button = QPushButton("Run selected action")
+    button.clicked.connect(run)
+    layout.addWidget(button)
+    search()
+    return page

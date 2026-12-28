@@ -1,20 +1,20 @@
 # Vela
 
-Version 0.3 • A click-to-open Windows productivity notch. Choose the display and top-edge position in Settings.
+Version 0.4 • A click-to-open Windows productivity notch. Choose the display and top-edge position in Settings.
 
 ## Run on Windows 11
 
 1. Install 64-bit Python 3.12 with the Python launcher (py). Extract the repository ZIP.
 2. Double-click Start-Vela.cmd. First launch needs internet to install the packages in requirements.txt into a local .venv. No administrator rights required.
-3. Click the star at the top center. Choose Exit to stop Vela.
+3. Click the notch at the top center. Choose Exit Vela in Settings, or in the tray menu, to stop it.
 
 For debugging run `.venv\Scripts\python.exe vela.py` from the extracted folder.
 
 ## Try the paste queue
 
-Enable capture, then copy three separate images using Copy image or Snipping Tool. Click the star and select thumbnails in the desired order. Queue replaces any previous queue. Copy next closes the panel. Click the target document and press Ctrl+V. Repeat Copy next and paste for each item.
+Enable capture, then copy three separate images using Copy image or Snipping Tool. Click the notch, open Clipboard and Ctrl+click cards in the desired order. Queue replaces any previous queue. Copy next closes the notch and returns to your last window. Click the target document and press Ctrl+V. Repeat Copy next and paste for each item.
 
-Explorer files use Shelf. Copy files in Explorer, choose Add copied files, select paths and Copy selected files. Paths must still exist. Snippets last for this session. Tools operate on the current clipboard or selected history cards.
+Explorer files use Shelf. Copy files in Explorer, choose Add copied files, select paths and Copy selected files. Paths must still exist. Tools operate on the current clipboard or selected history cards.
 
 ## Privacy and limits
 
@@ -33,10 +33,14 @@ History evicts oldest unpinned entries including queued items past 24 entries or
 - While a browser or player is publishing media to Windows (YouTube, Spotify and others), the notch widens into a mini player with cover art, progress, previous, play or pause, next and volume buttons. Scroll over it to change the system volume. Sites control which buttons work.
 - When nothing is playing, the notch keeps the last track and where it was paused. While the player is still open, play resumes it. After it has been closed, play searches for the track on Spotify or YouTube. Only that one track is saved, encrypted for your Windows user. Turning the player off in Settings deletes it.
 
-- Settings offers three gradient palettes, glass opacity and reduced motion. Windows acrylic requests a native backdrop on Windows 11 build 22621 or newer, with gradient glass as fallback. Reduce motion disables the spring opening. Appearance, placement, full-screen hiding and application exclusions persist locally. Capture and automatic paste start off.
+- The notch and the panel are one glass window. It rests as a small black notch and springs open into Home, Clipboard, Shelf, Snippets, Projects, Tools, Actions and Settings. Click it, pull it down, or press Ctrl+Alt+Space. Push it up, press Esc or click elsewhere to close it.
+- Home shows the player with position and volume sliders, the next days with events from your calendar, and Read text, Snip and Mirror. Mirror uses the camera only while it is showing. No picture is saved.
+- The glass is a blurred picture of the desktop taken when the notch opens. It never leaves the computer and is not saved. Live glass keeps it moving; Windows then leaves the open notch out of screenshots and screen sharing.
+- To see events, add an .ics file or a private https iCal link in Settings. A link is the only thing Vela reads from the internet, every 15 minutes. It is stored encrypted for your Windows user. Vela cannot change your calendar.
+- Settings offers three gradient palettes, glass opacity and reduced motion. Reduce motion removes the springs. Appearance, placement, full-screen hiding and application exclusions persist locally. Capture and automatic paste start off.
 - Clipboard supports search, type filters and session stars. Stars protect clips from eviction until unpinned or cleared. Unselect and reselect to adjust order before queuing.
 - Turn on Ctrl+Alt+F8 in Settings to send one queued paste per press while the panel is closed. Check the target first. An application may reject the paste after the queue advances. Use Copy next for manual control.
-- Drop local files onto the collapsed star, or use Shelf to keep named collections of paths. Ctrl-click to select several. Drag out to compatible targets.
+- Drop local files onto the closed notch, or use Shelf to keep named collections of paths. Ctrl-click to select several. Drag out to compatible targets.
 - Snip captures the selected display. Drag a crop, then choose Redact, Arrow, Highlight or Box with keys 1–4. Drag to draw. Space hides the toolbar and Ctrl+Z undoes. Backspace undoes, Enter copies and Esc cancels.
 - Tools exports PNG, JPEG or WebP where supported. Extract text uses local Windows OCR via PowerShell. Windows policy and installed OCR languages may affect availability. Text remains for review before copying.
 
@@ -46,4 +50,17 @@ Build-Vela.cmd requires the Python launcher and Inno Setup 6 in its default Prog
 
 ## Verification
 
-Run `python -m unittest -v` with PySide6-Essentials installed. UI test uses offscreen Qt and skips Windows to avoid changing real clipboard data. Manually check click-only opening, Esc and outside dismissal, Word image paste order, Explorer paths, pause and clear, scaling, and top-edge overlap. Windows validation pending.
+Run `python -m unittest -v` with PySide6-Essentials installed. The UI tests use offscreen Qt and skips Windows to avoid changing real clipboard data. Manually check click-only opening, Esc and outside dismissal, Word image paste order, Explorer paths, pause and clear, scaling, and top-edge overlap. Windows validation pending.
+
+## Code layout
+
+| Part | What it holds |
+| --- | --- |
+| `vela.py` | Starts the app and connects pages, services and the notch |
+| `ui/physics.py` | Springs with mass, stiffness and damping, friction, rubber bands, one shared clock |
+| `ui/material.py` | Glass: blur, refraction by Snell's law, edge light by Fresnel, tint and shadow |
+| `ui/elements.py` | `Element` and everything built on it: buttons, switches, sliders, tabs, cards |
+| `ui/notch.py` | The window that changes shape |
+| `ui/player.py`, `ui/home.py`, `ui/clipboard.py`, `ui/settings.py` | Pages and players |
+| `services/` | Media, volume, calendar, camera and the remembered track |
+| Other files | Clipboard history, shelf, projects, file tools and Windows integration |

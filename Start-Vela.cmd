@@ -4,7 +4,7 @@ cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   py -3 -m venv .venv || goto failed
 )
-".venv\Scripts\python.exe" -c "import PySide6.QtWidgets, pypdf, winrt.windows.media.control, winrt.windows.media, winrt.windows.storage.streams, winrt.windows.foundation.collections" 2>nul || (
+".venv\Scripts\python.exe" -c "import PySide6.QtMultimedia, icalendar, recurring_ical_events, tzdata, pypdf, winrt.windows.media.control, winrt.windows.media, winrt.windows.storage.streams, winrt.windows.foundation.collections" 2>nul || (
   ".venv\Scripts\python.exe" -m pip install -r requirements.txt || goto failed
 )
 start "" ".venv\Scripts\pythonw.exe" vela.py

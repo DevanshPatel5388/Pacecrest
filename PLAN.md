@@ -6,4 +6,4 @@
 4. Add a temporary file shelf, reusable session snippets and local transformations.
 5. Test the queue and UI, then validate actual clipboard exchange in Windows.
 
-Defer automatic paste, disk history, OCR, AI and startup registration. No telemetry or network calls from the app.
+Defer automatic paste, disk history, OCR, AI and startup registration. No telemetry. The only network call is reading a calendar link that the person adds.

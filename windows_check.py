@@ -236,6 +236,20 @@ def check_launch(app, check, shoot):
         QTest.qWait(500)
         names = [exe for exe, _ in windows.open_programs()]
     print("in front:", describe(windows.foreground() or 0))
+
+    def processes():
+        """Command lines of every running browser process that is not a helper."""
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", "Get-CimInstance Win32_Process | "
+                              "Where-Object { $_.Name -in 'msedge.exe','chrome.exe','firefox.exe' -and "
+                              "$_.CommandLine -notmatch '--type=' } | ForEach-Object { $_.CommandLine }"],
+                             capture_output=True, text=True).stdout
+        return [line for line in out.splitlines() if line.strip()]
+    started = processes()
+    print("browser processes:", started)
+    if not any(BROWSERS[name][1] in names for name in BROWSERS):
+        subprocess.run('start "" https://example.com/from-start', shell=True)
+        QTest.qWait(12000)
+        print("after Windows start:", processes(), windows.open_programs())
     print("open after launch:", names)
     check("the default browser opens", any(BROWSERS[name][1] in names for name in BROWSERS))
     check("the notch closes", not app.is_open)

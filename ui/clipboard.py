@@ -16,7 +16,7 @@ class ClipboardPage(QWidget):
         layout.setSpacing(8)
         self.search = QLineEdit()
         self.search.setClearButtonEnabled(True)
-        self.search.setPlaceholderText("Search \u2022 click a card to copy, Ctrl+click to queue")
+        self.search.setPlaceholderText("Search \u2022 click a card to copy, or its circle to select several")
         self.kind = Choice()
         self.kind.addItems(["All", "Images", "Text", "Pinned", "Queue"])
         self.capture = Button("Enable capture")
@@ -48,10 +48,13 @@ class ClipboardPage(QWidget):
 
         row = QHBoxLayout()
         row.setSpacing(8)
-        self.enqueue, self.next = Button(""), Button("")
+        self.together, self.enqueue, self.next = Button(""), Button(""), Button("")
+        self.together.setObjectName("next")
+        self.together.setToolTip("Copy every selected card, then press Ctrl+V once to paste them all in order")
+        self.enqueue.setToolTip("Paste the selected cards one at a time")
         self.next.setObjectName("next")
         self.pin, self.delete, self.clear = Button("Pin / unpin"), Button("Remove"), Button("Clear history")
-        for button in (self.enqueue, self.next):
+        for button in (self.together, self.enqueue, self.next):
             row.addWidget(button)
         row.addStretch()
         for button in (self.pin, self.delete, self.clear):

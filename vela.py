@@ -9,6 +9,7 @@ from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QHBoxLayout, QLabel, QListWidgetItem,
                                QWidget)
 
+from bundle import bundle
 from desktop import Desktop
 from extras import extras
 from history import Clip, History
@@ -147,11 +148,12 @@ class Vela(QWidget):
         self.tabs.addTab(page, "Clipboard")
         self.search, self.kind, self.cards = page.search, page.kind, page.cards
         self.capture, self.enqueue, self.next, self.empty = page.capture, page.enqueue, page.next, page.empty
+        self.together = page.together
         self.search.textChanged.connect(self.refresh)
         self.kind.currentIndexChanged.connect(self.change_filter)
         self.cards.itemClicked.connect(self.toggle)
         for button, action in ((page.capture.toggled, self.mode), (page.delete.clicked, self.remove_clips),
-                               (page.enqueue.clicked, self.prepare), (page.next.clicked, self.advance),
+                               (page.enqueue.clicked, self.prepare), (page.together.clicked, self.copy_together), (page.next.clicked, self.advance),
                                (page.clear.clicked, self.clear), (page.pin.clicked, self.pin)):
             button.connect(action)
 
@@ -415,6 +417,8 @@ class Vela(QWidget):
                            else "Copy text or an image to get started" if fresh else "No matching clips")
         self.empty.setVisible(not self.visible_clips)
         scroll.setValue(position)
+        self.together.setText(f"Copy {len(h.selected)} together" if h.selected else "Copy together")
+        self.together.setEnabled(bool(h.selected))
         self.enqueue.setText(f"Queue {len(h.selected)}")
         self.enqueue.setEnabled(bool(h.selected))
         self.next.setText(f"Copy next ({len(h.queue)})")
@@ -422,7 +426,9 @@ class Vela(QWidget):
 
     def toggle(self, item):
         clip = self.visible_clips[self.cards.row(item)]
-        if QApplication.keyboardModifiers() & Qt.ControlModifier:
+        # Once something is selected, every click selects, so a miss cannot copy and close.
+        if (self.history.selected or self.cards.itemDelegate().on_circle
+                or QApplication.keyboardModifiers() & Qt.ControlModifier):
             self.history.toggle(clip)
             self.refresh()
         else:
@@ -432,6 +438,17 @@ class Vela(QWidget):
         self.history.enqueue()
         self.status.setText("Choose Copy next, then press Ctrl+V in your destination")
         self.refresh()
+
+    def copy_together(self):
+        """Copy every selected clip at once, in the order they were selected."""
+        chosen = self.history.selected
+        if not chosen:
+            return
+        count = len(chosen)
+        if self.write(bundle([clip.value for clip in chosen])):
+            chosen.clear()
+            self.refresh()
+            self.status.setText(f"Copied {count} together \u2022 press Ctrl+V once")
 
     def write(self, value):
         data = value if isinstance(value, QMimeData) else QMimeData()

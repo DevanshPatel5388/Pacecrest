@@ -488,9 +488,20 @@ class ClipCard(QStyledItemDelegate):
         """@param clip_at returns the clip for a row. @param state_of returns (order, pinned)."""
         super().__init__(view)
         self.clip_at, self.state_of = clip_at, state_of
+        self.on_circle = False      # whether the last press was on the selection circle
 
     def sizeHint(self, option, index):
         return self.SIZE
+
+    @staticmethod
+    def circle(rect):
+        """The selection circle of a card. @param rect the whole item."""
+        return QRectF(rect.right() - 33, rect.top() + 11, 20, 20)
+
+    def editorEvent(self, event, model, option, index):
+        if event.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick):
+            self.on_circle = self.circle(option.rect).adjusted(-8, -8, 8, 8).contains(event.position())
+        return super().editorEvent(event, model, option, index)
 
     def paint(self, p, option, index):
         clip = self.clip_at(index.row())
@@ -517,11 +528,15 @@ class ClipCard(QStyledItemDelegate):
         if pinned:
             p.setPen(QColor("#ffd60a"))
             p.drawText(r.adjusted(13, 0, -13, -9), Qt.AlignRight | Qt.AlignBottom, "★ Pinned")
+        spot = self.circle(option.rect)
+        if not order and option.state & QStyle.State_MouseOver:
+            p.setPen(QPen(QColor(WHITE), 1.5))
+            p.setBrush(QColor(0, 0, 0, 110))
+            p.drawEllipse(spot)
         if order:
             p.setPen(QPen(QColor(BLUE), 2))
             p.setBrush(Qt.NoBrush)
             p.drawRoundedRect(r.adjusted(1, 1, -1, -1), 15, 15)
-            spot = QRectF(r.right() - 28, r.top() + 7, 20, 20)
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(BLUE))
             p.drawEllipse(spot)

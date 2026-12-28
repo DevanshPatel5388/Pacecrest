@@ -1,6 +1,6 @@
 [Setup]
 AppName=Vela
-AppVersion=0.6.0
+AppVersion=0.6.1
 DefaultDirName={localappdata}\Programs\Vela
 PrivilegesRequired=lowest
 OutputDir=dist

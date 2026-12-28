@@ -1,6 +1,6 @@
 # Vela
 
-Version 0.6 • A click-to-open Windows productivity notch. Choose the display and top-edge position in Settings.
+Version 0.6.1 • A click-to-open Windows productivity notch. Choose the display and top-edge position in Settings.
 
 ## Run on Windows 11
 
@@ -29,6 +29,8 @@ History evicts oldest unpinned entries including queued items past 24 entries or
 - See [Projects and Actions](PROJECTS.md) for protected project saves, mixed queues and unencrypted exports.
 
 ## What's new
+
+- Copy several clips and paste them in one go. On Clipboard, click the circle on each card, or Ctrl+click, in the order you want. Choose Copy together, then press Ctrl+V once. Texts arrive as plain text, one per line. A mix with images arrives as rich text, so the destination must accept images, such as Word or a mail editor. Plain text boxes get the texts only.
 
 - A task can have focus mode. While its timer runs, Vela covers every program and site that is not on the task's list, and asks what to do: add it to the list for good, allow it for 5 minutes, or end focus for now. Pausing or finishing the timer ends focus mode.
 - Turn it on where you add or change a task. Choose programs from the ones that are open, and type or paste sites. A site includes everything below it, so example.com also opens docs.example.com. Browsers open by themselves; only their sites are checked.
@@ -77,6 +79,7 @@ Run `python -m unittest -v` with PySide6-Essentials installed. The UI tests use 
 | `ui/tuck.py` | Decides when the notch gets out of the way |
 | `ui/window.py` | `GlassWindow`, the parent of the to-do list, its editor, alerts and reports |
 | `ui/todo.py`, `ui/editor.py`, `ui/reports.py`, `tasks.py` | The to-do list, and the code that connects it |
+| `bundle.py` | Combines several clips into one paste |
 | `services/focus.py`, `services/browser.py`, `ui/focus.py` | Focus mode: the rules, the address bar reader, the cover and the list |
 | `services/` | Media, volume, calendar, camera, the remembered track, and the to-do record with its timer |
 | Other files | Clipboard history, shelf, projects, file tools and Windows integration |

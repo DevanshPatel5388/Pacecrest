@@ -169,6 +169,45 @@ def check_todo(vela, wall, check, shoot, screen):
     check("file is not readable text", b"French" not in Path(todo.path).read_bytes())
 
 
+def check_together(vela, check):
+    """Copy text and an image as one, and paste them once into a Windows rich text box."""
+    c, w, user = windows.c, windows.w, windows.user
+    for clip in reversed(vela.history.items):
+        vela.history.toggle(clip)
+    vela.refresh()
+    vela.copy_together()
+    QTest.qWait(700)
+    for name in ("Rich Text Format", "HTML Format"):
+        check(f"one copy offers {name}", bool(user.IsClipboardFormatAvailable(user.RegisterClipboardFormatW(name))))
+    c.windll.kernel32.LoadLibraryW("Msftedit.dll")
+    user.CreateWindowExW.restype = w.HWND
+    user.SendMessageW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    box = user.CreateWindowExW(0, "RICHEDIT50W", None, 0x4, 0, 0, 400, 400, None, None, None, None)
+    user.SendMessageW(box, 0x302, 0, 0)
+    text = c.create_unicode_buffer(500)
+    user.SendMessageW(box, 0xD, 500, c.addressof(text))
+    print("pasted once:", repr(text.value))
+    places = [text.value.find(part) for part in ("First sample", "https://example.com", "Second sample")]
+    check("one paste inserts every text in order", places == sorted(places) and places[0] >= 0)
+
+    class Stream(c.Structure):
+        _pack_ = 4
+        _fields_ = [("cookie", c.c_size_t), ("error", w.DWORD), ("call", c.c_void_p)]
+    parts = []
+
+    @c.WINFUNCTYPE(w.DWORD, c.c_size_t, c.c_void_p, w.LONG, c.POINTER(w.LONG))
+    def take(_, data, size, done):
+        parts.append(c.string_at(data, size))
+        done[0] = size
+        return 0
+    stream = Stream(0, 0, c.cast(take, c.c_void_p).value)
+    user.SendMessageW(box, 0x44A, 2, c.addressof(stream))   # read the box back as RTF
+    check("one paste inserts the image", b"\\pict" in b"".join(parts))
+    user.DestroyWindow(w.HWND(box))
+    vela.notch.expand()
+    QTest.qWait(700)
+
+
 BROWSERS = {
     "Edge": (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", "msedge.exe"),
     "Chrome": (r"C:\Program Files\Google\Chrome\Application\chrome.exe", "chrome.exe"),
@@ -415,6 +454,7 @@ def main():
     app.clipboard().setImage(cover)
     QTest.qWait(200)
     check("clipboard capture", len(vela.history.items) == 4)
+    check_together(vela, check)
     for name in list(vela.tabs.items)[1:]:
         vela.open_page(name)
         QTest.qWait(800)

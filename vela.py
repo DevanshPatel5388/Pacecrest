@@ -93,6 +93,9 @@ class Vela(QWidget):
         self.capture = QPushButton("Enable capture")
         self.capture.setCheckable(True)
         self.capture.toggled.connect(self.mode)
+        snip = QPushButton("Snip")
+        snip.clicked.connect(self.snip)
+        top.addWidget(snip)
         top.addWidget(self.capture)
         quit_button = QPushButton("Exit")
         quit_button.clicked.connect(QApplication.quit)
@@ -168,6 +171,15 @@ class Vela(QWidget):
         self.cb.dataChanged.connect(self.read)
         self.mode(False)
         self.refresh()
+
+    def snip(self):
+        from capture import Region
+        self.region = Region(self)
+
+    def save_capture(self, image):
+        if self.write(image) and self.capture.isChecked():
+            self.history.add(Clip(f"Image {image.width()}×{image.height()}", image, image.sizeInBytes()))
+            self.refresh()
 
     def set_theme(self, index):
         self.glass.theme = index

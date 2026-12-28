@@ -220,9 +220,22 @@ def check_launch(app, check, shoot):
     app.notch.expand()
     QTest.qWait(900)
     shoot("15-quick-launch")
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\Shell\Associations"
+                            r"\UrlAssociations\https\UserChoice") as key:
+            print("default browser:", winreg.QueryValueEx(key, "ProgId")[0])
+    except OSError:
+        print("default browser: none chosen on this server")
+    browse = app.browse
+    app.browse = lambda url: print("Windows accepted the address:", good := browse(url)) or good
     app.open_site(launch.sites[0].url)
-    QTest.qWait(6000)
-    names = [exe for exe, _ in windows.open_programs()]
+    names = []
+    end = time.monotonic() + 25
+    while time.monotonic() < end and not any(BROWSERS[name][1] in names for name in BROWSERS):
+        QTest.qWait(500)
+        names = [exe for exe, _ in windows.open_programs()]
+    print("in front:", describe(windows.foreground() or 0))
     print("open after launch:", names)
     check("the default browser opens", any(BROWSERS[name][1] in names for name in BROWSERS))
     check("the notch closes", not app.is_open)

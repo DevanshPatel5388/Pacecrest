@@ -2,7 +2,7 @@ from pathlib import Path
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QComboBox, QPushButton,
     QLineEdit, QListWidget, QListWidgetItem, QFileDialog, QInputDialog)
 from PySide6.QtGui import QImage, QIcon, QPixmap
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QSize
 from project_store import decode, save_project, load_project, export_notes
 from utilities import Shelf
 
@@ -20,6 +20,10 @@ class Projects(QWidget):
                 if isinstance(part, tuple):
                     label, action = part
                     part = QPushButton(label)
+                    if label == "Start queue":
+                        part.setObjectName("primary")
+                    if label in ("↑", "↓"):
+                        part.setToolTip("Move up" if label == "↑" else "Move down")
                     part.clicked.connect(lambda checked=False, fn=action: self.run(fn))
                 line.addWidget(part)
             layout.addLayout(line)
@@ -30,6 +34,8 @@ class Projects(QWidget):
         row(self.combo, ("New", self.new), ("Open", self.open_saved),
             ("Save", self.save), ("Export", self.export))
         self.list = QListWidget()
+        self.list.setObjectName("recipes")
+        self.list.setIconSize(QSize(64, 42))
         layout.addWidget(self.list)
         self.note = QLineEdit()
         self.note.setPlaceholderText("Add a note, quote or source URL")
@@ -39,6 +45,8 @@ class Projects(QWidget):
             ("↑", lambda: self.move_item(-1)), ("↓", lambda: self.move_item(1)),
             ("Remove", self.remove))
         row(("Start queue", self.start), ("Copy selected", self.copy))
+
+        self.render()
 
     @property
     def items(self):
@@ -96,8 +104,22 @@ class Projects(QWidget):
 
     def render(self):
         self.list.clear()
+        if not self.items:
+            hint = QListWidgetItem("Add a note below or select clips and files from the other tabs.")
+            hint.setFlags(Qt.NoItemFlags)
+            self.list.addItem(hint)
         for i, clip in enumerate(self.items, 1):
-            item = QListWidgetItem(f"{i}   {clip.label[:120]}")
+            value = clip.value
+            label = " ".join(clip.label.split())[:65]
+            detail = f"Note   ·   {len(clip.label)} characters"
+            if isinstance(value, Path):
+                label = value.name
+                detail = "File reference   ·   " + str(value.parent)[:48]
+            elif isinstance(value, QImage):
+                label = "Image"
+                detail = f"{value.width()} × {value.height()}   ·   {clip.size/1048576:.1f} MiB"
+            item = QListWidgetItem(f"{i:02}    {label}\n         {detail}")
+            item.setToolTip("Item • " + clip.label[:250])
             if isinstance(clip.value, QImage):
                 item.setIcon(QIcon(QPixmap.fromImage(clip.value.scaled(64, 48, Qt.KeepAspectRatio))))
             self.list.addItem(item)
@@ -111,12 +133,12 @@ class Projects(QWidget):
             self.list.setCurrentRow(dest)
 
     def remove(self):
-        if self.list.currentRow() >= 0:
+        if 0 <= self.list.currentRow() < len(self.items):
             self.items.pop(self.list.currentRow())
             self.render()
 
     def copy(self):
-        if self.list.currentRow() >= 0:
+        if 0 <= self.list.currentRow() < len(self.items):
             self.panel.write(self.items[self.list.currentRow()].value)
 
     def start(self):

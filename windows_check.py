@@ -82,7 +82,8 @@ def check_tuck(vela, check, screen):
     QTest.qWait(1000)
     check("the shortcut action hides it", not notch.isVisible())
     vela.desktop.hide_notch()
-    other.kill()
+    # The virtual environment starts Python through a launcher, so end the whole tree.
+    subprocess.run(["taskkill", "/F", "/T", "/PID", str(other.pid)], capture_output=True)
     QTest.qWait(1500)
     check("it rests again when the program closes", notch.isVisible() and not notch.tucked)
 
@@ -186,18 +187,17 @@ def main():
     vela = Vela()
     notch = vela.notch
     failed = []
-    for _ in range(12):  # Name whatever is under the notch, then clear it away.
-        there = windows.window_under(int(notch.winId()), 190, 32)
-        if not there:
-            break
-        title = windows.c.create_unicode_buffer(80)
-        windows.user.GetWindowTextW(windows.w.HWND(there), title, 80)
-        box = windows.frame_of(there)
-        print("under the notch:", windows.class_of(there), repr(title.value), windows.executable(there),
-              (box.left, box.top, box.right, box.bottom),
-              hex(windows.user.GetWindowLongW(windows.w.HWND(there), -20) & 0xffffffff))
-        windows.user.ShowWindow(windows.w.HWND(there), 7)
+    for _ in range(8):  # Name whatever is under the notch, then clear it away.
         QTest.qWait(400)
+        there = windows.window_under(int(notch.winId()), 190, 32)
+        if there:
+            title = windows.c.create_unicode_buffer(80)
+            windows.user.GetWindowTextW(windows.w.HWND(there), title, 80)
+            box = windows.frame_of(there)
+            print("under the notch:", windows.class_of(there), repr(title.value), windows.executable(there),
+                  (box.left, box.top, box.right, box.bottom),
+                  hex(windows.user.GetWindowLongW(windows.w.HWND(there), -20) & 0xffffffff))
+            windows.user.ShowWindow(windows.w.HWND(there), 7)
 
     def check(name, good):
         print("ok  " if good else "FAIL", name)

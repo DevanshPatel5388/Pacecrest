@@ -5,6 +5,7 @@ import time
 from urllib.parse import urlsplit
 
 from PySide6.QtCore import QObject, QThread, Signal
+from PySide6.QtGui import QGuiApplication
 
 import windows
 from services.browser import BROWSERS, Front, Reader
@@ -68,13 +69,10 @@ class Watcher(QThread):
         finally:
             reader.close()
 
-    def stop(self, wait=False):
-        """End soon. Only a closing app needs to wait for it."""
+    def stop(self):
+        """End soon, without holding up the caller."""
         self.seen.disconnect()
-        self.finished.connect(self.deleteLater)
         self.ending.set()
-        if wait:
-            self.wait(3000)
 
 
 class Focus(QObject):
@@ -90,6 +88,7 @@ class Focus(QObject):
         self.key = ""           # task in focus
         self.skipped = ""       # task whose focus was ended by hand, until its timer stops
         self.watcher = None
+        self.leaving = []       # watchers that are ending but may still run for a moment
         todo.changed.connect(self.follow)
 
     def task(self):
@@ -108,7 +107,7 @@ class Focus(QObject):
         self.passes.clear()
         self.hosts.clear()
         self.cleared.emit()
-        if key and not self.watcher and windows.WINDOWS:
+        if key and not self.watcher and QGuiApplication.platformName() == "windows":
             self.watcher = Watcher(self)
             self.watcher.seen.connect(self.judge)
             self.watcher.start()
@@ -123,7 +122,12 @@ class Focus(QObject):
     def stop(self, wait=False):
         watcher, self.watcher = self.watcher, None
         if watcher:
-            watcher.stop(wait)
+            watcher.stop()
+            self.leaving.append(watcher)
+        if wait:  # A thread must have ended before its object goes away.
+            for old in self.leaving:
+                old.wait(5000)
+        self.leaving = [old for old in self.leaving if not old.isFinished()]
 
     def judge(self, front):
         """Compare the window in front with the list."""

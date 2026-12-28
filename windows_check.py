@@ -2,6 +2,7 @@
 
 For the build server only: it changes the clipboard. Exits with an error if a step fails.
 """
+import faulthandler
 import os
 import subprocess
 import sys
@@ -278,6 +279,7 @@ def MINIMIZE(hwnd, _):
 
 
 def main():
+    faulthandler.enable()
     OUT.mkdir(exist_ok=True)
     app = QApplication([])
     app.setQuitOnLastWindowClosed(False)

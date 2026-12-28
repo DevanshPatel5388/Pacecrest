@@ -186,6 +186,18 @@ def main():
     vela = Vela()
     notch = vela.notch
     failed = []
+    for _ in range(12):  # Name whatever is under the notch, then clear it away.
+        there = windows.window_under(int(notch.winId()), 190, 32)
+        if not there:
+            break
+        title = windows.c.create_unicode_buffer(80)
+        windows.user.GetWindowTextW(windows.w.HWND(there), title, 80)
+        box = windows.frame_of(there)
+        print("under the notch:", windows.class_of(there), repr(title.value), windows.executable(there),
+              (box.left, box.top, box.right, box.bottom),
+              hex(windows.user.GetWindowLongW(windows.w.HWND(there), -20) & 0xffffffff))
+        windows.user.ShowWindow(windows.w.HWND(there), 7)
+        QTest.qWait(400)
 
     def check(name, good):
         print("ok  " if good else "FAIL", name)
@@ -197,7 +209,7 @@ def main():
         QTest.qWait(80)
         screen.grabWindow(0).save(str(OUT / f"{name}.png"))
 
-    QTest.qWait(400)
+    QTest.qWait(1200)
     shoot("1-resting")
 
     def pixel(x, y):

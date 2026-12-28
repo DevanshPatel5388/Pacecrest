@@ -102,9 +102,10 @@ def window_under(hwnd, width, height):
     """Tell if another program's window reaches under the top centre of a window.
 
     @param width, height size of the area to keep clear, in real pixels.
+    @return the handle of that window, or 0.
     """
     if not WINDOWS:
-        return False
+        return 0
     own = w.RECT()
     user.GetWindowRect(w.HWND(hwnd), c.byref(own))
     middle = (own.left + own.right) // 2
@@ -132,7 +133,7 @@ def window_under(hwnd, width, height):
         return True
 
     user.EnumWindows(look, 0)
-    return bool(found)
+    return found[0] if found else 0
 
 
 def moving_window():

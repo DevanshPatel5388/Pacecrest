@@ -301,6 +301,12 @@ class Vela(QWidget):
         data = self.cb.mimeData()
         if data is None or data.hasFormat("application/x-vela-local"):
             return
+        prefix = 'application/x-qt-windows-mime;value="'
+        if data.hasFormat(prefix + 'ExcludeClipboardContentFromMonitorProcessing"'):
+            return
+        flag = prefix + 'CanIncludeInClipboardHistory"'
+        if data.hasFormat(flag) and not int.from_bytes(bytes(data.data(flag)), "little"):
+            return
         if data.hasImage():
             value = self.cb.image()
             if value.isNull():

@@ -18,7 +18,7 @@ class Region(QWidget):
         QTimer.singleShot(220, self.begin)
 
     def begin(self):
-        screen = QApplication.primaryScreen()
+        screen = self.panel.desktop.screen()
         self.source = screen.grabWindow(0)
         if self.source.isNull():
             self.panel.status.setText("Screen capture unavailable")

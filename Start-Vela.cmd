@@ -4,8 +4,8 @@ cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
   py -3 -m venv .venv || goto failed
 )
-".venv\Scripts\python.exe" -c "import PySide6.QtWidgets" 2>nul || (
-  ".venv\Scripts\python.exe" -m pip install PySide6-Essentials==6.12.1 || goto failed
+".venv\Scripts\python.exe" -c "import PySide6.QtWidgets, pypdf" 2>nul || (
+  ".venv\Scripts\python.exe" -m pip install PySide6-Essentials==6.12.1 pypdf==6.21.4 || goto failed
 )
 start "" ".venv\Scripts\pythonw.exe" vela.py
 exit /b 0

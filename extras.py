@@ -1,13 +1,13 @@
 from utilities import Shelf, tools
 from batch import add_batch
 from PySide6.QtWidgets import QHBoxLayout, QComboBox, QLineEdit
-from PySide6.QtCore import QMimeData, QUrl
+from PySide6.QtCore import QMimeData, QUrl, Qt
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QPushButton, QListWidget,
                                QPlainTextEdit, QLabel, QAbstractItemView)
 from pathlib import Path
 
 
-def extras(tabs, clipboard, write, history, status):
+def extras(tabs, clipboard, write, history, status, offer_undo):
     def page(name):
         widget = QWidget()
         tabs.addTab(widget, name)
@@ -34,6 +34,21 @@ def extras(tabs, clipboard, write, history, status):
     layout.addWidget(files)
     folders = {}
     active = ["Inbox"]
+
+    def clear_list(widget):
+        rows = [widget.item(i).text() for i in range(widget.count())]
+        if not rows:
+            return
+        folder = active[0]
+
+        def restore():
+            if widget is files:
+                groups.setCurrentText(folder)
+                rows[:] = [path for path in rows if not files.findItems(path, Qt.MatchExactly)]
+            widget.insertItems(0, rows)
+
+        offer_undo(restore)
+        widget.clear()
 
     def switch(folder):
         folders[active[0]] = [files.item(i).text() for i in range(files.count())]
@@ -62,7 +77,7 @@ def extras(tabs, clipboard, write, history, status):
 
     for pair in [
         [("Add copied files", lambda: files.collect(clipboard.mimeData())), ("Copy selected files", send_files)],
-        [("Copy paths", lambda: files.paths() and write(chr(10).join(files.paths()))), ("Clear shelf", files.clear)]
+        [("Copy paths", lambda: files.paths() and write(chr(10).join(files.paths()))), ("Clear shelf", lambda: clear_list(files))]
     ]:
         line = QHBoxLayout()
         for label, callback in pair:
@@ -86,7 +101,7 @@ def extras(tabs, clipboard, write, history, status):
 
     button("Save snippet", save)
     button("Copy selected snippet", lambda: notes.currentItem() and write(notes.currentItem().text()))
-    button("Clear snippets", notes.clear)
+    button("Clear snippets", lambda: clear_list(notes))
 
     layout = page("Tools")
 

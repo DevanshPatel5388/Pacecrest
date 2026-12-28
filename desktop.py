@@ -66,7 +66,7 @@ class Desktop:
             self.menu = QMenu(panel)
             self.menu.addAction("Open Vela", panel.open_panel)
             self.menu.addAction("Pause capture", lambda: panel.capture.setChecked(False))
-            self.menu.addAction("Clear clipboard history", panel.clear)
+            self.menu.addAction("Clear history (undo in Vela)", panel.clear)
             self.menu.addSeparator()
             self.menu.addAction("Exit Vela", app.quit)
             self.tray.setContextMenu(self.menu)

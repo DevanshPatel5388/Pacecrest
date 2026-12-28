@@ -12,9 +12,11 @@ class History:
     def __init__(self, limit=24, budget=64 * 1024**2):
         self.limit = limit
         self.budget = budget
+        self.pins = set()
         self.clear()
 
     def clear(self):
+        self.pins.clear()
         self.items = []
         self.selected = []
         self.queue = []
@@ -22,9 +24,16 @@ class History:
     def add(self, clip):
         if clip.size > self.budget:
             return False
-        self.items.insert(0, clip)
-        while len(self.items) > self.limit or sum(c.size for c in self.items) > self.budget:
-            old = self.items.pop()
+        remaining = [clip] + self.items
+        victims = []
+        while len(remaining) > self.limit or sum(c.size for c in remaining) > self.budget:
+            old = next((c for c in reversed(remaining) if c not in self.pins), None)
+            if old is None or old is clip:
+                return False
+            remaining.remove(old)
+            victims.append(old)
+        self.items = remaining
+        for old in victims:
             for group in (self.selected, self.queue):
                 if old in group:
                     group.remove(old)

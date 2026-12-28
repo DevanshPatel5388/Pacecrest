@@ -1,11 +1,11 @@
 # Vela
 
-Version 0.2 • A click-to-open Windows productivity notch. Prototype for the primary display.
+Version 0.3 • A click-to-open Windows productivity notch. Choose the display and top-edge position in Settings.
 
 ## Run on Windows 11
 
 1. Install 64-bit Python 3.12 with the Python launcher (py). Extract the repository ZIP.
-2. Double-click Start-Vela.cmd. First launch needs internet to install PySide6-Essentials 6.12.1 into a local .venv. No administrator rights required.
+2. Double-click Start-Vela.cmd. First launch needs internet to install PySide6-Essentials 6.12.1 and pypdf 6.21.4 into a local .venv. No administrator rights required.
 3. Click the star at the top center. Choose Exit to stop Vela.
 
 For debugging run `.venv\Scripts\python.exe vela.py` from the extracted folder.
@@ -20,15 +20,21 @@ Explorer files use Shelf. Copy files in Explorer, choose Add copied files, selec
 
 Capture starts off. While enabled it can collect sensitive data from any app. Pause before copying secrets. Settings allows Windows process-name exclusions. These are best-effort because clipboard ownership can be unavailable. Explicit Snip and Shelf actions are manual. Do not rely on exclusions to protect secrets. Clear history removes Vela's queue and captured items only. Clear Shelf and Snippets separately. Exit discards session state. Windows clipboard, history and sync remain independent.
 
-History evicts oldest entries including queued items past 24 entries or 64 MiB estimated payload. This is not a process memory limit. No cloud service, startup registration or synthetic keystrokes.
+History evicts oldest unpinned entries including queued items past 24 entries or 64 MiB estimated payload. This is not a process memory limit. The optional Windows paste shortcut sends Ctrl+V.
+
+## Windows desktop and file tools
+
+- The tray menu opens Vela, pauses capture, clears history or exits. Fullscreen hiding can be switched off.
+- On Shelf select PDF files to merge or one PDF to split into pages. Batch PNG converts selected images. Each job creates a new output directory. Failed jobs may leave partial output.
+- See [Projects and Actions](PROJECTS.md) for protected project saves, mixed queues and unencrypted exports.
 
 ## What's new
 
-- Settings offers three gradient palettes, glass opacity and reduced motion. The panel uses translucency without native background blur. Preferences are session-only.
-- Clipboard supports search, type filters and session stars. Stars filter the list but do not prevent eviction. Unselect and reselect to adjust order before queuing.
+- Settings offers three gradient palettes, glass opacity and reduced motion. The panel uses translucency without native background blur. Appearance, placement, full-screen hiding and application exclusions persist locally. Capture and automatic paste start off.
+- Clipboard supports search, type filters and session stars. Stars protect clips from eviction until unpinned or cleared. Unselect and reselect to adjust order before queuing.
 - Turn on Ctrl+Alt+F8 in Settings to send one queued paste per press while the panel is closed. Check the target first. An application may reject the paste after the queue advances. Use Copy next for manual control.
 - Drop local files onto the collapsed star, or use Shelf to keep named collections of paths. Ctrl-click to select several. Drag out to compatible targets.
-- Snip captures the primary display. Drag a crop, then drag opaque masks over private areas. Backspace undoes, Enter copies and Esc cancels.
+- Snip captures the selected display. Drag a crop, then drag opaque masks over private areas. Backspace undoes, Enter copies and Esc cancels.
 - Tools exports PNG, JPEG or WebP where supported. Extract text uses local Windows OCR via PowerShell. Windows policy and installed OCR languages may affect availability. Text remains for review before copying.
 
 ## Windows packaging

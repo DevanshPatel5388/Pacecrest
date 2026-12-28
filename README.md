@@ -1,6 +1,6 @@
 # Vela
 
-A click-to-open Windows productivity notch. Prototype for the primary display.
+Version 0.2 • A click-to-open Windows productivity notch. Prototype for the primary display.
 
 ## Run on Windows 11
 
@@ -18,9 +18,22 @@ Explorer files use Shelf. Copy files in Explorer, choose Add copied files, selec
 
 ## Privacy and limits
 
-Capture starts off. While enabled it can collect sensitive data from any app. Pause before copying secrets. No application exclusions yet. Clear history removes Vela's queue and captured items only. Clear Shelf and Snippets separately. Exit discards session state. Windows clipboard, history and sync remain independent.
+Capture starts off. While enabled it can collect sensitive data from any app. Pause before copying secrets. Settings allows Windows process-name exclusions. These are best-effort because clipboard ownership can be unavailable. Explicit Snip and Shelf actions are manual. Do not rely on exclusions to protect secrets. Clear history removes Vela's queue and captured items only. Clear Shelf and Snippets separately. Exit discards session state. Windows clipboard, history and sync remain independent.
 
 History evicts oldest entries including queued items past 24 entries or 64 MiB estimated payload. This is not a process memory limit. No cloud service, startup registration or synthetic keystrokes.
+
+## What's new
+
+- Settings offers three gradient palettes, glass opacity and reduced motion. The panel uses translucency without native background blur. Preferences are session-only.
+- Clipboard supports search, type filters and session stars. Stars filter the list but do not prevent eviction. Unselect and reselect to adjust order before queuing.
+- Turn on Ctrl+Alt+F8 in Settings to send one queued paste per press while the panel is closed. Check the target first. An application may reject the paste after the queue advances. Use Copy next for manual control.
+- Drop local files onto the collapsed star, or use Shelf to keep named collections of paths. Ctrl-click to select several. Drag out to compatible targets.
+- Snip captures the primary display. Drag a crop, then drag opaque masks over private areas. Backspace undoes, Enter copies and Esc cancels.
+- Tools exports PNG, JPEG or WebP where supported. Extract text uses local Windows OCR via PowerShell. Windows policy and installed OCR languages may affect availability. Text remains for review before copying.
+
+## Windows packaging
+
+Build-Vela.cmd requires the Python launcher and Inno Setup 6 in its default Program Files (x86) location. It creates a separate .build environment, runs tests and builds dist/Vela-Setup.exe with PyInstaller and Inno Setup. The installer targets the current user. The Windows workflow is configured to upload the unsigned installer on a successful build. No signed release yet.
 
 ## Verification
 

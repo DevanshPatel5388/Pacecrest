@@ -52,6 +52,14 @@ app.exec()
 """
 
 
+def describe(hwnd):
+    title = windows.c.create_unicode_buffer(80)
+    windows.user.GetWindowTextW(windows.w.HWND(hwnd), title, 80)
+    box = windows.frame_of(hwnd)
+    return (windows.class_of(hwnd), title.value, windows.executable(hwnd), (box.left, box.top, box.right, box.bottom),
+            hex(windows.user.GetWindowLongW(windows.w.HWND(hwnd), -20) & 0xffffffff))
+
+
 def top_window(x, y):
     """The window that a click at a screen point would reach."""
     windows.user.WindowFromPoint.restype = windows.user.GetAncestor.restype = windows.w.HWND
@@ -187,22 +195,25 @@ def main():
     vela = Vela()
     notch = vela.notch
     failed = []
-    for _ in range(8):  # Name whatever is under the notch, then clear it away.
-        QTest.qWait(400)
-        there = windows.window_under(int(notch.winId()), 190, 32)
-        if there:
-            title = windows.c.create_unicode_buffer(80)
-            windows.user.GetWindowTextW(windows.w.HWND(there), title, 80)
-            box = windows.frame_of(there)
-            print("under the notch:", windows.class_of(there), repr(title.value), windows.executable(there),
-                  (box.left, box.top, box.right, box.bottom),
-                  hex(windows.user.GetWindowLongW(windows.w.HWND(there), -20) & 0xffffffff))
-            windows.user.ShowWindow(windows.w.HWND(there), 7)
+    vela.desktop.auto.setChecked(False)  # The wall fills the screen, which would hide the notch.
+    vela.desktop.tick()
+    look = windows.window_under
+    named = set()
+
+    def spy(*area):
+        """Name every window that makes the notch tuck."""
+        there = look(*area)
+        if there and there not in named:
+            named.add(there)
+            print("under the notch:", describe(there))
+        return there
+    windows.window_under = spy
 
     def check(name, good):
         print("ok  " if good else "FAIL", name)
         if not good:
             failed.append(name)
+            print("     visible", notch.isVisible(), "tucked", notch.tucked, "shape", notch.w.value, notch.h.value)
 
     def shoot(name):
         app.processEvents()

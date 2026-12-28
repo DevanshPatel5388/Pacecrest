@@ -392,8 +392,11 @@ class Notch(QWidget):
 
     def left(self):
         """Close when the person moved to another program, not to one of Vela's own dialogs."""
-        busy = (QApplication.activeModalWidget() or QApplication.activePopupWidget()
-                or QApplication.activeWindow())
+        busy = QApplication.activeModalWidget() or QApplication.activePopupWidget()
+        window = QApplication.activeWindow()
+        while window and not busy:
+            busy = window is self
+            window = window.parentWidget()
         if self.is_open and not busy:
             self.collapse(give_back=False)
 

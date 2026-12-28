@@ -69,6 +69,21 @@ def main():
 
     QTest.qWait(400)
     shoot("1-resting")
+
+    def pixel(x, y):
+        """Screen colour at a point measured from the top centre."""
+        area = screen.geometry()
+        return screen.grabWindow(0, area.center().x() + x, y, 1, 1).toImage().pixelColor(0, 0)
+
+    def owner(x, y):
+        """Whether a click at that point would reach the notch."""
+        point = windows.w.POINT(screen.geometry().center().x() + x, y)
+        windows.user.WindowFromPoint.restype = windows.w.HWND
+        return windows.user.WindowFromPoint(point) == int(notch.winId())
+
+    check("resting notch is solid black", pixel(0, 4).lightness() < 8)
+    check("desktop shows beside it", pixel(110, 24).lightness() > 60)
+    check("clicks beside it pass through", owner(0, 10) and not owner(106, 28))
     print("status:", vela.status.text())
     corner = notch.mapToGlobal(QPoint(2, notch.height() - 2))
     check("resting window covers little", notch.width() < 260)
@@ -82,6 +97,8 @@ def main():
     notch.show_track(Track("Spotify", "Sample song", "Sample artist", True, True, True, bytes(data.data()), 72, 141))
     QTest.qWait(900)
     shoot("2-playing")
+    art = pixel(-215 + 14 + 17, 25)
+    check("cover art shows on the closed notch", art.blue() > 150 and art.red() > 70)
 
     before = windows.foreground()
     began = time.perf_counter()
@@ -102,6 +119,11 @@ def main():
     check("content is live", vela.isVisible())
     check("notch has the keyboard", notch.isActiveWindow())
     shoot("4-home")
+    low = pixel(0, 224)
+    print("glass colour", low.name(), "desktop there was", wall.grab().toImage().pixelColor(512, 224).name())
+    check("glass is see-through, not solid", 12 < low.lightness() < 120)
+    check("shadow falls below", pixel(0, 240).lightness() < wall.grab().toImage().pixelColor(512, 240).lightness())
+    check("top edge is black", pixel(0, 0).lightness() < 12)
     print("volume", volume.level())
     vela.capture.setChecked(True)
     for text in ("First sample note", "https://example.com/a-page", "Second sample note"):

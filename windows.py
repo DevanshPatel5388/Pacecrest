@@ -52,13 +52,7 @@ def accept_focus(hwnd, on):
     """Let clicks activate a window, or keep the person's current window active."""
     if not WINDOWS:
         return
-    read, write = user.GetWindowLongPtrW, user.SetWindowLongPtrW
-    read.restype = write.restype = c.c_ssize_t
-    read.argtypes = [w.HWND, c.c_int]
-    write.argtypes = [w.HWND, c.c_int, c.c_ssize_t]
-    style = read(hwnd, -20)
-    flag = 0x08000000  # WS_EX_NOACTIVATE
-    write(hwnd, -20, style & ~flag if on else style | flag)
+    set_style(hwnd, 0x08000000, not on)  # WS_EX_NOACTIVATE
 
 
 def hide_from_capture(hwnd, on):
@@ -66,6 +60,160 @@ def hide_from_capture(hwnd, on):
     if not WINDOWS or sys.getwindowsversion().build < 19041:
         return False
     return bool(user.SetWindowDisplayAffinity(w.HWND(hwnd), 0x11 if on else 0))
+
+
+def set_style(hwnd, flag, on):
+    """Switch one extended window style. @return True if it changed."""
+    read, write = user.GetWindowLongPtrW, user.SetWindowLongPtrW
+    read.restype = write.restype = c.c_ssize_t
+    read.argtypes = [w.HWND, c.c_int]
+    write.argtypes = [w.HWND, c.c_int, c.c_ssize_t]
+    style = read(hwnd, -20)
+    fresh = style | flag if on else style & ~flag
+    if fresh != style:
+        write(hwnd, -20, fresh)
+    return fresh != style
+
+
+def pass_clicks(hwnd, on):
+    """Let every click fall through a window to whatever is below it."""
+    if WINDOWS:
+        set_style(hwnd, 0x20, on)  # WS_EX_TRANSPARENT
+
+
+def class_of(hwnd):
+    name = c.create_unicode_buffer(64)
+    user.GetClassNameW(w.HWND(hwnd), name, 64)
+    return name.value
+
+
+SHELL = ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd")
+
+
+def frame_of(hwnd):
+    """Visible bounds in real pixels, without the invisible resize border."""
+    box = w.RECT()
+    if c.windll.dwmapi.DwmGetWindowAttribute(w.HWND(hwnd), 9, c.byref(box), c.sizeof(box)):
+        user.GetWindowRect(w.HWND(hwnd), c.byref(box))
+    return box
+
+
+def window_under(hwnd, width, height):
+    """Tell if another program's window reaches under the top centre of a window.
+
+    @param width, height size of the area to keep clear, in real pixels.
+    """
+    if not WINDOWS:
+        return False
+    own = w.RECT()
+    user.GetWindowRect(w.HWND(hwnd), c.byref(own))
+    middle = (own.left + own.right) // 2
+    left, right, top, bottom = middle - width // 2, middle + width // 2, own.top, own.top + height
+    found = []
+
+    @c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def look(other, _):
+        if not user.IsWindowVisible(w.HWND(other)) or user.IsIconic(w.HWND(other)):
+            return True
+        pid = w.DWORD()
+        user.GetWindowThreadProcessId(w.HWND(other), c.byref(pid))
+        style = user.GetWindowLongW(w.HWND(other), -20)
+        # Vela itself, tool windows and click-through overlays do not count.
+        if pid.value == kernel.GetCurrentProcessId() or style & (0x80 | 0x20 | 0x08000000):
+            return True
+        hidden = w.DWORD()
+        c.windll.dwmapi.DwmGetWindowAttribute(w.HWND(other), 14, c.byref(hidden), 4)
+        if hidden.value or class_of(other) in SHELL:
+            return True
+        box = frame_of(other)
+        if box.left < right and box.right > left and box.top < bottom and box.bottom > top:
+            found.append(other)
+            return False
+        return True
+
+    user.EnumWindows(look, 0)
+    return bool(found)
+
+
+def moving_window():
+    """Tell if the person is dragging or resizing a window right now."""
+    if not WINDOWS:
+        return False
+
+    class Info(c.Structure):
+        _fields_ = [("size", w.DWORD), ("flags", w.DWORD), ("windows", w.HWND * 6), ("caret", w.RECT)]
+    info = Info(size=c.sizeof(Info))
+    thread = user.GetWindowThreadProcessId(w.HWND(user.GetForegroundWindow()), None)
+    return bool(user.GetGUIThreadInfo(thread, c.byref(info)) and info.flags & 2)
+
+
+def locked():
+    """Tell if the Windows session is locked."""
+    if not WINDOWS:
+        return False
+    data, size = c.c_void_p(), w.DWORD()
+    wts = c.windll.wtsapi32
+    if not wts.WTSQuerySessionInformationW(None, w.DWORD(0xFFFFFFFF), 25, c.byref(data), c.byref(size)):
+        return False
+    try:  # WTSINFOEXW: level, padding, session id, connection state, lock flag
+        return size.value >= 20 and c.cast(data, c.POINTER(c.c_long))[4] == 0
+    finally:
+        wts.WTSFreeMemory(data)
+
+
+def rest_on_desktop(hwnd):
+    """Keep a window on the desktop: behind programs, yet visible after Show desktop.
+
+    @return "raised", "lowered" or "" when nothing had to change.
+    """
+    if not WINDOWS:
+        return ""
+    own = w.RECT()
+    user.GetWindowRect(w.HWND(hwnd), c.byref(own))
+    user.WindowFromPoint.restype = user.GetAncestor.restype = w.HWND
+    front = user.GetForegroundWindow()
+    topmost = bool(user.GetWindowLongW(w.HWND(hwnd), -20) & 0x8)
+    middle = w.POINT((own.left + own.right) // 2, (own.top + own.bottom) // 2)
+    over = user.GetAncestor(w.HWND(user.WindowFromPoint(middle)), 2)
+    keep = 0x1 | 0x2 | 0x10  # same size, same place, no focus
+    if not topmost and over and class_of(over) in ("Progman", "WorkerW"):
+        user.SetWindowPos(w.HWND(hwnd), w.HWND(-1), 0, 0, 0, 0, keep)
+        return "raised"
+    if topmost and front and class_of(front) not in SHELL:
+        user.SetWindowPos(w.HWND(hwnd), w.HWND(-2), 0, 0, 0, 0, keep)
+        user.SetWindowPos(w.HWND(hwnd), w.HWND(1), 0, 0, 0, 0, keep)
+        return "lowered"
+    return ""
+
+
+def send_to_back(hwnd):
+    if WINDOWS:
+        user.SetWindowPos(w.HWND(hwnd), w.HWND(1), 0, 0, 0, 0, 0x13)
+
+
+def wallpaper():
+    """@return (path, fit, colour, stamp) of the desktop picture. The stamp changes with it."""
+    if not WINDOWS:
+        return "", "10", (0, 0, 0), 0
+    import os
+    import winreg
+    path = c.create_unicode_buffer(520)
+    user.SystemParametersInfoW(0x73, 520, path, 0)
+    fit, colour = "10", (0, 0, 0)
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\Desktop") as key:
+            fit = winreg.QueryValueEx(key, "WallpaperStyle")[0]
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\Colors") as key:
+            colour = tuple(int(part) for part in winreg.QueryValueEx(key, "Background")[0].split())
+    except (OSError, ValueError):
+        pass
+    copy = os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Themes\TranscodedWallpaper")
+    file = (path.value if os.path.exists(path.value) else copy) if path.value else ""
+    try:
+        stamp = os.stat(file).st_mtime if file else 0
+    except OSError:
+        file, stamp = "", 0
+    return file, str(fit), colour, stamp
 
 
 class PasteKey(QAbstractNativeEventFilter):
@@ -82,6 +230,12 @@ class PasteKey(QAbstractNativeEventFilter):
                 return
             QApplication.instance().aboutToQuit.connect(lambda: user.UnregisterHotKey(None, 1802))
 
+    def register_hide(self):
+        from PySide6.QtWidgets import QApplication
+        if WINDOWS and QApplication.platformName() == "windows":
+            if user.RegisterHotKey(None, 1803, 0x4003, 0x48):
+                QApplication.instance().aboutToQuit.connect(lambda: user.UnregisterHotKey(None, 1803))
+
     def enable(self, on):
         if not WINDOWS:
             return False
@@ -95,6 +249,9 @@ class PasteKey(QAbstractNativeEventFilter):
             msg = w.MSG.from_address(int(message))
             if msg.message == 0x312 and msg.wParam == 1802:
                 self.panel.open_panel()
+                return True, 0
+            if msg.message == 0x312 and msg.wParam == 1803:
+                self.panel.desktop.hide_notch()
                 return True, 0
             if self.active and msg.message == 0x312 and msg.wParam == 1801:
                 target = user.GetForegroundWindow()

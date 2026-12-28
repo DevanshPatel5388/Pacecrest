@@ -38,6 +38,10 @@ class SettingsPage(QWidget):
         for box in (self.blur, self.live, self.reduce):
             self.look.addWidget(box)
         self.group(self.look, "Position")
+        self.tuck = Switch("Tuck the notch away when a window is under it")
+        self.tuck.setChecked(True)
+        self.tuck.setToolTip("Rest the pointer on the thin line to bring it back. Ctrl+Alt+H hides it completely.")
+        self.look.addWidget(self.tuck)
 
         self.group(self.work, "Calendar")
         row = QHBoxLayout()
@@ -53,7 +57,10 @@ class SettingsPage(QWidget):
         row.addWidget(choose)
         row.addWidget(self.use)
         self.work.addLayout(row)
-        self.group(self.work, "Clipboard and media")
+        self.group(self.work, "To-do list, clipboard and media")
+        self.todo = Switch("Show the to-do list on the desktop")
+        self.todo.setChecked(True)
+        self.work.addWidget(self.todo)
         self.player = Switch("Show media player on the notch")
         self.player.setChecked(True)
         self.shortcut = Switch("Ctrl+Alt+F8 pastes the next queued item")

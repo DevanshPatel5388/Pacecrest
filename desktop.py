@@ -31,6 +31,7 @@ def fullscreen(screen):
 class Desktop:
     def __init__(self, panel, form, themes, opacity):
         self.panel = panel
+        self.hidden = False    # hidden by the person until asked for again
         app = QApplication.instance()
         self.settings = QSettings("Vela", "Desktop") if app.platformName() != "offscreen" else None
         self.display = Choice()
@@ -60,9 +61,11 @@ class Desktop:
                     box.setCurrentIndex(index)
                 box.currentTextChanged.connect(lambda value, k=key: self.settings.setValue(k, value))
             for key, box in [('acrylic', panel.blur), ('reduce', panel.reduce), ('fullscreen', self.auto),
-                             ('player', panel.player), ('live', panel.live)]:
+                             ('player', panel.player), ('live', panel.live),
+                             ('tuck', panel.tuck), ('todo', panel.todo)]:
                 box.setChecked(self.settings.value(key, box.isChecked(), type=bool))
                 box.toggled.connect(lambda value, k=key: self.settings.setValue(k, value))
+            panel.tasks.restore(self.settings)
             opacity.setValue(self.settings.value("opacity", opacity.value(), type=int))
             opacity.valueChanged.connect(lambda v: self.settings.setValue("opacity", v))
             panel.exclusions.setText(self.settings.value("excluded", panel.exclusions.text()))
@@ -71,6 +74,11 @@ class Desktop:
             self.tray = QSystemTrayIcon(app.windowIcon(), panel)
             self.menu = QMenu(panel)
             self.menu.addAction("Open Vela", panel.open_panel)
+            self.menu.addAction("Hide or show the notch\tCtrl+Alt+H", self.hide_notch)
+            self.menu.addSeparator()
+            self.menu.addAction("Add a task", panel.tasks.add)
+            self.menu.addAction("To-do reports", panel.tasks.reports.open)
+            self.menu.addSeparator()
             self.menu.addAction("Pause capture", lambda: panel.capture.setChecked(False))
             self.menu.addAction("Clear history (undo in Vela)", panel.clear)
             self.menu.addSeparator()
@@ -134,9 +142,16 @@ class Desktop:
         return next((s for s in QApplication.screens() if self.display.currentIndex()
                      and s.name() == self.display.currentText()), QApplication.primaryScreen())
 
+    def hide_notch(self):
+        """Hide the notch until this is used again, or Vela is opened."""
+        self.hidden = not self.hidden
+        if self.hidden:
+            self.panel.notch.collapse()
+        self.panel.notch.setVisible(not self.hidden)
+
     def tick(self):
         region = getattr(self.panel, "region", None)
         if region and (region.isVisible() or not hasattr(region, "source")):
             return
-        hide = self.auto.isChecked() and not self.panel.is_open and fullscreen(self.screen())
+        hide = self.hidden or (self.auto.isChecked() and not self.panel.is_open and fullscreen(self.screen()))
         self.panel.notch.setVisible(not hide)

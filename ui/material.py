@@ -1,8 +1,9 @@
 """The glass: a blurred, tinted copy of the desktop, bent at the edges like a real lens."""
 import math
+from functools import lru_cache
 
-from PySide6.QtCore import QPointF, QRect, QRectF, Qt
-from PySide6.QtGui import (QBrush, QColor, QImage, QLinearGradient, QPainter, QPainterPath,
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import (QBrush, QColor, QImage, QImageReader, QLinearGradient, QPainter, QPainterPath,
                            QPen, QPixmap, QRadialGradient, QTransform)
 
 THEMES = [("#8f7bff", "#46d3ff"), ("#34d9a8", "#4cbcff"), ("#ff8f6b", "#da84ff")]
@@ -74,6 +75,7 @@ def brightness(image):
 
 class Glass:
     """Holds the backdrop and paints the notch body with it."""
+    flush = 2   # rows at the screen edge, which is not a glass edge and gets no light
 
     def __init__(self):
         self.theme = 0
@@ -151,7 +153,7 @@ class Glass:
         """
         p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         p.setPen(Qt.NoPen)
-        body = notch_path(rect, radius, ear)
+        body = self.outline(rect, radius, ear=ear)
         if amount > 0.02:
             self.shadow(p, rect, radius, amount)
         if amount < 0.02:
@@ -164,13 +166,7 @@ class Glass:
             self.refract(p, rect, radius, place)
         else:
             p.fillPath(body, QColor("#0b0d16"))
-        shade = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-        tint = self.tint() if self.backdrop else 0.35
-        shade.setColorAt(0, QColor(0, 0, 0, 255))
-        shade.setColorAt(min(0.4, 22 / rect.height()), QColor(3, 4, 8, int(255 * max(tint, 0.86))))
-        shade.setColorAt(min(0.9, 90 / rect.height()), QColor(9, 11, 19, int(255 * tint)))
-        shade.setColorAt(1, QColor(12, 14, 24, int(255 * tint * 0.94)))
-        p.fillPath(body, shade)
+        p.fillPath(body, self.shade(rect))
         for color, x in ((first, rect.left() + rect.width() * .12), (second, rect.right() - rect.width() * .1)):
             glow = QRadialGradient(QPointF(x, rect.bottom() + 30), rect.width() * .42)
             glow.setColorAt(0, QColor(color.red(), color.green(), color.blue(), 40))
@@ -180,6 +176,20 @@ class Glass:
         self.rim(p, rect, radius)
         if amount < 0.98:
             p.fillPath(body, QColor(0, 0, 0, int(255 * (1 - amount))))
+
+    def outline(self, rect, radius, inset=0.0, ear=0.0):
+        """Shape of the glass. Other shapes override this."""
+        return notch_path(rect, radius, ear, inset)
+
+    def shade(self, rect):
+        """Black at the screen edge, clearing into tinted glass below."""
+        shade = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        tint = self.tint() if self.backdrop else 0.35
+        shade.setColorAt(0, QColor(0, 0, 0, 255))
+        shade.setColorAt(min(0.4, 22 / rect.height()), QColor(3, 4, 8, int(255 * max(tint, 0.86))))
+        shade.setColorAt(min(0.9, 90 / rect.height()), QColor(9, 11, 19, int(255 * tint)))
+        shade.setColorAt(1, QColor(12, 14, 24, int(255 * tint * 0.94)))
+        return shade
 
     def fill(self, p, path, transform):
         brush = QBrush(self.backdrop)
@@ -193,8 +203,8 @@ class Glass:
         middle, top = rect.center().x(), rect.top()
         step = BEZEL / RINGS
         for depth, shift, _ in LENS:
-            ring = notch_path(rect, radius, 0, depth - step / 2)
-            ring.addPath(notch_path(rect, radius, 0, depth + step / 2 + .6))  # odd-even leaves a band
+            ring = self.outline(rect, radius, depth - step / 2)
+            ring.addPath(self.outline(rect, radius, depth + step / 2 + .6))  # odd-even leaves a band
             zoom = QTransform()
             zoom.translate(middle, top)
             zoom.scale(1 + 2 * shift / rect.width(), 1 + shift / rect.height())
@@ -204,7 +214,7 @@ class Glass:
     def rim(self, p, rect, radius):
         """Light the edge: strongest where the surface turns away, brighter under the light."""
         p.save()
-        p.setClipRect(rect.adjusted(0, 2, 0, 0))  # The screen edge is not a glass edge.
+        p.setClipRect(rect.adjusted(0, self.flush, 0, 0))
         p.setBrush(Qt.NoBrush)
         step = BEZEL / RINGS
         for depth, _, mirror in LENS:
@@ -212,13 +222,13 @@ class Glass:
             for at, power in ((0, 1.0), (.3, .35), (.7, .30), (1, .8)):
                 light.setColorAt(at, QColor(255, 255, 255, int(min(1.0, mirror * 1.1) * 95 * power)))
             p.setPen(QPen(QBrush(light), step + .4))
-            p.drawPath(notch_path(rect, radius, 0, depth))
+            p.drawPath(self.outline(rect, radius, depth))
         edge = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-        edge.setColorAt(0, QColor(255, 255, 255, 0))
+        edge.setColorAt(0, QColor(255, 255, 255, 0 if self.flush else 130))
         edge.setColorAt(.35, QColor(255, 255, 255, 34))
         edge.setColorAt(1, QColor(255, 255, 255, 120))
         p.setPen(QPen(QBrush(edge), 1))
-        p.drawPath(notch_path(rect, radius, 0, .7))
+        p.drawPath(self.outline(rect, radius, .7))
         p.restore()
 
     def shadow(self, p, rect, radius, amount):
@@ -227,6 +237,71 @@ class Glass:
             grow = 2 + i * 2.2
             box = rect.adjusted(-grow, 0, grow, grow * 1.2)
             p.fillPath(notch_path(box, radius + grow, 0), QColor(0, 0, 0, int(8 * amount)))
+
+
+class CardGlass(Glass):
+    """A free-standing glass card with four round corners."""
+    flush = 0
+    least = 0.0     # weakest tint allowed, raised for windows full of small text
+
+    def follow(self, other):
+        """Use the palette and strength chosen for the notch."""
+        self.theme, self.alpha, self.enabled = other.theme, other.alpha, other.enabled
+        if not self.enabled:
+            self.backdrop = None
+
+    def outline(self, rect, radius, inset=0.0, ear=0.0):
+        path = QPainterPath()
+        soft = max(2.0, radius - inset)
+        path.addRoundedRect(rect.adjusted(inset, inset, -inset, -inset), soft, soft)
+        return path
+
+    def shade(self, rect):
+        tint = max(self.least, self.tint()) if self.backdrop else 0.35
+        shade = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        shade.setColorAt(0, QColor(18, 20, 34, int(255 * tint * 0.92)))
+        shade.setColorAt(1, QColor(10, 12, 22, int(255 * tint)))
+        return shade
+
+    def shadow(self, p, rect, radius, amount):
+        for i in range(12):
+            grow = 2 + i * 2.2
+            box = rect.adjusted(-grow, -grow * .4, grow, grow * 1.3)
+            p.fillPath(self.outline(box, radius + grow), QColor(0, 0, 0, int(7 * amount)))
+
+
+@lru_cache(maxsize=1)
+def wall_whole(path, fit, colour, stamp, width, height):
+    """Draw the wallpaper for a whole screen. The stamp makes a changed file count as new.
+
+    @param fit the Windows setting: 10 fill, 6 fit, 2 stretch, 22 span, 0 centre or tile.
+    """
+    out = QImage(width, height, QImage.Format_RGB32)
+    out.fill(QColor(*colour))
+    source = QImageReader(path)
+    source.setDecideFormatFromContent(True)  # Windows keeps its copy without a file extension.
+    picture = source.read() if path else QImage()
+    if not picture.isNull():
+        size = picture.size()
+        if fit != "0":
+            size.scale(out.size(), {"6": Qt.KeepAspectRatio, "2": Qt.IgnoreAspectRatio}.get(
+                fit, Qt.KeepAspectRatioByExpanding))
+        place = QRect(QPoint(0, 0), size)
+        place.moveCenter(out.rect().center())
+        p = QPainter(out)
+        p.setRenderHint(QPainter.SmoothPixmapTransform)
+        p.drawImage(place, picture)
+        p.end()
+    return out
+
+
+def wall_picture(wall, screen, area):
+    """The part of the wallpaper behind an area.
+
+    @param wall what windows.wallpaper() returned. @param screen, area in screen coordinates.
+    """
+    whole = wall_whole(*wall, screen.width(), screen.height())
+    return whole.copy(area.translated(-screen.topLeft()))
 
 
 def tile(p, rect, radius=14, lift=0.0, accent=None):

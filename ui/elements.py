@@ -15,6 +15,8 @@ WHITE = "#ffffff"
 QUIET = "#c6cad6"
 BLUE = "#0a84ff"
 GREEN = "#30d158"
+ORANGE = "#ffb340"
+RED = "#ff7b72"
 
 
 def font(size, weight=QFont.Normal):
@@ -83,6 +85,7 @@ class Element:
 
 class Button(Element, QPushButton):
     """A glass button with a label."""
+    corner = 11
 
     def sizeHint(self):
         text = self.fontMetrics().horizontalAdvance(self.text())
@@ -94,10 +97,10 @@ class Button(Element, QPushButton):
         p = self.begin()
         strong = self.objectName() == "primary" or self.isChecked() or (
             self.objectName() == "next" and self.isEnabled())
-        tile(p, QRectF(self.rect()).adjusted(1, 1, -1, -1), 11, self.lift.value, BLUE if strong else None)
+        tile(p, QRectF(self.rect()).adjusted(1, 1, -1, -1), self.corner, self.lift.value, BLUE if strong else None)
         if self.hasFocus() and self.focusPolicy() != Qt.NoFocus:
             p.setPen(QColor(255, 255, 255, 150))
-            p.drawRoundedRect(QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5), 10, 10)
+            p.drawRoundedRect(QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5), self.corner - 1, self.corner - 1)
         p.setPen(QColor(WHITE))
         p.setFont(font(13, QFont.DemiBold if strong else QFont.Medium))
         p.drawText(self.rect(), Qt.AlignCenter, self.text())

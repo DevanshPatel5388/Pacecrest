@@ -4,7 +4,7 @@ from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from services import volume
-from ui.elements import QUIET, WHITE, Cover, IconButton, Slider, font
+from ui.elements import ORANGE, QUIET, WHITE, Cover, IconButton, Slider, font
 
 
 def clock(seconds):
@@ -98,6 +98,83 @@ class CompactPlayer(MediaView):
             if name == "quieter":
                 row.addSpacing(6)
             row.addWidget(button)
+
+
+class TimerFace(QWidget):
+    """The running task and its remaining time on the closed notch."""
+
+    def __init__(self):
+        super().__init__()
+        self.share = 0.0
+        self.name = words(13, WHITE, 120, QFont.DemiBold)
+        self.time = words(16, ORANGE, 66, QFont.DemiBold)
+        self.time.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(16, 0, 16, 2)
+        row.setSpacing(8)
+        row.addWidget(self.name)
+        row.addStretch()
+        row.addWidget(self.time)
+
+    def show_timer(self, name, left, share):
+        self.share = share
+        self.name.setText(self.name.fontMetrics().elidedText(name, Qt.ElideRight, self.name.width() - 2))
+        self.time.setText(clock(left))
+
+
+class ClosedFace(QWidget):
+    """Everything the closed notch can show: the player, a task timer, or both side by side."""
+    PLAYER = (430, 52, 20)
+    TIMER = (244, 38, 16)
+    BOTH = (524, 52, 20)
+
+    def __init__(self):
+        super().__init__()
+        self.player = CompactPlayer()
+        self.timer = TimerFace()
+        self.track = None
+        self.task = ""
+        for part in (self.player, self.timer):
+            part.setParent(self)
+        self.arrange()
+
+    def shape(self):
+        """@return (width, height, corner radius), or None when there is nothing to show."""
+        if self.task:  # A song that has ended gives way to the timer.
+            return self.BOTH if self.track and self.track.live else self.TIMER
+        return self.PLAYER if self.track else None
+
+    def show_track(self, track):
+        self.track = track
+        if track:
+            self.player.show_track(track)
+        self.arrange()
+
+    def show_timer(self, name, left, share):
+        self.task = name
+        if name:
+            self.timer.show_timer(name, left, share)
+        self.arrange()
+
+    def arrange(self):
+        shape = self.shape()
+        if not shape:
+            return
+        self.setFixedSize(shape[0], shape[1])
+        both = shape == self.BOTH
+        self.player.setVisible(shape != self.TIMER)
+        self.player.setGeometry(0, 0, self.PLAYER[0], self.PLAYER[1])
+        self.timer.setVisible(bool(self.task))
+        self.timer.name.setVisible(not both)  # Beside the player only the time fits.
+        self.timer.setGeometry(self.PLAYER[0] - 4 if both else 0, 0,
+                               self.BOTH[0] - self.PLAYER[0] + 4 if both else self.TIMER[0], shape[1])
+
+    def progress(self):
+        """@return (share, colour) for the tucked line."""
+        if self.task:
+            return self.timer.share, ORANGE
+        track = self.track
+        return (track.position / track.duration if track and track.live and track.duration else 0), WHITE
 
 
 class HomePlayer(MediaView):

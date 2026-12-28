@@ -12,10 +12,11 @@ from ui.elements import GREEN, Crossfade
 from ui.material import Glass
 from ui.pages import picture
 from ui.physics import FADE, SHAPE, Value, clock, rubber
-from ui.player import CompactPlayer
+from ui.player import ClosedFace
+from ui.tuck import Tuck
 
 RESTING = (190, 32, 14)   # width, height, corner radius
-PLAYING = (430, 52, 20)
+TUCKED = (190, 5, 3)
 OPEN_RADIUS = 32
 OPEN_WIDTH = 860
 EAR = 10                  # flare where the notch meets the screen edge
@@ -61,11 +62,11 @@ class Notch(QWidget):
         self.amount = Value(self, 0, FADE)
 
         self.view = QWidget(self)      # clips the content to the moving shape
-        self.compact = CompactPlayer()
-        self.compact.setParent(self.view)
-        self.compact.setFixedSize(PLAYING[0], PLAYING[1])
+        self.face = ClosedFace()       # what the closed notch shows
+        self.face.setParent(self.view)
+        self.compact = self.face.player
         self.compact.command.connect(self.request)
-        self.compact.hide()
+        self.face.hide()
         panel.setParent(self.view)
         panel.hide()
         self.veil = Crossfade(self.view, grow=0.92)
@@ -74,11 +75,19 @@ class Notch(QWidget):
         self.scenery = QTimer(self)
         self.scenery.setInterval(400)
         self.scenery.timeout.connect(self.see_again)
+        self.tucked = False
+        self.tuck = Tuck(self)
 
     # Shape and place
 
     def closed_shape(self):
-        return PLAYING if self.track else RESTING
+        if self.tucked:
+            return TUCKED
+        return self.face.shape() or RESTING
+
+    def shown_face(self):
+        """The closed content, or None while there is nothing to show."""
+        return self.face if self.face.shape() and not self.tucked else None
 
     def open_size(self):
         return min(OPEN_WIDTH, self.limits.width() - 24), self.panel.open_height()
@@ -102,7 +111,7 @@ class Notch(QWidget):
         else:
             width, height, radius = self.closed_shape()
             glass = 0
-            if hover:
+            if hover and not self.tucked:
                 width, height = width + 12, height + 4
         for value, target in ((self.w, width), (self.h, height), (self.radius, radius),
                               (self.x_, self.centre_for(width)), (self.amount, glass)):
@@ -113,12 +122,13 @@ class Notch(QWidget):
     def stretch_canvas(self):
         """Size the window for everything the motion may touch, and no more at rest."""
         width, height, _ = self.closed_shape()
-        moving = self.is_open or self.amount.value > .01 or self.w.value > PLAYING[0] + 30
+        most = max(width, (self.face.shape() or RESTING)[0])
+        moving = self.is_open or self.amount.value > .01 or self.w.value > most + 30
         if moving:
             width, height = max(width, self.open_size()[0]), max(self.open_size()[1], self.h.value) + MARGIN
             side = MARGIN
         else:
-            width = max(width, PLAYING[0]) if self.w in clock.active.values() or self.w.value > width else width
+            width = most if self.w in clock.active.values() or self.w.value > width else width
             height, side = max(height, self.h.value) + 14, EAR + 10
         left = min(self.centre_for(width), self.x_.value) - width / 2 - side
         right = max(self.centre_for(width), self.x_.value) + width / 2 + side
@@ -133,7 +143,7 @@ class Notch(QWidget):
     def on_frame(self):
         r = self.shape_rect().toRect()
         self.view.setGeometry(r)
-        for child in (self.compact, self.panel):
+        for child in (self.face, self.panel):
             child.move((r.width() - child.width()) // 2, 0)
         self.veil.setGeometry(self.view.rect())
         self.veil.corner = max(0.0, self.radius.value)
@@ -163,10 +173,20 @@ class Notch(QWidget):
                 layer.end()
                 self.still = (key, shot)
             p.drawPixmap(0, 0, self.still[1])
-        if self.capturing and not self.is_open:
+        if self.tucked and not self.is_open:
+            self.paint_line(p, r)
+        elif self.capturing and not self.is_open:
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(GREEN))
             p.drawEllipse(QRectF(r.right() - 13, 7, 6, 6))
+
+    def paint_line(self, p, r):
+        """Progress of the timer, else of the song, on the tucked line."""
+        share, color = self.face.progress()
+        if share > 0 and r.height() < 12:
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(color))
+            p.drawRoundedRect(QRectF(r.left() + 2, r.top() + 1, (r.width() - 4) * min(1.0, share), 3), 1.5, 1.5)
 
     def paint_glass(self, p, r):
         self.glass.paint(p, r, self.radius.value, EAR, min(1.0, max(0.0, self.amount.value)), self.pos())
@@ -231,10 +251,11 @@ class Notch(QWidget):
         self.see()
         old = self.contents()
         self.is_open = True
+        self.set_tucked(False)
         self.setToolTip("")
         self.panel.woke()
         self.reshape()
-        self.swap(old, self.panel, self.compact)
+        self.swap(old, self.panel)
         self.follow_scenery()
         self.watch.start(700)
         if focus:
@@ -253,7 +274,7 @@ class Notch(QWidget):
         self.panel.rested()
         self.reshape()
         self.show_track_tip()
-        self.swap(old, self.compact if self.track else None, self.panel)
+        self.swap(old, self.shown_face())
         if QApplication.platformName() == "windows":
             if give_back and self.isActiveWindow():
                 windows.give_back(self.previous)
@@ -263,15 +284,15 @@ class Notch(QWidget):
         """A picture of what the notch shows now, even halfway through a change."""
         if clock.reduced or not self.isVisible():
             return None
-        for part in (self.veil, self.panel, self.compact):
+        for part in (self.veil, self.panel, self.face):
             if part.isVisible():
                 return picture(part) if part is not self.veil else part.grab()
         return None
 
-    def swap(self, old, live, gone):
+    def swap(self, old, live):
         """Blend to other content. It takes clicks once it is fully in place."""
         self.veil.after = None
-        for part in (self.panel, self.compact):
+        for part in (self.panel, self.face):
             part.hide()
         if live is not None and not clock.reduced:
             live.ensurePolished()
@@ -286,6 +307,18 @@ class Notch(QWidget):
             live.show()
             if live is self.panel and self.isActiveWindow():
                 self.panel.setFocus()
+
+    def set_tucked(self, on):
+        """Shrink to a thin line that lets clicks through, or come back."""
+        if on == self.tucked or (on and self.is_open):
+            return
+        old = self.contents()
+        self.tucked = on
+        if QApplication.platformName() == "windows":
+            windows.pass_clicks(int(self.winId()), on)
+        if not self.is_open:
+            self.reshape()
+            self.swap(old, self.shown_face())
 
     def grow(self):
         """Follow a page that needs another height."""
@@ -307,18 +340,29 @@ class Notch(QWidget):
             self.last = replace(track, playing=False, can_previous=False, can_next=False, live=False)
         else:
             track = self.last
-        changed = bool(track) != bool(self.track)
         self.track = track
-        if track:
-            self.compact.show_track(track)
+        before = self.face.shape()
+        self.face.show_track(track)
         self.panel.show_track(track)
+        self.follow_face(before)
+
+    def show_timer(self, name, left, share):
+        """Show a running task on the closed notch. An empty name removes it."""
+        before = self.face.shape()
+        self.face.show_timer(name, left, share)
+        self.follow_face(before)
+
+    def follow_face(self, before):
+        """Change shape when the closed content needs more or less room."""
         if self.is_open:
             return
         self.show_track_tip()
-        if changed:
+        if self.tucked:
+            self.update()
+        elif before != self.face.shape():
             old = self.contents()
             self.reshape()
-            self.swap(old, self.compact if track else None, None)
+            self.swap(old, self.shown_face())
 
     def show_track_tip(self):
         t = self.track

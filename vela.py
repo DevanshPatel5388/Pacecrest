@@ -19,6 +19,7 @@ from services.agenda import Agenda
 from services.camera import Camera
 from services.lastplayed import LastPlayed
 from services.media import MediaWorker
+from tasks import Tasks
 from ui.clipboard import ClipboardPage
 from ui.elements import GREEN, WHITE, Button, Glide, IconButton, TabBar
 from ui.home import HomePage
@@ -67,6 +68,7 @@ class Vela(QWidget):
         self.projects = Projects(self)
         self.tabs.addTab(self.projects, "Projects")
         self.tabs.addTab(quick_actions(self), "Actions")
+        self.tasks = Tasks(folder / "todo.dat" if self.windows else None, protect, self.notch, self.status.setText)
         self.build_settings()
         for name in ("Home", "Clipboard", "Shelf", "Snippets", "Projects", "Tools", "Actions"):
             self.bar.add(name)
@@ -92,9 +94,13 @@ class Vela(QWidget):
         self.cb.dataChanged.connect(self.read)
         self.mode(False)
         self.key.register_open()
+        self.key.register_hide()
         self.place()
         app.primaryScreen().availableGeometryChanged.connect(self.place)
         self.notch.show()
+        self.notch.tuck.start()
+        self.tasks.set_shown(self.windows and self.todo.isChecked())
+        self.todo.toggled.connect(self.tasks.set_shown)
 
     # Building
 
@@ -153,6 +159,7 @@ class Vela(QWidget):
         page = SettingsPage()
         self.tabs.addTab(page, "Settings")
         self.blur, self.reduce, self.player = page.blur, page.reduce, page.player
+        self.todo, self.tuck = page.todo, page.tuck
         self.live, self.shortcut, self.exclusions = page.live, page.shortcut, page.exclusions
         self.calendar = page.calendar
         page.opacity.setValue(self.glass.alpha)
@@ -161,6 +168,7 @@ class Vela(QWidget):
         page.reduce.toggled.connect(lambda on: setattr(clock, "reduced", on))
         page.blur.toggled.connect(self.set_glass)
         page.live.toggled.connect(self.notch.set_live)
+        page.tuck.toggled.connect(self.notch.tuck.set_enabled)
         page.player.toggled.connect(self.set_player)
         page.shortcut.clicked.connect(self.hotkey)
         page.quit.clicked.connect(QApplication.quit)
@@ -212,6 +220,7 @@ class Vela(QWidget):
         self.notch.grow()
 
     def open_panel(self):
+        self.desktop.hidden = False
         self.notch.expand()
 
     def place(self, *_):
@@ -224,6 +233,7 @@ class Vela(QWidget):
         anchor = desktop.anchor.currentIndex() if desktop else 0
         x = [area.center().x(), area.left() + 70, area.right() - 70][anchor]
         self.notch.place(QPoint(x, area.top()), area)
+        self.tasks.place()
 
     # Screen tools
 
@@ -251,10 +261,12 @@ class Vela(QWidget):
     def set_theme(self, index):
         self.glass.theme = index
         self.notch.update()
+        self.tasks.look_again()
 
     def set_alpha(self, value):
         self.glass.alpha = value
         self.notch.update()
+        self.tasks.look_again()
 
     def set_glass(self, on):
         """Show the desktop through the notch, or keep it solid."""
@@ -263,6 +275,7 @@ class Vela(QWidget):
             self.notch.see(covered=True)
         self.notch.follow_scenery()
         self.notch.update()
+        self.tasks.look_again()
 
     def use_calendar(self):
         self.agenda.set_source(self.calendar.text())
@@ -308,6 +321,7 @@ class Vela(QWidget):
             self.media.start()
 
     def shut_down(self):
+        self.tasks.stop()
         self.camera.stop()
         self.stop_media()
         self.agenda.stop()

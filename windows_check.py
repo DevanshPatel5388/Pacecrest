@@ -40,6 +40,136 @@ class Wall(QWidget):
             p.fillRect(QRect(120 + i * 190, 90 + 60 * (i % 3), 130, 150), QColor(color))
 
 
+OTHER = """
+import sys
+from PySide6.QtWidgets import QApplication, QWidget
+app = QApplication([])
+window = QWidget()
+window.setWindowTitle("Other program")
+window.setGeometry(0, 31, app.primaryScreen().size().width(), 300)
+window.show()
+app.exec()
+"""
+
+
+def top_window(x, y):
+    """The window that a click at a screen point would reach."""
+    windows.user.WindowFromPoint.restype = windows.user.GetAncestor.restype = windows.w.HWND
+    return windows.user.GetAncestor(windows.w.HWND(windows.user.WindowFromPoint(windows.w.POINT(x, y))), 2)
+
+
+def check_tuck(vela, check, screen):
+    """Put another program under the notch, then rest the pointer on the line."""
+    notch = vela.notch
+    middle = screen.geometry().center().x()
+    windows.user.SetCursorPos(40, 600)
+    QTest.qWait(1200)
+    check("notch rests while nothing is under it", not notch.tucked)
+    other = subprocess.Popen([sys.executable, "-c", OTHER])
+    QTest.qWait(5000)
+    check("notch tucks above another program", notch.tucked and notch.h.value == 5)
+    check("clicks go through the line", top_window(middle, 2) != int(notch.winId()))
+    windows.user.SetCursorPos(middle, 2)
+    QTest.qWait(250)
+    check("a quick pass leaves it tucked", notch.tucked)
+    QTest.qWait(1300)
+    check("resting on the line brings it back", not notch.tucked)
+    check("it takes clicks again", top_window(middle, 6) == int(notch.winId()))
+    windows.user.SetCursorPos(40, 600)
+    QTest.qWait(1500)
+    check("it tucks again after the pointer leaves", notch.tucked)
+    vela.desktop.hide_notch()
+    QTest.qWait(1000)
+    check("the shortcut action hides it", not notch.isVisible())
+    vela.desktop.hide_notch()
+    other.kill()
+    QTest.qWait(1500)
+    check("it rests again when the program closes", notch.isVisible() and not notch.tucked)
+
+
+def check_todo(vela, wall, check, shoot, screen):
+    """Run a task on the desktop, with windows above it and after Show desktop."""
+    from services.todo import Task
+    tasks = vela.tasks
+    todo, widget = tasks.todo, tasks.widget
+    handle = int(widget.winId())
+
+    def middle():
+        box = windows.w.RECT()
+        windows.user.GetWindowRect(windows.w.HWND(handle), windows.c.byref(box))
+        return (box.left + box.right) // 2, (box.top + box.bottom) // 2
+
+    check("the session is not seen as locked", windows.locked() is False)
+    print("wallpaper", windows.wallpaper())
+    check("list is shown", widget.isVisible())
+    first, second = Task("French", 120), Task("Networking", 60)
+    todo.put(first)
+    todo.put(second)
+    todo.start(first.id)
+    QTest.qWait(2600)
+    check("timer counts", 1.5 < todo.entry(first.id).spent < 4)
+    check("notch shows the countdown", vela.notch.face.timer.time.text().startswith("1:59:5"))
+    check("list is behind other windows", top_window(*middle()) != handle)
+    wall.hide()
+    windows.user.EnumWindows(MINIMIZE, 0)
+    QTest.qWait(1200)
+    check("list is on the desktop", top_window(*middle()) == handle)
+    check("list glass saw the wallpaper", widget.glass.backdrop is not None)
+    shoot("9-todo")
+    before = windows.foreground()
+    QTest.mouseClick(widget.large.rows[second.id].play, Qt.LeftButton)
+    check("starting another task pauses the first", todo.current == second.id)
+    check("list never takes the keyboard", windows.foreground() == before)
+
+    def show_desktop():
+        for key, flags in ((0x5B, 0), (0x44, 0), (0x44, 2), (0x5B, 2)):
+            windows.user.keybd_event(key, 0, flags, 0)
+        QTest.qWait(2500)
+
+    wall.show()
+    wall.activateWindow()
+    QTest.qWait(800)
+    show_desktop()
+    print("after Show desktop:", windows.class_of(windows.foreground() or 0))
+    check("list stays after Show desktop", top_window(*middle()) == handle)
+    shoot("10-show-desktop")
+    wall.showNormal()
+    wall.setGeometry(screen.geometry())
+    wall.raise_()
+    wall.activateWindow()
+    windows.give_back(int(wall.winId()))
+    QTest.qWait(1500)
+    check("list goes behind windows again", top_window(*middle()) != handle)
+    todo.entry(second.id).spent = 3599
+    QTest.qWait(2600)
+    check("time is up: checked off and told", bool(todo.entry(second.id).done) and tasks.alert.isVisible())
+    shoot("11-time-is-up")
+    tasks.alert.close()
+    tasks.reports.open()
+    QTest.qWait(900)
+    shoot("12-reports")
+    check("reports open", tasks.reports.isVisible())
+    tasks.reports.close()
+    todo.stop()
+    from project_store import protect
+    from services.todo import Todo
+    again = Todo(todo.path, protect)
+    check("list survives a restart", [t.name for t in again.tasks] == ["French", "Networking"]
+          and bool(again.entry(second.id).done))
+    check("file is not readable text", b"French" not in Path(todo.path).read_bytes())
+
+
+@windows.c.WINFUNCTYPE(windows.w.BOOL, windows.w.HWND, windows.w.LPARAM)
+def MINIMIZE(hwnd, _):
+    """Clear the desktop of every other program."""
+    user, pid = windows.user, windows.w.DWORD()
+    user.GetWindowThreadProcessId(windows.w.HWND(hwnd), windows.c.byref(pid))
+    if pid.value != os.getpid() and user.IsWindowVisible(windows.w.HWND(hwnd)) \
+            and windows.class_of(hwnd) not in windows.SHELL and user.GetWindowTextLengthW(windows.w.HWND(hwnd)):
+        user.ShowWindow(windows.w.HWND(hwnd), 7)
+    return True
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     app = QApplication([])
@@ -163,11 +293,14 @@ def main():
     check("calendar on Windows", len(parse(ICS.replace(b"\n", b"\r\n"), date(2026, 12, 28))) > 3)
     check("mirror without a camera does not crash", vela.camera.start() in (True, False))
     vela.camera.stop()
-    notch.hide()
+
+    check_tuck(vela, check, screen)
+    check_todo(vela, wall, check, shoot, screen)
 
     program = Path("dist/Vela/Vela.exe")
     if program.exists():
         run = subprocess.Popen([str(program)])
+        notch.hide()
         QTest.qWait(9000)
         check("packaged app keeps running", run.poll() is None)
         shoot("8-packaged")

@@ -1,6 +1,6 @@
 # Vela
 
-Version 0.4 • A click-to-open Windows productivity notch. Choose the display and top-edge position in Settings.
+Version 0.5 • A click-to-open Windows productivity notch. Choose the display and top-edge position in Settings.
 
 ## Run on Windows 11
 
@@ -29,6 +29,13 @@ History evicts oldest unpinned entries including queued items past 24 entries or
 - See [Projects and Actions](PROJECTS.md) for protected project saves, mixed queues and unencrypted exports.
 
 ## What's new
+
+- A to-do list sits on the desktop, behind your windows. Give each task a length, the days it repeats and, if you like, a time to finish by. Start its timer from the list. The notch shows the countdown.
+- One timer runs at a time. It pauses when the computer sleeps or is locked, so time away does not count. When the time is up, Vela plays a sound, shows a card and checks the task off. You can undo that, or add 15 minutes.
+- Drag the list to move it. Drag an edge, or use the arrows, to switch between the full list and a small card. Click a task to change or delete it. Settings can hide the list. The timer and the record keep working.
+- Reports show a week or a month: planned and spent time, on time, late, partial, missed, and streaks. Export CSV saves the same days as a table. On time means done that day, before the finish time if there is one. Days when Vela was closed are filled in the next time it starts.
+- The list and its record are one file, encrypted for your Windows user. Nothing is sent anywhere. An exported CSV is not encrypted.
+- When a window reaches under the closed notch, the notch shrinks to a thin line that lets every click through. Rest the pointer on the line to bring it back. The line shows the progress of the timer or the song. Ctrl+Alt+H hides the notch completely, and shows it again. Settings can turn tucking off.
 
 - While a browser or player is publishing media to Windows (YouTube, Spotify and others), the notch widens into a mini player with cover art, progress, previous, play or pause, next and volume buttons. Scroll over it to change the system volume. Sites control which buttons work.
 - When nothing is playing, the notch keeps the last track and where it was paused. While the player is still open, play resumes it. After it has been closed, play searches for the track on Spotify or YouTube. Only that one track is saved, encrypted for your Windows user. Turning the player off in Settings deletes it.
@@ -62,5 +69,8 @@ Run `python -m unittest -v` with PySide6-Essentials installed. The UI tests use 
 | `ui/elements.py` | `Element` and everything built on it: buttons, switches, sliders, tabs, cards |
 | `ui/notch.py` | The window that changes shape |
 | `ui/player.py`, `ui/home.py`, `ui/clipboard.py`, `ui/settings.py` | Pages and players |
-| `services/` | Media, volume, calendar, camera and the remembered track |
+| `ui/tuck.py` | Decides when the notch gets out of the way |
+| `ui/window.py` | `GlassWindow`, the parent of the to-do list, its editor, alerts and reports |
+| `ui/todo.py`, `ui/editor.py`, `ui/reports.py`, `tasks.py` | The to-do list, and the code that connects it |
+| `services/` | Media, volume, calendar, camera, the remembered track, and the to-do record with its timer |
 | Other files | Clipboard history, shelf, projects, file tools and Windows integration |

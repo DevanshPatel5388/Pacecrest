@@ -1,0 +1,121 @@
+"""Connects the to-do record with its widget, editor, reports, alerts and the notch."""
+from PySide6.QtCore import QObject
+from PySide6.QtWidgets import QApplication
+
+import windows
+from services.todo import Todo, spell
+from ui.editor import TaskEditor
+from ui.reports import Reports
+from ui.todo import LARGE, SMALL, Alert, TodoWidget
+
+
+class Tasks(QObject):
+    """Everything about daily tasks that the rest of Vela needs to know."""
+
+    def __init__(self, path, protect, notch, status):
+        """@param status shows a line of text to the person."""
+        super().__init__(notch)
+        self.todo = Todo(path, protect, self, locked=windows.locked)
+        self.notch = notch
+        glass = notch.glass
+        self.widget = TodoWidget(self.todo, glass)
+        self.editor = TaskEditor(glass)
+        self.reports = Reports(self.todo, glass)
+        self.alert = Alert(glass)
+        large = self.widget.large
+        large.add.clicked.connect(self.add)
+        large.reports.clicked.connect(self.reports.open)
+        large.edit.connect(self.edit)
+        self.editor.saved.connect(self.todo.put)
+        self.editor.removed.connect(self.todo.remove)
+        for signal in (self.todo.changed, self.todo.ticked):
+            signal.connect(self.show_on_notch)
+        self.todo.finished.connect(self.time_is_up)
+        self.todo.away.connect(self.welcome_back)
+        self.todo.failed.connect(status)
+        screen = QApplication.primaryScreen().availableGeometry()
+        self.widget.put(screen.right() - 32, screen.top() + 80, True)
+
+    def restore(self, settings):
+        """Use the saved place and size, and keep them up to date."""
+        widget = self.widget
+        if settings.contains("todo/x"):
+            widget.size_name = SMALL if settings.value("todo/size") == SMALL else LARGE
+            widget.large.setVisible(widget.size_name == LARGE)
+            widget.small.setVisible(widget.size_name == SMALL)
+            widget.put(settings.value("todo/x", type=int), settings.value("todo/y", type=int),
+                       settings.value("todo/right", type=bool))
+
+        def keep():
+            for key, value in (("x", widget.corner.x()), ("y", widget.corner.y()), ("right", widget.right),
+                               ("size", widget.size_name)):
+                settings.setValue("todo/" + key, value)
+        widget.moved.connect(keep)
+
+    def set_shown(self, on):
+        self.widget.appear() if on else self.widget.hide()
+
+    def place(self, *_):
+        """Screens changed: keep the widget on one of them."""
+        self.widget.reshape(True)
+
+    def look_again(self):
+        """The palette or strength of the glass changed."""
+        self.widget.see()
+
+    def add(self):
+        self.editor.open(None, len(self.todo.tasks), self.todo.day)
+
+    def edit(self, key):
+        task = self.todo.task(key)
+        if task:
+            self.editor.open(task, today=self.todo.day)
+
+    def show_on_notch(self):
+        entry = self.todo.entry(self.todo.current) if self.todo.running else None
+        if entry:
+            self.notch.show_timer(entry.name, entry.left(), entry.share())
+        else:
+            self.notch.show_timer("", 0, 0)
+
+    # Alerts
+
+    def corner(self):
+        """The part of the screen where alerts belong."""
+        area = self.notch.limits
+        return area if area.width() > 300 else QApplication.primaryScreen().availableGeometry()
+
+    def time_is_up(self, key):
+        todo, day = self.todo, self.todo.day
+        entry = todo.entry(key)
+        actions = []
+        following = todo.next_open(key)
+        if following:
+            other = todo.entry(following)
+            actions.append((f"Start {other.name} ({spell(other.left())})", self.on(day, todo.start, following)))
+        actions.append(("Add 15 more minutes", self.on(day, todo.more, key)))
+        if entry.done:
+            actions.append(("Undo check-off", self.on(day, todo.check, key, False)))
+        else:
+            actions.insert(0, ("Mark complete", self.on(day, todo.check, key, True)))
+        actions.append(("Close", lambda: None))
+        QApplication.beep()
+        self.alert.tell(f"{entry.name}: time is up", f"{spell(entry.spent)} done."
+                        + (" Checked off for you." if entry.done else ""), True, actions, self.corner())
+
+    def welcome_back(self, key):
+        todo, day = self.todo, self.todo.day
+        entry = todo.entry(key)
+        if entry:
+            self.alert.tell(f"{entry.name} is paused", "The timer stopped while the computer was locked or asleep. "
+                            f"{spell(entry.left())} left.", False,
+                            [("Resume", self.on(day, todo.start, key)), ("Stay paused", lambda: None)], self.corner())
+
+    def on(self, day, act, *values):
+        """Do something only while the list still shows the day the alert was about."""
+        return lambda: act(*values) if self.todo.day == day else None
+
+    def stop(self):
+        self.todo.stop()
+        for window in (self.alert, self.editor, self.reports, self.widget):
+            window.close()

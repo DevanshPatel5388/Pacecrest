@@ -1,9 +1,12 @@
 import asyncio
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace as Fake
 
-from media import PLAYING, Reader, pick
+from lastplayed import LastPlayed, search_link
+from media import PLAYING, Reader, Track, pick
 
 
 async def done(value):
@@ -43,6 +46,19 @@ class MediaTest(unittest.TestCase):
         self.assertEqual((track.can_previous, track.can_next), (False, True))
         self.assertEqual(chosen.calls, ["toggle"])
 
+    def test_last_track_survives_a_restart(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "last.dat"
+            scramble = lambda raw, decrypt=False: raw[::-1]
+            LastPlayed(path, scramble).update(Track(
+                "Spotify.exe", "Stay", "Justin Bieber", True, True, True, b"art", 72.0, 141.0))
+            track = LastPlayed(path, scramble).load()
+            self.assertEqual((track.title, track.position, track.art), ("Stay", 72.0, b"art"))
+            self.assertEqual((track.playing, track.live), (False, False))
+            self.assertEqual(search_link(track), "spotify:search:Stay%20Justin%20Bieber")
+            LastPlayed(path, scramble).forget()
+            self.assertIsNone(LastPlayed(path, scramble).load())
+
     @unittest.skipUnless(sys.platform == "win32", "Windows packages")
     def test_windows_packages_import(self):
         from winrt.runtime import ApartmentType, init_apartment  # noqa: F401
@@ -53,7 +69,6 @@ class MediaTest(unittest.TestCase):
 
     def test_notch_switches_between_star_and_player(self):
         from PySide6.QtWidgets import QApplication
-        from media import Track
         from vela import Vela
         app = QApplication.instance() or QApplication([])
         if app.platformName() != "offscreen":
@@ -75,7 +90,14 @@ class MediaTest(unittest.TestCase):
         QTest.mouseClick(notch.player, Qt.LeftButton, pos=QPoint(20, 20))
         self.assertTrue(vela.isVisible())  # Clicking the cover still opens Vela.
         vela.hide()
-        notch.show_track(None)
+        notch.show_track(None)  # The player closed: the track stays, ready to resume.
+        self.assertFalse(notch.track.live)
+        reopened = []
+        notch.reopen = reopened.append
+        notch.buttons["toggle"].click()
+        self.assertEqual(reopened[0].title, notch.track.title)
+        self.assertEqual(sent, ["toggle", "next"])
+        notch.forget()
         self.assertEqual(notch.size(), idle)
         notch.close()
 

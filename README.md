@@ -30,7 +30,8 @@ History evicts oldest unpinned entries including queued items past 24 entries or
 
 ## What's new
 
-- While a browser or player is publishing media to Windows (YouTube, Spotify and others), the notch widens into a mini player with cover art, previous, play or pause, next and volume buttons. Scroll over it to change the system volume. Turn it off in Settings. Titles and covers are read locally and never saved. Sites control which buttons work.
+- While a browser or player is publishing media to Windows (YouTube, Spotify and others), the notch widens into a mini player with cover art, progress, previous, play or pause, next and volume buttons. Scroll over it to change the system volume. Sites control which buttons work.
+- When nothing is playing, the notch keeps the last track and where it was paused. While the player is still open, play resumes it. After it has been closed, play searches for the track on Spotify or YouTube. Only that one track is saved, encrypted for your Windows user. Turning the player off in Settings deletes it.
 
 - Settings offers three gradient palettes, glass opacity and reduced motion. Windows acrylic requests a native backdrop on Windows 11 build 22621 or newer, with gradient glass as fallback. Reduce motion disables the spring opening. Appearance, placement, full-screen hiding and application exclusions persist locally. Capture and automatic paste start off.
 - Clipboard supports search, type filters and session stars. Stars protect clips from eviction until unpinned or cleared. Unselect and reselect to adjust order before queuing.

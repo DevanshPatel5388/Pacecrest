@@ -2,7 +2,7 @@ from pathlib import Path
 from projects import Projects
 from desktop import Desktop
 from quick import quick_actions
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QStandardPaths, QUrl
 import base64
 from glass import acrylic, Glass, reveal, fade_page
 from windows import PasteKey, excluded
@@ -14,7 +14,9 @@ from PySide6.QtWidgets import (QApplication, QPushButton, QWidget, QVBoxLayout,
     QHBoxLayout, QLabel, QTabWidget, QLineEdit, QListWidget, QListWidgetItem,
     QListView, QAbstractItemView, QFrame)
 from history import History, Clip
+from lastplayed import LastPlayed
 from media import MediaWorker
+from project_store import protect
 from notch import Trigger, IDLE_SIZE
 from extras import extras
 
@@ -25,8 +27,6 @@ QPushButton,QLineEdit,QPlainTextEdit,QListWidget {background:#172341;
  border:1px solid #344877; padding:7px; border-radius:10px;}
 QPushButton:hover,QListWidget::item:hover {background:#253960;}
 QPushButton:disabled {color:#7987a5;}
-QPushButton#star {font-size:18px; background:#080e21; border-radius:14px;
- border:2px solid qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #c085ff,stop:1 #45ddff);}
 QTabWidget::pane {border:0;}
 QTabBar::tab {padding:8px 10px; border-radius:13px;}
 QTabBar::tab:selected,QPushButton:checked,QPushButton#next:enabled {
@@ -44,9 +44,6 @@ QTabBar::tab {padding:9px 10px; color:#becbe1;}
 QTabBar::tab:selected {color:white; background:#304679; border-radius:9px;}
 QTabBar::tab:hover:!selected {background:#23314d;}
 QComboBox {border:1px solid #354564; border-radius:8px; padding:7px;}
-QPushButton#mini {background:transparent;border:none;border-radius:8px;padding:0;}
-QPushButton#mini:hover {background:#2b3d6b;}
-QPushButton#mini:disabled {background:transparent;}
 QPushButton#primary {background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #654ac9,stop:1 #146ac3);font-weight:600;}
 QPushButton#primary:hover {background:#556bdd;}
 QLabel#hint {color:#a7bce1; font-size:13px;}
@@ -65,8 +62,6 @@ class Vela(QWidget):
         icon = QPixmap()
         icon.loadFromData(base64.b64decode(Path(__file__).with_name("icon.b64").read_bytes()), "ICO")
         if not icon.isNull():
-            self.star.set_idle_icon(QIcon(icon))
-            self.star.set_capturing(False)
             QApplication.setWindowIcon(QIcon(icon))
         self.star.setCursor(Qt.PointingHandCursor)
         self.star.setObjectName("star")
@@ -190,9 +185,13 @@ class Vela(QWidget):
         self.desktop = Desktop(self, form, themes, opacity)
         self.place()
         self.media = None
+        self.memory = None
+        if QApplication.platformName() == "windows":
+            folder = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation))
+            self.memory = LastPlayed(folder / "Vela" / "lastplayed.dat", protect)
         self.player.toggled.connect(self.set_player)
         self.set_player(self.player.isChecked())
-        QApplication.instance().aboutToQuit.connect(lambda: self.set_player(False))
+        QApplication.instance().aboutToQuit.connect(self.stop_media)
         form.addStretch()
         self.tabs.currentChanged.connect(lambda i: fade_page(self.tabs.widget(i), not self.reduce.isChecked()))
         self.cb.dataChanged.connect(self.read)
@@ -273,20 +272,31 @@ class Vela(QWidget):
         center = [area.center().x(), area.left()+70, area.right()-70][anchor]
         width = self.star.width()
         x = max(area.left(), min(center - width//2, area.right() - width + 1))
-        self.star.move(x, area.top() + 2)
+        self.star.move(x, area.top())
 
-    def set_player(self, on):
-        """Start or stop watching for media. Windows only."""
+    def stop_media(self):
+        """Stop the worker and keep the last track for the next start."""
         if self.media:
             self.media.changed.disconnect()
             self.media.stop()
             self.media.wait(4000)
             self.media = None
             self.star.send = lambda name: None
-            self.star.show_track(None)
-        if on and QApplication.platformName() == "windows":
+        if self.memory:
+            self.memory.save()
+
+    def set_player(self, on):
+        """Start or stop watching for media. Windows only."""
+        self.stop_media()
+        if not on:
+            self.star.forget()
+            if self.memory:
+                self.memory.forget()
+        elif QApplication.platformName() == "windows":
+            self.star.show_track(self.memory.load())
             self.media = MediaWorker(self)
             self.media.changed.connect(self.star.show_track)
+            self.media.changed.connect(self.memory.update)
             self.media.failed.connect(self.status.setText)
             self.star.send = self.media.send
             self.media.start()

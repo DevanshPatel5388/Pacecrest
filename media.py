@@ -7,6 +7,7 @@ import asyncio
 import queue
 import sys
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from PySide6.QtCore import QThread, Signal
 
@@ -26,6 +27,25 @@ class Track:
     can_previous: bool
     can_next: bool
     art: bytes = b""
+    position: float = 0.0
+    duration: float = 0.0
+    live: bool = True  # False when this is the remembered last track.
+
+
+def timeline(session, playing):
+    """Return (position, duration) in seconds, or zeros when the player hides them."""
+    try:
+        line = session.get_timeline_properties()
+        position, duration = line.position.total_seconds(), line.end_time.total_seconds()
+        if duration <= 0:
+            return 0.0, 0.0
+        if playing:  # Windows updates the position only occasionally.
+            age = (datetime.now(timezone.utc) - line.last_updated_time).total_seconds()
+            if 0 < age < duration:
+                position += age
+        return float(int(max(0.0, min(position, duration)))), float(int(duration))
+    except (AttributeError, OSError, TypeError):
+        return 0.0, 0.0
 
 
 def pick(sessions, current, last):
@@ -109,7 +129,8 @@ class Reader:
                 pass
         controls = info.controls
         return Track(self.last, props.title, props.artist, playing,
-                     bool(controls.is_previous_enabled), bool(controls.is_next_enabled), self.art)
+                     bool(controls.is_previous_enabled), bool(controls.is_next_enabled), self.art,
+                     *timeline(self.session, playing))
 
     async def command(self, name):
         if self.session is None:

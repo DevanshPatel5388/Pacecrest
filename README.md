@@ -1,6 +1,6 @@
 # Vela
 
-Version 0.5 • A click-to-open Windows productivity notch. Choose the display and top-edge position in Settings.
+Version 0.6 • A click-to-open Windows productivity notch. Choose the display and top-edge position in Settings.
 
 ## Run on Windows 11
 
@@ -29,6 +29,11 @@ History evicts oldest unpinned entries including queued items past 24 entries or
 - See [Projects and Actions](PROJECTS.md) for protected project saves, mixed queues and unencrypted exports.
 
 ## What's new
+
+- A task can have focus mode. While its timer runs, Vela covers every program and site that is not on the task's list, and asks what to do: add it to the list for good, allow it for 5 minutes, or end focus for now. Pausing or finishing the timer ends focus mode.
+- Turn it on where you add or change a task. Choose programs from the ones that are open, and type or paste sites. A site includes everything below it, so example.com also opens docs.example.com. Browsers open by themselves; only their sites are checked.
+- Vela reads the address bar of Chrome, Edge, Firefox, Brave, Opera, Vivaldi and similar browsers through Windows accessibility, only while focus mode is on. It does not read pages, and only keeps the sites you add. Blank tabs, local pages, common sign-in pages and parts of Windows are never covered.
+- Focus mode is a reminder, not a lock. It does not close anything, and sound from a covered page keeps playing. A site that was installed as an app has no address bar and is not covered.
 
 - A to-do list sits on the desktop, behind your windows. Give each task a length, the days it repeats and, if you like, a time to finish by. Start its timer from the list. The notch shows the countdown.
 - One timer runs at a time. It pauses when the computer sleeps or is locked, so time away does not count. When the time is up, Vela plays a sound, shows a card and checks the task off. You can undo that, or add 15 minutes.
@@ -72,5 +77,6 @@ Run `python -m unittest -v` with PySide6-Essentials installed. The UI tests use 
 | `ui/tuck.py` | Decides when the notch gets out of the way |
 | `ui/window.py` | `GlassWindow`, the parent of the to-do list, its editor, alerts and reports |
 | `ui/todo.py`, `ui/editor.py`, `ui/reports.py`, `tasks.py` | The to-do list, and the code that connects it |
+| `services/focus.py`, `services/browser.py`, `ui/focus.py` | Focus mode: the rules, the address bar reader, the cover and the list |
 | `services/` | Media, volume, calendar, camera, the remembered track, and the to-do record with its timer |
 | Other files | Clipboard history, shelf, projects, file tools and Windows integration |

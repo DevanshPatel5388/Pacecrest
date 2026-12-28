@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QLabel, QLineEdit, QVBo
 
 from services.todo import COLORS, Task, spell_time
 from ui.elements import RED, Button, Choice, Switch
+from ui.focus import AllowedList
 from ui.window import GlassWindow, centred
 
 LENGTHS = ((30, "30 min"), (60, "1 h"), (120, "2 h"), (0, "Custom"))
@@ -36,9 +37,14 @@ class TaskEditor(GlassWindow):
         super().__init__(like)
         self.setWindowTitle("Vela task")
         self.task = None
-        column = QVBoxLayout(self.body)
-        column.setContentsMargins(24, 20, 24, 20)
+        halves = QHBoxLayout(self.body)
+        halves.setContentsMargins(24, 20, 24, 20)
+        halves.setSpacing(26)
+        column = QVBoxLayout()
         column.setSpacing(9)
+        halves.addLayout(column, 1)
+        self.allowed = AllowedList()
+        halves.addWidget(self.allowed, 1)
         self.head = QLabel()
         self.head.setStyleSheet("font-size:20px;font-weight:700;")
         column.addWidget(self.head)
@@ -90,6 +96,10 @@ class TaskEditor(GlassWindow):
         column.addLayout(line)
         self.auto = Switch("Check off when the timer ends")
         column.addWidget(self.auto)
+        self.focus = Switch("Focus mode while the timer runs")
+        self.focus.setToolTip("Vela covers every program and site that is not on the list, and asks you first")
+        self.focus.toggled.connect(self.fit)
+        column.addWidget(self.focus)
         column.addSpacing(4)
         line = QHBoxLayout()
         self.delete = Button("Delete")
@@ -128,12 +138,23 @@ class TaskEditor(GlassWindow):
             button.setChecked(not shown.once and i in shown.days)
         self.deadline.setCurrentIndex(max(0, self.deadline.findData(shown.deadline)))
         self.auto.setChecked(shown.auto)
+        self.allowed.fill(shown.apps, shown.sites)
+        self.focus.setChecked(shown.focus)
         self.explain()
         self.mark(False)
         self.hide()
-        self.set_card(centred(400, self.body.layout().sizeHint().height()))
+        self.fit()
         self.appear()
         self.name.setFocus()
+
+    def fit(self, *_):
+        """Make room for the list while focus mode is on."""
+        wide = self.focus.isChecked()
+        self.allowed.setVisible(wide)
+        self.set_card(centred(760 if wide else 400, max(430, self.body.layout().sizeHint().height())))
+        if self.isVisible():
+            self.still = None
+            self.update()
 
     def explain(self, *_):
         count = sum(b.isChecked() for b in self.days)
@@ -148,6 +169,8 @@ class TaskEditor(GlassWindow):
                 box.setFocus()
 
     def save(self):
+        if self.allowed.site.hasFocus() and self.allowed.site.text().strip():
+            return self.allowed.add_site()  # Enter in the site box adds the site.
         name = self.name.text().strip()
         minutes = self.lengths.checkedId() or int(self.custom.text() or 0)
         if not name:
@@ -158,7 +181,9 @@ class TaskEditor(GlassWindow):
         once = "" if days else self.fresh.once or self.today.isoformat()
         self.close()
         self.saved.emit(replace(self.fresh, name=name, minutes=minutes, days=days, once=once,
-                                deadline=self.deadline.currentData(), auto=self.auto.isChecked()))
+                                deadline=self.deadline.currentData(), auto=self.auto.isChecked(),
+                                focus=self.focus.isChecked(), apps=self.allowed.apps(),
+                                sites=self.allowed.sites()))
 
     def arm(self, on):
         """The first press on Delete asks, the second one deletes."""

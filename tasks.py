@@ -3,8 +3,10 @@ from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication
 
 import windows
+from services.focus import Focus
 from services.todo import Todo, spell
 from ui.editor import TaskEditor
+from ui.focus import Cover
 from ui.reports import Reports
 from ui.todo import LARGE, SMALL, Alert, TodoWidget
 
@@ -22,6 +24,11 @@ class Tasks(QObject):
         self.editor = TaskEditor(glass)
         self.reports = Reports(self.todo, glass)
         self.alert = Alert(glass)
+        self.focus = Focus(self.todo, self)
+        self.cover = Cover(glass)
+        self.focus.asked.connect(self.ask)
+        self.focus.cleared.connect(self.cover.leave)
+        self.cover.chosen.connect(self.answer)
         large = self.widget.large
         large.add.clicked.connect(self.add)
         large.reports.clicked.connect(self.reports.open)
@@ -111,11 +118,30 @@ class Tasks(QObject):
                             f"{spell(entry.left())} left.", False,
                             [("Resume", self.on(day, todo.start, key)), ("Stay paused", lambda: None)], self.corner())
 
+    # Focus mode
+
+    def ask(self, kind, key, name, front):
+        """Cover what is not on the list and offer to add it."""
+        self.cover.ask(kind, key, name, self.focus.task().name, front)
+
+    def answer(self, choice):
+        kind, key, name, front = self.cover.about
+        if choice == "add":
+            self.focus.allow(kind, key, name)
+        elif choice == "pass":
+            self.focus.let_through(kind, key)
+        elif choice == "minimize":
+            windows.minimize(front.hwnd)
+            self.cover.leave()
+        elif choice == "end":
+            self.focus.skip()
+
     def on(self, day, act, *values):
         """Do something only while the list still shows the day the alert was about."""
         return lambda: act(*values) if self.todo.day == day else None
 
     def stop(self):
+        self.focus.stop(wait=True)
         self.todo.stop()
-        for window in (self.alert, self.editor, self.reports, self.widget):
+        for window in (self.cover, self.alert, self.editor, self.reports, self.widget):
             window.close()

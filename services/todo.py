@@ -33,6 +33,9 @@ class Task:
     auto: bool = True       # check off when the timer ends
     once: str = ""
     color: str = COLORS[0]
+    focus: bool = False     # keep other programs and sites covered while the timer runs
+    apps: list = field(default_factory=list)    # allowed programs as [file name, name]
+    sites: list = field(default_factory=list)   # allowed sites, such as "example.com"
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:12])
 
     def due(self, day):

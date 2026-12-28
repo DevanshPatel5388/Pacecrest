@@ -155,6 +155,10 @@ class ActiveRow(TaskRow):
     """The task on the clock, with a large countdown."""
     TALL = 148
 
+    def focused(self):
+        task = self.todo.task(self.key)
+        return bool(task and task.focus and self.todo.running)
+
     def build(self):
         self.check = None
         self.done = Button("Complete")
@@ -192,7 +196,7 @@ class ActiveRow(TaskRow):
         p.setPen(QColor("#e9eaf2"))
         goal = f"{spell(e.goal)} goal" + (f" + {spell(e.extra)}" if e.extra else "")
         p.drawText(QRectF(16, 35, room, 18), Qt.AlignVCenter,
-                   goal + (f", finish by {spell_time(e.deadline)}" if e.deadline else ""))
+                   ("Focus on, " if self.focused() else "") + goal + (f", finish by {spell_time(e.deadline)}" if e.deadline else ""))
         p.setPen(QColor(WHITE))
         p.setFont(font(42, QFont.Light))
         p.drawText(QRectF(14, 55, self.width() - 120, 52), Qt.AlignVCenter, digits(math.ceil(e.left())))

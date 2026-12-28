@@ -2,6 +2,7 @@
 import ctypes as c
 from ctypes import wintypes as w
 import sys
+from functools import lru_cache
 from pathlib import PureWindowsPath
 from PySide6.QtCore import QAbstractNativeEventFilter, QTimer
 
@@ -11,11 +12,27 @@ if WINDOWS:
     kernel = c.windll.kernel32
     user.GetForegroundWindow.restype = user.GetClipboardOwner.restype = w.HWND
     kernel.OpenProcess.restype = w.HANDLE
+    user.FindWindowExW.restype = w.HWND
 
 
 def executable(hwnd):
-    if not hwnd:
-        return ''
+    return PureWindowsPath(path_of(hwnd)).name.casefold() if hwnd else ''
+
+
+def is_own(hwnd):
+    """Tell if a window belongs to Vela."""
+    pid = w.DWORD()
+    user.GetWindowThreadProcessId(w.HWND(hwnd), c.byref(pid))
+    return pid.value == kernel.GetCurrentProcessId()
+
+
+def scale_of(hwnd):
+    """Display scaling of a window: 1.0 is 100%."""
+    return (user.GetDpiForWindow(w.HWND(hwnd)) or 96) / 96
+
+
+def path_of(hwnd):
+    """Full path of the program that owns a window."""
     pid = w.DWORD()
     user.GetWindowThreadProcessId(w.HWND(hwnd), c.byref(pid))
     handle = kernel.OpenProcess(0x1000, False, pid.value)
@@ -25,9 +42,71 @@ def executable(hwnd):
         size = w.DWORD(1024)
         buffer = c.create_unicode_buffer(size.value)
         kernel.QueryFullProcessImageNameW(w.HANDLE(handle), 0, buffer, c.byref(size))
-        return PureWindowsPath(buffer.value).name.casefold()
+        return buffer.value
     finally:
         kernel.CloseHandle(w.HANDLE(handle))
+
+
+@lru_cache(maxsize=256)
+def title_of(path):
+    """The name a program gives itself, such as Google Chrome, or its file name."""
+    plain = PureWindowsPath(path).stem
+    info = c.windll.version
+    size = info.GetFileVersionInfoSizeW(path, None)
+    if not size:
+        return plain
+    data = c.create_string_buffer(size)
+    if not info.GetFileVersionInfoW(path, 0, size, data):
+        return plain
+    at, length = c.c_void_p(), w.UINT()
+    if not info.VerQueryValueW(data, "\\VarFileInfo\\Translation", c.byref(at), c.byref(length)) or length.value < 4:
+        return plain
+    language, page = c.cast(at, c.POINTER(w.WORD))[0:2]
+    key = f"\\StringFileInfo\\{language:04x}{page:04x}\\FileDescription"
+    if not info.VerQueryValueW(data, key, c.byref(at), c.byref(length)) or not length.value:
+        return plain
+    return c.wstring_at(at).strip()[:60] or plain
+
+
+def program(hwnd):
+    """@return (lower case file name, name for people) of the program behind a window."""
+    path = path_of(hwnd)
+    if path.casefold().endswith("applicationframehost.exe"):  # Store apps live in a shared frame.
+        inner = user.FindWindowExW(w.HWND(hwnd), None, "Windows.UI.Core.CoreWindow", None)
+        path = path_of(inner) if inner else path
+    return (PureWindowsPath(path).name.casefold(), title_of(path)) if path else ('', '')
+
+
+def open_programs():
+    """@return [file name, name] of every program with a window on the taskbar."""
+    if not WINDOWS:
+        return []
+    found = {}
+
+    @c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def look(hwnd, _):
+        hidden = w.DWORD()
+        c.windll.dwmapi.DwmGetWindowAttribute(w.HWND(hwnd), 14, c.byref(hidden), 4)
+        if (user.IsWindowVisible(w.HWND(hwnd)) and not hidden.value and user.GetWindowTextLengthW(w.HWND(hwnd))
+                and not user.GetWindowLongW(w.HWND(hwnd), -20) & 0x80 and not is_own(hwnd)):
+            exe, name = program(hwnd)
+            if exe:
+                found[exe] = name
+        return True
+
+    user.EnumWindows(look, 0)
+    return [[exe, name] for exe, name in found.items()]
+
+
+def put_over(hwnd, box):
+    """Place a window above the others, in real pixels, without giving it the keyboard."""
+    left, top, right, bottom = box
+    user.SetWindowPos(w.HWND(hwnd), w.HWND(-1), left, top, right - left, bottom - top, 0x10)
+
+
+def minimize(hwnd):
+    if WINDOWS:
+        user.ShowWindow(w.HWND(hwnd), 6)
 
 
 def excluded(names):

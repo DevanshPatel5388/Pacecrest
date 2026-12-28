@@ -26,6 +26,7 @@ SHAPES = {
     "left": f'<path d="M15 5l-7 7 7 7" {STROKE}/>',
     "right": f'<path d="M9 5l7 7-7 7" {STROKE}/>',
     "close": f'<path d="M6 6l12 12M18 6L6 18" {STROKE}/>',
+    "shield": f'<path d="M12 3l8 3v6c0 4.500-3.300 7.800-8 9-4.700-1.200-8-4.500-8-9V6z" {STROKE}/><path d="M12 8v4.500M12 16v.1" {STROKE}/>',
     "record": f'<circle cx="12" cy="12" r="8" {STROKE}/><circle cx="12" cy="12" r="3.500" fill="C"/>',
     "file": f'<path d="M6 2.500h8l5 5v14H6zM14 2.500v5h5" {STROKE}/>',
     "note": '<path d="M9 18V5l11-2v13" fill="none" stroke="C" stroke-width="2"/><circle cx="6.500" cy="18" r="2.800" fill="C"/><circle cx="17.500" cy="16" r="2.800" fill="C"/>',

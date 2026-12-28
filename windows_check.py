@@ -168,6 +168,104 @@ def check_todo(vela, wall, check, shoot, screen):
     check("file is not readable text", b"French" not in Path(todo.path).read_bytes())
 
 
+BROWSERS = {
+    "Edge": (r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", "msedge.exe"),
+    "Chrome": (r"C:\Program Files\Google\Chrome\Application\chrome.exe", "chrome.exe"),
+    "Firefox": (r"C:\Program Files\Mozilla Firefox\firefox.exe", "firefox.exe")}
+
+
+def check_focus(vela, wall, check, shoot):
+    """Open sites in real browsers, and another program, while a task is in focus."""
+    import tempfile
+    from services.todo import Task
+    tasks = vela.tasks
+    todo, cover = tasks.todo, tasks.cover
+    wall.hide()
+    task = Task("Learn French", 60, focus=True)
+    todo.put(task)
+    todo.start(task.id)
+    seen = []
+    tasks.focus.watcher.seen.connect(seen.append)
+
+    def wait(good, seconds=12):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            QTest.qWait(150)
+            if good():
+                return True
+        print("     last seen", seen[-1:], "cover", cover.isVisible(), cover.about)
+        return False
+
+    def bring(exe):
+        """Give a program the keyboard, as a click on it would."""
+        found = []
+
+        @windows.c.WINFUNCTYPE(windows.w.BOOL, windows.w.HWND, windows.w.LPARAM)
+        def look(hwnd, _):
+            if windows.user.IsWindowVisible(windows.w.HWND(hwnd)) and windows.executable(hwnd) == exe \
+                    and windows.user.GetWindowTextLengthW(windows.w.HWND(hwnd)):
+                found.append(hwnd)
+            return True
+        windows.user.EnumWindows(look, 0)
+        if found and windows.foreground() != found[0]:
+            windows.user.keybd_event(0x12, 0, 0, 0)  # Windows only lets the active input change focus.
+            windows.user.SetForegroundWindow(windows.w.HWND(found[0]))
+            windows.user.keybd_event(0x12, 0, 2, 0)
+        return bool(found)
+
+    for name, (path, exe) in BROWSERS.items():
+        if not Path(path).exists():
+            print("no", name)
+            continue
+        profile = tempfile.mkdtemp()
+        flags = ["-no-remote", "-profile", profile] if name == "Firefox" else [
+            f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check"]
+        subprocess.Popen([path, *flags, "http://example.com/"])
+        for _ in range(40):
+            QTest.qWait(500)
+            if bring(exe):
+                break
+        good = wait(lambda: cover.isVisible() and cover.about[1] == "example.com", 30)
+        check(f"{name}: a site that is not listed is covered", good)
+        shoot(f"13-focus-{name.lower()}")
+        if not good:
+            subprocess.run(["taskkill", "/F", "/T", "/IM", exe], capture_output=True)
+            continue
+        front = cover.about[3]
+        check(f"{name}: tabs stay usable", front.box[1] > windows.frame_of(front.hwnd).top + 50)
+        cover.buttons["add"].click()
+        check(f"{name}: adding it opens it", wait(lambda: not cover.isVisible() and seen[-1].exe == exe
+                                                  and "example.com" in (seen[-1].address or "")))
+        QTest.qWait(1500)
+        check(f"{name}: it stays open", not cover.isVisible() and "example.com" in todo.task(task.id).sites)
+        if name != "Firefox":  # A second start opens a tab in the same window.
+            subprocess.Popen([path, *flags, "http://www.iana.org/"])
+            check(f"{name}: another site asks again", wait(lambda: cover.isVisible() and cover.about[1] == "iana.org"))
+            cover.buttons["pass"].click()
+            QTest.qWait(1200)
+            check(f"{name}: five minutes pass", not cover.isVisible())
+            tasks.focus.passes.clear()
+        subprocess.run(["taskkill", "/F", "/T", "/IM", exe], capture_output=True)
+        QTest.qWait(1000)
+        todo.task(task.id).sites = []
+    gaps = Path(tempfile.mkdtemp()) / "other.py"
+    gaps.write_text(OTHER)
+    other = subprocess.Popen([sys.executable, str(gaps)])
+    QTest.qWait(4000)
+    bring("python.exe")
+    check("a program that is not listed is covered", wait(lambda: cover.isVisible() and cover.about[1] == "python.exe"))
+    print("open programs", windows.open_programs(), "asked about", cover.about[:3] if cover.about else None)
+    shoot("14-focus-program")
+    cover.buttons["add"].click()
+    QTest.qWait(1200)
+    check("adding the program opens it", not cover.isVisible() and todo.task(task.id).apps[0][0] == "python.exe")
+    todo.task(task.id).apps = []
+    check("removing it covers it again", wait(cover.isVisible))
+    todo.pause()
+    check("pausing the timer ends focus", not cover.isVisible() and tasks.focus.watcher is None)
+    subprocess.run(["taskkill", "/F", "/T", "/PID", str(other.pid)], capture_output=True)
+
+
 @windows.c.WINFUNCTYPE(windows.w.BOOL, windows.w.HWND, windows.w.LPARAM)
 def MINIMIZE(hwnd, _):
     """Clear the desktop of every other program."""
@@ -321,6 +419,7 @@ def main():
 
     check_tuck(vela, check, screen)
     check_todo(vela, wall, check, shoot, screen)
+    check_focus(vela, wall, check, shoot)
 
     program = Path("dist/Vela/Vela.exe")
     if program.exists():

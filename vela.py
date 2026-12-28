@@ -1,4 +1,7 @@
 from pathlib import Path
+from projects import Projects
+from quick import quick_actions
+from PySide6.QtCore import QUrl
 import base64
 from glass import Glass, reveal, fade_page
 from windows import PasteKey, excluded
@@ -22,7 +25,7 @@ QPushButton:disabled {color:#7987a5;}
 QPushButton#star {font-size:18px; background:#080e21; border-radius:14px;
  border:2px solid qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #c085ff,stop:1 #45ddff);}
 QTabWidget::pane {border:0;}
-QTabBar::tab {padding:8px 16px; border-radius:13px;}
+QTabBar::tab {padding:8px 10px; border-radius:13px;}
 QTabBar::tab:selected,QPushButton:checked,QPushButton#next:enabled {
  background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #7237be,stop:1 #086ea7);}
 QListWidget::item:selected {background:#425693;}
@@ -113,7 +116,10 @@ class Vela(QWidget):
         filters.addWidget(self.search)
         self.kind = QComboBox()
         self.kind.addItems(["All", "Images", "Text", "Pinned", "Queue"])
-        self.kind.currentIndexChanged.connect(self.refresh)
+        self.kind.currentIndexChanged.connect(self.change_filter)
+        delete = QPushButton("Remove")
+        delete.clicked.connect(self.remove_clips)
+        filters.addWidget(delete)
         filters.addWidget(self.kind)
         layout.addLayout(filters)
         self.pins = set()
@@ -140,9 +146,13 @@ class Vela(QWidget):
         for button in (self.enqueue, self.next, pin, clear):
             row.addWidget(button)
         self.status = QLabel()
+        self.status.setTextFormat(Qt.PlainText)
         self.status.setObjectName("hint")
         body.addWidget(self.status)
         extras(self.tabs, self.cb, self.write, self.history, self.status)
+        self.projects = Projects(self)
+        self.tabs.addTab(self.projects, "Projects")
+        self.tabs.addTab(quick_actions(self), "Actions")
         settings = QWidget()
         self.tabs.addTab(settings, "Settings")
         form = QVBoxLayout(settings)
@@ -198,6 +208,18 @@ class Vela(QWidget):
             self.status.setText("Shortcut unavailable")
         elif not on:
             self.key.enable(False)
+
+    def change_filter(self):
+        self.history.selected.clear()
+        self.refresh()
+
+    def remove_clips(self):
+        h = self.history
+        groups = [h.queue] if self.kind.currentText() == "Queue" else [h.items, h.queue]
+        for group in groups:
+            group[:] = [clip for clip in group if clip not in h.selected]
+        h.selected.clear()
+        self.refresh()
 
     def pin(self):
         for clip in self.history.selected:
@@ -298,7 +320,12 @@ class Vela(QWidget):
 
     def write(self, value):
         data = value if isinstance(value, QMimeData) else QMimeData()
-        if isinstance(value, QImage):
+        if isinstance(value, Path):
+            if not value.exists():
+                self.status.setText("Missing file • remove it or restore its original path")
+                return False
+            data.setUrls([QUrl.fromLocalFile(str(value))])
+        elif isinstance(value, QImage):
             data.setImageData(value)
         elif isinstance(value, str):
             data.setText(value)
@@ -320,7 +347,9 @@ class Vela(QWidget):
             return False
         if not self.write(self.history.queue[0].value):
             return False
-        self.history.queue.pop(0)
+        used = self.history.queue.pop(0)
+        if used in self.history.selected:
+            self.history.selected.remove(used)
         self.refresh()
         return True
 
@@ -328,7 +357,7 @@ class Vela(QWidget):
         self.history.clear()
         self.search.clear()
         self.refresh()
-        self.status.setText("Vela history cleared • Windows clipboard unchanged")
+        self.status.setText("History cleared • projects and Windows clipboard unchanged")
 
 
 if __name__ == "__main__":

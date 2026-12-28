@@ -54,7 +54,7 @@ class Desktop:
                 if index >= 0:
                     box.setCurrentIndex(index)
                 box.currentTextChanged.connect(lambda value, k=key: self.settings.setValue(k, value))
-            for key, box in [('reduce', panel.reduce), ('fullscreen', self.auto)]:
+            for key, box in [('acrylic', panel.blur), ('reduce', panel.reduce), ('fullscreen', self.auto)]:
                 box.setChecked(self.settings.value(key, box.isChecked(), type=bool))
                 box.toggled.connect(lambda value, k=key: self.settings.setValue(k, value))
             opacity.setValue(self.settings.value("opacity", opacity.value(), type=int))

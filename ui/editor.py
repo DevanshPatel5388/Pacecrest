@@ -35,7 +35,7 @@ class TaskEditor(GlassWindow):
 
     def __init__(self, like):
         super().__init__(like)
-        self.setWindowTitle("Vela task")
+        self.setWindowTitle("Pacecrest task")
         self.task = None
         halves = QHBoxLayout(self.body)
         halves.setContentsMargins(24, 20, 24, 20)
@@ -97,7 +97,7 @@ class TaskEditor(GlassWindow):
         self.auto = Switch("Check off when the timer ends")
         column.addWidget(self.auto)
         self.focus = Switch("Focus mode while the timer runs")
-        self.focus.setToolTip("Vela covers every program and site that is not on the list, and asks you first")
+        self.focus.setToolTip("Pacecrest covers every program and site that is not on the list, and asks you first")
         self.focus.toggled.connect(self.fit)
         column.addWidget(self.focus)
         column.addSpacing(4)

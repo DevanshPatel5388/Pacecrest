@@ -8,7 +8,7 @@ from PySide6.QtGui import QImage
 from project_store import encode, decode, export_notes, save_project, load_project
 from history import Clip
 from quick import transform
-from vela import Vela
+from pacecrest import Pacecrest
 
 
 class ProjectTests(unittest.TestCase):
@@ -17,9 +17,9 @@ class ProjectTests(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def test_mixed(self):
-        v = Vela()
+        v = Pacecrest()
         p = v.projects
-        p.add([decode(("text", "first")), decode(("file", "/missing-vela-test.png"))])
+        p.add([decode(("text", "first")), decode(("file", "/missing-pacecrest-test.png"))])
         p.list.setCurrentRow(1)
         p.move_item(-1)
         p.start()
@@ -51,6 +51,6 @@ class ProjectTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "Windows account protection")
     def test_account_save(self):
         with TemporaryDirectory() as tmp:
-            path = Path(tmp) / "demo.vela"
+            path = Path(tmp) / "demo.pacecrest"
             save_project(path, "Test", [decode(("text", "one"))])
             self.assertEqual(load_project(path)[1][0].value, "one")

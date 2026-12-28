@@ -8,7 +8,7 @@ from ui.elements import Button
 
 def convert(paths, destination, kind):
     from pypdf import PdfWriter, PdfReader
-    out = Path(mkdtemp(prefix="Vela-", dir=destination))
+    out = Path(mkdtemp(prefix="Pacecrest-", dir=destination))
     if kind == "Merge PDFs":
         writer = PdfWriter()
         for path in paths:

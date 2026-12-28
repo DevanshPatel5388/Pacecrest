@@ -89,7 +89,7 @@ class TodoTest(unittest.TestCase):
         todo.tick()
         self.assertEqual(len(back), 2)
 
-    def test_days_are_recorded_even_when_vela_was_closed(self):
+    def test_days_are_recorded_even_when_pacecrest_was_closed(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "sub" / "todo.dat"
             t = self.time  # A Monday.
@@ -154,11 +154,11 @@ class TodoTest(unittest.TestCase):
                          ("1 h 20 min", "2 h", "8:00 PM", "12:30 AM"))
 
     def test_widget_editor_reports_and_notch(self):
-        from vela import Vela
+        from pacecrest import Pacecrest
         if self.app.platformName() != "offscreen":
             self.skipTest("Needs offscreen Qt to leave the real clipboard alone")
-        vela = Vela()
-        tasks, notch = vela.tasks, vela.notch
+        pacecrest = Pacecrest()
+        tasks, notch = pacecrest.tasks, pacecrest.notch
         todo, widget = tasks.todo, tasks.widget
         idle = notch.w.value
         tasks.set_shown(True)
@@ -200,11 +200,11 @@ class TodoTest(unittest.TestCase):
         notch.close()
 
     def test_notch_tucks_and_returns(self):
-        from vela import Vela
+        from pacecrest import Pacecrest
         if self.app.platformName() != "offscreen":
             self.skipTest("Needs offscreen Qt to leave the real clipboard alone")
-        vela = Vela()
-        notch, tuck = vela.notch, vela.notch.tuck
+        pacecrest = Pacecrest()
+        notch, tuck = pacecrest.notch, pacecrest.notch.tuck
         under, spot = [True], [QPoint(0, 400)]
         tuck.covered, tuck.pointer, tuck.holding = lambda: under[0], lambda: spot[0], lambda: False
         now = [10.0]
@@ -231,7 +231,7 @@ class TodoTest(unittest.TestCase):
         self.assertTrue(notch.tucked)
         notch.expand()
         clock.settle()
-        self.assertTrue(vela.is_open and not notch.tucked)
+        self.assertTrue(pacecrest.is_open and not notch.tucked)
         notch.collapse()
         run(1)
         self.assertTrue(notch.tucked)
@@ -240,12 +240,12 @@ class TodoTest(unittest.TestCase):
         self.assertFalse(notch.tucked)
         under[0] = True
         run(.5)
-        vela.tuck.setChecked(False)
+        pacecrest.tuck.setChecked(False)
         run(.5)
         self.assertFalse(notch.tucked)
         QTest.mouseClick(notch, Qt.LeftButton, pos=QPoint(notch.width() // 2, 10))
-        self.assertTrue(vela.is_open)
-        vela.tasks.stop()
+        self.assertTrue(pacecrest.is_open)
+        pacecrest.tasks.stop()
         notch.close()
 
 

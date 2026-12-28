@@ -12,7 +12,7 @@ from ui.todo import LARGE, SMALL, Alert, TodoWidget
 
 
 class Tasks(QObject):
-    """Everything about daily tasks that the rest of Vela needs to know."""
+    """Everything about daily tasks that the rest of Pacecrest needs to know."""
 
     def __init__(self, path, protect, notch, status):
         """@param status shows a line of text to the person."""

@@ -7,7 +7,7 @@ $null = [Windows.Storage.Streams.InMemoryRandomAccessStream,Windows.Foundation,C
 $method = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
     $_.Name -eq 'AsTask' -and $_.IsGenericMethod -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
 } | Select-Object -First 1
-function Wait-VelaOperation($op, $type) {
+function Wait-PacecrestOperation($op, $type) {
     $task = $method.MakeGenericMethod($type).Invoke($null, @($op))
     return $task.GetAwaiter().GetResult()
 }
@@ -19,8 +19,8 @@ $out = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForWrite($stream)
 $out.Write($bytes,0,$bytes.Length)
 $out.Flush()
 $stream.Seek(0)
-$decoder = Wait-VelaOperation ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
-$bitmap = Wait-VelaOperation ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
-$result = Wait-VelaOperation ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+$decoder = Wait-PacecrestOperation ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+$bitmap = Wait-PacecrestOperation ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+$result = Wait-PacecrestOperation ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 [Console]::Write($result.Text)

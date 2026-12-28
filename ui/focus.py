@@ -195,7 +195,7 @@ class AllowedList(QWidget):
         self.glide = Glide(self.area)
         column.addWidget(self.area, 1)
         self.hint = QLabel("Browsers open by themselves. Only their sites are checked.\n"
-                           "Anything else is covered, and Vela asks you first.")
+                           "Anything else is covered, and Pacecrest asks you first.")
         self.hint.setObjectName("hint")
         self.hint.setWordWrap(True)
         column.addWidget(self.hint)

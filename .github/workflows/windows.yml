@@ -1,8 +1,8 @@
-name: Vela Windows
+name: Pacecrest Windows
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/vela-notch]
+    branches: [main, feature/pacecrest]
 permissions:
   contents: read
 jobs:
@@ -15,18 +15,21 @@ jobs:
           python-version: '3.12'
       - name: Build per-user installer
         shell: cmd
-        run: call Build-Vela.cmd
+        run: call Build-Pacecrest.cmd
       - name: Open the real app and take pictures
         shell: cmd
         run: .build\Scripts\python.exe windows_check.py
+      - name: Install over the old Vela
+        shell: pwsh
+        run: ./installer_check.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Vela-pictures
+          name: Pacecrest-pictures
           path: pictures
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
-          name: Vela-Windows
-          path: dist/Vela-Setup.exe
+          name: Pacecrest-Windows
+          path: dist/Pacecrest-Setup.exe
           if-no-files-found: error

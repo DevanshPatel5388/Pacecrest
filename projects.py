@@ -155,13 +155,13 @@ class Projects(QWidget):
             self.panel.status.setText("Recipe ready • Copy next or use your enabled shortcut")
 
     def save(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Save for this Windows account", "Project.vela", "Vela (*.vela)")
+        path, _ = QFileDialog.getSaveFileName(self, "Save for this Windows account", "Project.pacecrest", "Pacecrest (*.pacecrest)")
         if path:
             save_project(path, self.combo.currentText(), self.items)
             self.panel.status.setText("Saved protected project")
 
     def open_saved(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Open project", "", "Vela (*.vela)")
+        path, _ = QFileDialog.getOpenFileName(self, "Open project", "", "Pacecrest (*.pacecrest *.vela)")
         if path:
             title, clips = load_project(Path(path))
             self.create(title, [])
@@ -170,7 +170,7 @@ class Projects(QWidget):
     def export(self):
         path = QFileDialog.getExistingDirectory(self, "Export unencrypted notes, images and paths")
         if path:
-            folder = Path(path) / "Vela research"
+            folder = Path(path) / "Pacecrest research"
             while folder.exists():
                 folder = folder.with_name(folder.name + " +")
             export_notes(folder, self.combo.currentText(), self.items)

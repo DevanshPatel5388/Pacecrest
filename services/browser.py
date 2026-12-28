@@ -21,7 +21,7 @@ MOST_NODES = 500    # a browser frame is far smaller than this
 class Front:
     """The window the person is looking at."""
     hwnd: int = 0
-    exe: str = ""           # lower case file name, empty for Vela itself
+    exe: str = ""           # lower case file name, empty for Pacecrest itself
     name: str = ""          # name for people
     address: str = None     # text of the address bar, None when there is none
     typing: bool = False    # the address bar has the keyboard

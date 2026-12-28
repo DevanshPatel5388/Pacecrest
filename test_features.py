@@ -5,7 +5,7 @@ from PySide6.QtCore import QMimeData, QUrl, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from ui.physics import clock
-from vela import Vela, STYLE
+from pacecrest import Pacecrest, STYLE
 from utilities import Shelf
 
 
@@ -16,7 +16,7 @@ class Features(unittest.TestCase):
         cls.app.setStyleSheet(STYLE)
 
     def setUp(self):
-        self.v = Vela()
+        self.v = Pacecrest()
         self.v.notch.click()
         clock.settle()
 

@@ -1,4 +1,4 @@
-"""Run Vela on a real Windows desktop, walk through it and save screen pictures.
+"""Run Pacecrest on a real Windows desktop, walk through it and save screen pictures.
 
 For the build server only: it changes the clipboard. Exits with an error if a step fails.
 """
@@ -18,7 +18,7 @@ import windows
 from services import volume
 from services.media import Track
 from ui.style import STYLE
-from vela import Vela
+from pacecrest import Pacecrest
 
 OUT = Path("pictures")
 
@@ -67,9 +67,9 @@ def top_window(x, y):
     return windows.user.GetAncestor(windows.w.HWND(windows.user.WindowFromPoint(windows.w.POINT(x, y))), 2)
 
 
-def check_tuck(vela, check, screen):
+def check_tuck(pacecrest, check, screen):
     """Put another program under the notch, then rest the pointer on the line."""
-    notch = vela.notch
+    notch = pacecrest.notch
     middle = screen.geometry().center().x()
     windows.user.SetCursorPos(40, 600)
     QTest.qWait(1200)
@@ -87,20 +87,20 @@ def check_tuck(vela, check, screen):
     windows.user.SetCursorPos(40, 600)
     QTest.qWait(1500)
     check("it tucks again after the pointer leaves", notch.tucked)
-    vela.desktop.hide_notch()
+    pacecrest.desktop.hide_notch()
     QTest.qWait(1000)
     check("the shortcut action hides it", not notch.isVisible())
-    vela.desktop.hide_notch()
+    pacecrest.desktop.hide_notch()
     # The virtual environment starts Python through a launcher, so end the whole tree.
     subprocess.run(["taskkill", "/F", "/T", "/PID", str(other.pid)], capture_output=True)
     QTest.qWait(1500)
     check("it rests again when the program closes", notch.isVisible() and not notch.tucked)
 
 
-def check_todo(vela, wall, check, shoot, screen):
+def check_todo(pacecrest, wall, check, shoot, screen):
     """Run a task on the desktop, with windows above it and after Show desktop."""
     from services.todo import Task
-    tasks = vela.tasks
+    tasks = pacecrest.tasks
     todo, widget = tasks.todo, tasks.widget
     handle = int(widget.winId())
 
@@ -118,7 +118,7 @@ def check_todo(vela, wall, check, shoot, screen):
     todo.start(first.id)
     QTest.qWait(2600)
     check("timer counts", 1.5 < todo.entry(first.id).spent < 4)
-    check("notch shows the countdown", vela.notch.face.timer.time.text().startswith("1:59:5"))
+    check("notch shows the countdown", pacecrest.notch.face.timer.time.text().startswith("1:59:5"))
     check("list is behind other windows", top_window(*middle()) != handle)
     wall.hide()
     windows.user.EnumWindows(MINIMIZE, 0)
@@ -169,13 +169,13 @@ def check_todo(vela, wall, check, shoot, screen):
     check("file is not readable text", b"French" not in Path(todo.path).read_bytes())
 
 
-def check_together(vela, check):
+def check_together(pacecrest, check):
     """Copy text and an image as one, and paste them once into a Windows rich text box."""
     c, w, user = windows.c, windows.w, windows.user
-    for clip in reversed(vela.history.items):
-        vela.history.toggle(clip)
-    vela.refresh()
-    vela.copy_together()
+    for clip in reversed(pacecrest.history.items):
+        pacecrest.history.toggle(clip)
+    pacecrest.refresh()
+    pacecrest.copy_together()
     QTest.qWait(700)
     for name in ("Rich Text Format", "HTML Format"):
         check(f"one copy offers {name}", bool(user.IsClipboardFormatAvailable(user.RegisterClipboardFormatW(name))))
@@ -204,8 +204,33 @@ def check_together(vela, check):
     user.SendMessageW(box, 0x44A, 2, c.addressof(stream))   # read the box back as RTF
     check("one paste inserts the image", b"\\pict" in b"".join(parts))
     user.DestroyWindow(w.HWND(box))
-    vela.notch.expand()
+    pacecrest.notch.expand()
     QTest.qWait(700)
+
+
+def check_launch(app, check, shoot):
+    """Add a real site, wait for its icon, and open it from Home."""
+    launch = app.launch
+    check("site is added", launch.add("www.python.org") == "")
+    end = time.monotonic() + 25
+    while time.monotonic() < end and not launch.sites[0].icon:
+        QTest.qWait(200)
+    check("its icon arrives", bool(launch.sites[0].icon))
+    app.open_page("Home")
+    app.notch.expand()
+    QTest.qWait(900)
+    shoot("15-quick-launch")
+    app.open_site(launch.sites[0].url)
+    QTest.qWait(6000)
+    names = [exe for exe, _ in windows.open_programs()]
+    print("open after launch:", names)
+    check("the default browser opens", any(BROWSERS[name][1] in names for name in BROWSERS))
+    check("the notch closes", not app.is_open)
+    from project_store import protect
+    from services.launch import Launch
+    check("sites survive a restart", [s.name for s in Launch(launch.path, protect).sites] == ["Python"])
+    for _, exe in BROWSERS.values():
+        subprocess.run(["taskkill", "/F", "/T", "/IM", exe], capture_output=True)
 
 
 BROWSERS = {
@@ -236,11 +261,11 @@ def outline(hwnd):
         walk(start, 0)
 
 
-def check_focus(vela, wall, check, shoot):
+def check_focus(pacecrest, wall, check, shoot):
     """Open sites in real browsers, and another program, while a task is in focus."""
     import tempfile
     from services.todo import Task
-    tasks = vela.tasks
+    tasks = pacecrest.tasks
     todo, cover = tasks.todo, tasks.cover
     wall.hide()
     task = Task("Learn French", 60, focus=True)
@@ -361,11 +386,11 @@ def main():
     QTest.qWait(500)
     windows.user.EnumWindows(MINIMIZE, 0)  # The build server may have a terminal under the notch.
     QTest.qWait(600)
-    vela = Vela()
-    notch = vela.notch
+    pacecrest = Pacecrest()
+    notch = pacecrest.notch
     failed = []
-    vela.desktop.auto.setChecked(False)  # The wall fills the screen, which would hide the notch.
-    vela.desktop.tick()
+    pacecrest.desktop.auto.setChecked(False)  # The wall fills the screen, which would hide the notch.
+    pacecrest.desktop.tick()
     look = windows.window_under
     named = set()
 
@@ -406,7 +431,7 @@ def main():
     check("resting notch is solid black", pixel(0, 4).lightness() < 8)
     check("desktop shows beside it", pixel(110, 24).lightness() > 60)
     check("clicks beside it pass through", owner(0, 10) and not owner(106, 28))
-    print("status:", vela.status.text())
+    print("status:", pacecrest.status.text())
     corner = notch.mapToGlobal(QPoint(2, notch.height() - 2))
     check("resting window covers little", notch.width() < 260)
     cover = QImage(300, 300, QImage.Format_RGB32)
@@ -415,7 +440,7 @@ def main():
     data = QBuffer()
     data.open(QIODevice.WriteOnly)
     cover.save(data, "PNG")
-    vela.set_player(False)
+    pacecrest.set_player(False)
     notch.show_track(Track("Spotify", "Sample song", "Sample artist", True, True, True, bytes(data.data()), 72, 141))
     QTest.qWait(900)
     shoot("2-playing")
@@ -437,8 +462,8 @@ def main():
     gaps = sorted(b - a for a, b in zip(frames, frames[1:]))
     if gaps:
         print("frame gap ms, middle", round(gaps[len(gaps) // 2] * 1000, 1), "frames", len(frames))
-    check("glass saw the desktop", vela.glass.backdrop is not None and vela.glass.light > .1)
-    check("content is live", vela.isVisible())
+    check("glass saw the desktop", pacecrest.glass.backdrop is not None and pacecrest.glass.light > .1)
+    check("content is live", pacecrest.isVisible())
     check("notch has the keyboard", notch.isActiveWindow())
     shoot("4-home")
     low = pixel(0, 224)
@@ -447,24 +472,24 @@ def main():
     check("shadow falls below", pixel(0, 240).lightness() < wall.grab().toImage().pixelColor(512, 240).lightness())
     check("top edge is black", pixel(0, 0).lightness() < 12)
     print("volume", volume.level())
-    vela.capture.setChecked(True)
+    pacecrest.capture.setChecked(True)
     for text in ("First sample note", "https://example.com/a-page", "Second sample note"):
         app.clipboard().setText(text)
         QTest.qWait(120)
     app.clipboard().setImage(cover)
     QTest.qWait(200)
-    check("clipboard capture", len(vela.history.items) == 4)
-    check_together(vela, check)
-    for name in list(vela.tabs.items)[1:]:
-        vela.open_page(name)
+    check("clipboard capture", len(pacecrest.history.items) == 4)
+    check_together(pacecrest, check)
+    for name in list(pacecrest.tabs.items)[1:]:
+        pacecrest.open_page(name)
         QTest.qWait(800)
         shoot(f"5-{name.lower()}")
-        check(f"{name} page", vela.tabs.page(name).isVisible())
-    vela.capture.setChecked(False)
+        check(f"{name} page", pacecrest.tabs.page(name).isVisible())
+    pacecrest.capture.setChecked(False)
 
-    vela.write("pasted text")
+    pacecrest.write("pasted text")
     QTest.qWait(900)
-    check("copying closes the notch", not vela.is_open)
+    check("copying closes the notch", not pacecrest.is_open)
     check("keyboard returns to the last window", windows.foreground() == before)
     shoot("6-closed")
 
@@ -478,20 +503,21 @@ def main():
     notch.set_live(False)
     wall.activateWindow()
     QTest.qWait(900)
-    check("clicking elsewhere closes", not vela.is_open)
+    check("clicking elsewhere closes", not pacecrest.is_open)
 
     from datetime import date
     from services.agenda import parse
     from test_agenda import ICS
     check("calendar on Windows", len(parse(ICS.replace(b"\n", b"\r\n"), date(2026, 12, 28))) > 3)
-    check("mirror without a camera does not crash", vela.camera.start() in (True, False))
-    vela.camera.stop()
+    check("mirror without a camera does not crash", pacecrest.camera.start() in (True, False))
+    pacecrest.camera.stop()
 
-    check_tuck(vela, check, screen)
-    check_todo(vela, wall, check, shoot, screen)
-    check_focus(vela, wall, check, shoot)
+    check_tuck(pacecrest, check, screen)
+    check_todo(pacecrest, wall, check, shoot, screen)
+    check_focus(pacecrest, wall, check, shoot)
 
-    program = Path("dist/Vela/Vela.exe")
+    check_launch(pacecrest, check, shoot)
+    program = Path("dist/Pacecrest/Pacecrest.exe")
     if program.exists():
         run = subprocess.Popen([str(program)])
         notch.hide()

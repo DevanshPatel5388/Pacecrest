@@ -1,6 +1,6 @@
 """Calendar events from a file or a private link the person adds.
 
-The link is the only thing in Vela that uses the internet. It is read over HTTPS every
+The link is read over HTTPS every
 15 minutes while a link is set, and is stored encrypted because it opens the calendar.
 """
 from dataclasses import dataclass
@@ -44,7 +44,7 @@ def fetch(source):
     if source.lower().startswith("webcal://"):
         source = "https://" + source[9:]
     if source.lower().startswith("https://"):
-        with urlopen(Request(source, headers={"User-Agent": "Vela"}), timeout=15) as reply:
+        with urlopen(Request(source, headers={"User-Agent": "Pacecrest"}), timeout=15) as reply:
             if not reply.url.lower().startswith("https://"):
                 raise ValueError("Insecure redirect")
             data = reply.read(LIMIT + 1)
@@ -94,7 +94,7 @@ class Loader(QThread):
     def run(self):
         try:
             self.done.emit(parse(fetch(self.source), date.today()), "")
-        except Exception as error:  # Calendars come from outside; a bad one must not end Vela.
+        except Exception as error:  # Calendars come from outside; a bad one must not end Pacecrest.
             self.done.emit([], str(error)[:80] or type(error).__name__)
 
 

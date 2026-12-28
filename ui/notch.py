@@ -36,8 +36,8 @@ class Notch(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAcceptDrops(True)
         self.setMouseTracking(True)
-        self.setAccessibleName("Vela")
-        self.setToolTip("Vela \u2022 click to open or drop files here")
+        self.setAccessibleName("Pacecrest")
+        self.setToolTip("Pacecrest \u2022 click to open or drop files here")
         self.panel = panel
         self.glass = Glass()
         self.is_open = False
@@ -221,7 +221,7 @@ class Notch(QWidget):
             self.update()
 
     def set_live(self, on):
-        """Keep the glass up to date while open. Screen pictures then leave Vela out."""
+        """Keep the glass up to date while open. Screen pictures then leave Pacecrest out."""
         self.live = on
         self.follow_scenery()
 
@@ -367,7 +367,7 @@ class Notch(QWidget):
     def show_track_tip(self):
         t = self.track
         self.setToolTip(f"{t.title}\n{t.artist}\nScroll to change volume" if t
-                        else "Vela \u2022 click to open or drop files here")
+                        else "Pacecrest \u2022 click to open or drop files here")
 
     def forget(self):
         self.last = None
@@ -435,7 +435,7 @@ class Notch(QWidget):
             QTimer.singleShot(60, self.left)
 
     def left(self):
-        """Close when the person moved to another program, not to one of Vela's own dialogs."""
+        """Close when the person moved to another program, not to one of Pacecrest's own dialogs."""
         busy = QApplication.activeModalWidget() or QApplication.activePopupWidget()
         window = QApplication.activeWindow()
         while window and not busy:

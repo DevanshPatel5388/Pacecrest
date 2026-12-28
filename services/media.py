@@ -164,7 +164,7 @@ class MediaWorker(QThread):
             from winrt.runtime import ApartmentType, init_apartment
             init_apartment(ApartmentType.MULTI_THREADED)
             asyncio.run(self.watch())
-        except Exception as error:  # A missing package or blocked API must not end Vela.
+        except Exception as error:  # A missing package or blocked API must not end Pacecrest.
             self.changed.emit(None)
             self.failed.emit(f"Media controls unavailable: {error}")
 

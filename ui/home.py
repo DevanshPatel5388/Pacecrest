@@ -1,4 +1,4 @@
-"""The Home page: music, the next days, and three quick tools."""
+"""The Home page: music, the next days, three quick tools, and the sites below them."""
 from datetime import date, datetime, timedelta
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
@@ -235,7 +235,14 @@ class HomePage(QWidget):
         self.read_text = QuickTool("text", "Read text", "Select part of the screen and copy its text")
         self.snip = QuickTool("snip", "Snip", "Capture and mark up part of the screen")
         self.look = QuickTool("mirror", "Mirror", "Check yourself in the camera")
-        row = QHBoxLayout(self)
+        whole = QVBoxLayout(self)
+        whole.setContentsMargins(0, 0, 0, 0)
+        whole.setSpacing(8)
+        self.upper = QWidget()
+        self.upper.setFixedHeight(156)
+        whole.addWidget(self.upper)
+        whole.addStretch()
+        row = QHBoxLayout(self.upper)
         row.setContentsMargins(6, 4, 6, 2)
         row.setSpacing(18)
         row.addWidget(self.player)
@@ -266,6 +273,10 @@ class HomePage(QWidget):
         self.turn = 0
         self.show_day()
 
+    def add_below(self, widget):
+        """Put a module under the others, across the whole page."""
+        self.layout().insertWidget(1, widget)
+
     def wake(self):
         """Refresh what may have changed while the notch was closed."""
         self.dates.refresh_today()
@@ -277,7 +288,7 @@ class HomePage(QWidget):
 
     def open_mirror(self):
         if self.camera.start():
-            self.mirror.setGeometry(self.tray.x() - 4, 0, self.tray.width() + 8, self.height())
+            self.mirror.setGeometry(self.tray.x() - 4, 0, self.tray.width() + 8, self.upper.height())
             self.mirror.open()
 
     def close_mirror(self):

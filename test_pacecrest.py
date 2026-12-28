@@ -8,7 +8,7 @@ from PySide6.QtTest import QTest
 from bundle import RTF, bundle
 from history import History, Clip
 from ui.physics import clock
-from vela import Vela, STYLE
+from pacecrest import Pacecrest, STYLE
 
 
 class Tests(unittest.TestCase):
@@ -39,7 +39,7 @@ class Tests(unittest.TestCase):
     def test_ui(self):
         app = QApplication.instance() or QApplication([])
         app.setStyleSheet(STYLE)
-        v = Vela()
+        v = Pacecrest()
         clock.reduced = True
         self.addCleanup(setattr, clock, "reduced", False)
         v.notch.click()
@@ -80,7 +80,7 @@ class Tests(unittest.TestCase):
         self.assertFalse(v.is_open or v.history.selected)
         self.assertEqual(v.cb.text(), "new copy")
         self.assertEqual(v.cb.mimeData().html().count("<img"), 3)
-        self.assertEqual(len(v.history.items), 4)  # Vela does not collect its own copy.
+        self.assertEqual(len(v.history.items), 4)  # Pacecrest does not collect its own copy.
         v.search.setText("new")
         self.assertEqual(v.cards.count(), 1)
         v.clear()

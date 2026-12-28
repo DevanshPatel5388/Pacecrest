@@ -1,16 +1,15 @@
-"""Vela: starts the app and connects the pages, the services and the notch."""
-import base64
+"""Pacecrest: starts the app and connects the pages, the services and the notch."""
 import time
 import uuid
 from pathlib import Path
 
-from PySide6.QtCore import QMimeData, QPoint, QStandardPaths, Qt, QUrl
-from PySide6.QtGui import QIcon, QImage, QPixmap
+from PySide6.QtCore import QMimeData, QPoint, Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QHBoxLayout, QLabel, QListWidgetItem,
                                QWidget)
 
 from bundle import bundle
-from desktop import Desktop
+from desktop import Desktop, app_icon
 from extras import extras
 from history import Clip, History
 from project_store import protect
@@ -18,12 +17,15 @@ from projects import Projects
 from quick import quick_actions
 from services.agenda import Agenda
 from services.camera import Camera
+from services.former import bring_all, data_folder
 from services.lastplayed import LastPlayed
+from services.launch import Launch
 from services.media import MediaWorker
 from tasks import Tasks
 from ui.clipboard import ClipboardPage
 from ui.elements import GREEN, WHITE, Button, Glide, IconButton, TabBar
 from ui.home import HomePage
+from ui.launch import LaunchBar, LaunchEditor
 from ui.notch import Notch
 from ui.pages import Pages
 from ui.physics import clock
@@ -33,11 +35,11 @@ from utilities import Shelf
 from windows import PasteKey, excluded
 
 HEADER, FOOTER, SIDE = 46, 30, 24
-HEIGHTS = {"Home": 232, "Clipboard": 292, "Shelf": 372, "Snippets": 372, "Projects": 440,
+HEIGHTS = {"Home": 304, "Clipboard": 292, "Shelf": 372, "Snippets": 372, "Projects": 440,
            "Tools": 412, "Actions": 372, "Settings": 428}
 
 
-class Vela(QWidget):
+class Pacecrest(QWidget):
     """The open content of the notch, and the place where features meet."""
 
     def __init__(self):
@@ -46,17 +48,17 @@ class Vela(QWidget):
         self.pins = self.history.pins
         self.cb = QApplication.clipboard()
         self.visible_clips = []
-        icon = QPixmap()
-        icon.loadFromData(base64.b64decode(Path(__file__).with_name("icon.b64").read_bytes()), "ICO")
-        if not icon.isNull():
-            QApplication.setWindowIcon(QIcon(icon))
         self.windows = QApplication.platformName() == "windows"
-        folder = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)) / "Vela"
+        if self.windows:
+            bring_all()  # Before anything reads its file.
+        folder = data_folder()
+        QApplication.setWindowIcon(app_icon())
         self.media = None
         self.memory = LastPlayed(folder / "lastplayed.dat", protect) if self.windows else None
         self.agenda = Agenda(folder / "agenda.dat" if self.windows else None, protect, self)
         self.camera = Camera(self)
         self.region = None
+        self.browse = QDesktopServices.openUrl
 
         self.tabs = Pages()
         self.build_frame()
@@ -64,6 +66,13 @@ class Vela(QWidget):
         self.tabs.addTab(self.home, "Home")
         self.notch = Notch(self)
         self.glass = self.notch.glass
+        self.launch = Launch(folder / "launch.dat" if self.windows else None, protect, self)
+        self.launch.failed.connect(self.status.setText)
+        self.sites = LaunchBar(self.launch)
+        self.site_editor = LaunchEditor(self.launch, self.glass)
+        self.sites.opened.connect(self.open_site)
+        self.sites.edit.connect(self.site_editor.open)
+        self.home.add_below(self.sites)
         self.build_clipboard()
         extras(self.tabs, self.cb, self.write, self.history, self.status, self.offer_undo)
         self.projects = Projects(self)
@@ -213,6 +222,13 @@ class Vela(QWidget):
     def show_track(self, track):
         self.home.player.show_track(track)
 
+    def open_site(self, url):
+        """Open a site in the default browser and get out of the way."""
+        if self.browse(QUrl(url)):
+            self.notch.collapse(give_back=False)
+        else:
+            self.status.setText("Windows could not open your default browser")
+
     def open_page(self, name):
         self.tabs.open(name)
 
@@ -323,6 +339,7 @@ class Vela(QWidget):
             self.media.start()
 
     def shut_down(self):
+        self.site_editor.close()
         self.tasks.stop()
         self.camera.stop()
         self.stop_media()
@@ -361,7 +378,7 @@ class Vela(QWidget):
         if not self.capture.isChecked() or excluded(self.blocked()):
             return
         data = self.cb.mimeData()
-        if data is None or data.hasFormat("application/x-vela-local"):
+        if data is None or data.hasFormat("application/x-pacecrest-local"):
             return
         prefix = 'application/x-qt-windows-mime;value="'
         if data.hasFormat(prefix + 'ExcludeClipboardContentFromMonitorProcessing"'):
@@ -463,10 +480,10 @@ class Vela(QWidget):
             data.setText(value)
 
         token = uuid.uuid4().bytes
-        data.setData("application/x-vela-local", token)
+        data.setData("application/x-pacecrest-local", token)
         self.cb.setMimeData(data)
         current = self.cb.mimeData()
-        if current is None or bytes(current.data("application/x-vela-local")) != token:
+        if current is None or bytes(current.data("application/x-pacecrest-local")) != token:
             self.status.setText("Clipboard busy • please retry")
             return False
         self.status.setText("Copied • Ctrl+V in the destination")
@@ -520,5 +537,5 @@ if __name__ == "__main__":
     app = QApplication([])
     app.setQuitOnLastWindowClosed(False)
     app.setStyleSheet(STYLE)
-    vela = Vela()
+    pacecrest = Pacecrest()
     app.exec()

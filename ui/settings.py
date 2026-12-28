@@ -33,7 +33,7 @@ class SettingsPage(QWidget):
         self.look.addLayout(line)
         self.blur = Switch("See the desktop through the glass")
         self.blur.setChecked(True)
-        self.live = Switch("Live glass (leaves open Vela out of screenshots)")
+        self.live = Switch("Live glass (leaves open Pacecrest out of screenshots)")
         self.reduce = Switch("Reduce motion")
         for box in (self.blur, self.live, self.reduce):
             self.look.addWidget(box)
@@ -49,7 +49,7 @@ class SettingsPage(QWidget):
         self.calendar = QLineEdit()
         self.calendar.setPlaceholderText("Private iCal link, or choose an .ics file")
         self.calendar.setEchoMode(QLineEdit.PasswordEchoOnEdit)
-        self.calendar.setToolTip("The link opens your calendar. Vela stores it encrypted and only reads from it.")
+        self.calendar.setToolTip("The link opens your calendar. Pacecrest stores it encrypted and only reads from it.")
         choose = Button("File\u2026")
         choose.clicked.connect(self.choose_calendar)
         self.use = Button("Use")
@@ -72,7 +72,7 @@ class SettingsPage(QWidget):
         self.exclusions = QLineEdit("keepass.exe, keepassxc.exe, 1password.exe, bitwarden.exe")
         self.work.addWidget(self.exclusions)
         self.work.addStretch()
-        self.quit = Button("Exit Vela")
+        self.quit = Button("Exit Pacecrest")
         self.work.addWidget(self.quit, 0, Qt.AlignRight)
 
     def group(self, column, name):

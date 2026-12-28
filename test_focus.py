@@ -87,11 +87,11 @@ class FocusTest(unittest.TestCase):
             self.assertEqual((task.name, task.focus, task.sites), ("Old", False, []))
 
     def test_editor_and_cover(self):
-        from vela import Vela
+        from pacecrest import Pacecrest
         if self.app.platformName() != "offscreen":
             self.skipTest("Needs offscreen Qt to leave the real clipboard alone")
-        vela = Vela()
-        tasks, editor = vela.tasks, vela.tasks.editor
+        pacecrest = Pacecrest()
+        tasks, editor = pacecrest.tasks, pacecrest.tasks.editor
         tasks.add()
         narrow = editor.width()
         QTest.keyClicks(editor.name, "French")
@@ -121,7 +121,7 @@ class FocusTest(unittest.TestCase):
         todo.pause()
         self.assertFalse(cover.isVisible())
         tasks.stop()
-        vela.notch.close()
+        pacecrest.notch.close()
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ def executable(hwnd):
 
 
 def is_own(hwnd):
-    """Tell if a window belongs to Vela."""
+    """Tell if a window belongs to Pacecrest."""
     pid = w.DWORD()
     user.GetWindowThreadProcessId(w.HWND(hwnd), c.byref(pid))
     return pid.value == kernel.GetCurrentProcessId()
@@ -122,7 +122,7 @@ def foreground():
 
 
 def give_back(hwnd):
-    """Return the keyboard to the window that had it before Vela opened."""
+    """Return the keyboard to the window that had it before Pacecrest opened."""
     if WINDOWS and hwnd and user.IsWindow(w.HWND(hwnd)):
         user.SetForegroundWindow(w.HWND(hwnd))
 
@@ -198,7 +198,7 @@ def window_under(hwnd, width, height):
         pid = w.DWORD()
         user.GetWindowThreadProcessId(w.HWND(other), c.byref(pid))
         style = user.GetWindowLongW(w.HWND(other), -20)
-        # Vela itself, tool windows and click-through overlays do not count.
+        # Pacecrest itself, tool windows and click-through overlays do not count.
         if pid.value == kernel.GetCurrentProcessId() or style & (0x80 | 0x20 | 0x08000000):
             return True
         hidden = w.DWORD()

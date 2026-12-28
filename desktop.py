@@ -3,7 +3,10 @@ import ctypes as c
 from ctypes import wintypes as w
 import sys
 from PySide6.QtCore import QSettings, QTimer, Qt
+from pathlib import Path
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QHBoxLayout, QVBoxLayout
+from services.former import bring_startup
 from ui.elements import Choice, Switch
 
 
@@ -28,12 +31,33 @@ def fullscreen(screen):
             and bounds.bottom >= geo.height()*screen.devicePixelRatio()-2)
 
 
+def light_theme(name):
+    """@param name AppsUseLightTheme for windows, SystemUsesLightTheme for the taskbar."""
+    if sys.platform != "win32":
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as key:
+            return bool(winreg.QueryValueEx(key, name)[0])
+    except OSError:
+        return True
+
+
+def art(name):
+    return QIcon(str(Path(__file__).resolve().with_name("assets") / f"{name}.ico"))
+
+
+def app_icon():
+    return art("Pacecrest" if light_theme("AppsUseLightTheme") else "Pacecrest-Dark")
+
+
 class Desktop:
     def __init__(self, panel, form, themes, opacity):
         self.panel = panel
         self.hidden = False    # hidden by the person until asked for again
         app = QApplication.instance()
-        self.settings = QSettings("Vela", "Desktop") if app.platformName() != "offscreen" else None
+        self.settings = QSettings("Pacecrest", "Desktop") if app.platformName() != "offscreen" else None
         self.display = Choice()
         self.anchor = Choice()
         self.anchor.addItems(["Top center", "Top left", "Top right"])
@@ -71,20 +95,22 @@ class Desktop:
             panel.exclusions.setText(self.settings.value("excluded", panel.exclusions.text()))
             panel.exclusions.editingFinished.connect(lambda: self.settings.setValue("excluded", panel.exclusions.text()))
         if QSystemTrayIcon.isSystemTrayAvailable():
-            self.tray = QSystemTrayIcon(app.windowIcon(), panel)
+            self.tray_light = None
+            self.tray = QSystemTrayIcon(panel)
+            self.match_theme()
             self.menu = QMenu(panel)
-            self.menu.addAction("Open Vela", panel.open_panel)
+            self.menu.addAction("Open Pacecrest", panel.open_panel)
             self.menu.addAction("Hide or show the notch\tCtrl+Alt+H", self.hide_notch)
             self.menu.addSeparator()
             self.menu.addAction("Add a task", panel.tasks.add)
             self.menu.addAction("To-do reports", panel.tasks.reports.open)
             self.menu.addSeparator()
             self.menu.addAction("Pause capture", lambda: panel.capture.setChecked(False))
-            self.menu.addAction("Clear history (undo in Vela)", panel.clear)
+            self.menu.addAction("Clear history (undo in Pacecrest)", panel.clear)
             self.menu.addSeparator()
-            self.menu.addAction("Exit Vela", app.quit)
+            self.menu.addAction("Exit Pacecrest", app.quit)
             self.tray.setContextMenu(self.menu)
-            self.tray.setToolTip("Vela")
+            self.tray.setToolTip("Pacecrest")
             self.tray.activated.connect(lambda why: panel.open_panel() if why == QSystemTrayIcon.Trigger else None)
             self.tray.show()
         self.timer = QTimer(panel)
@@ -95,17 +121,17 @@ class Desktop:
     def startup(self, options):
         """Configure sign-in launch for this user only."""
         import winreg
-        from pathlib import Path
         key = r"Software\Microsoft\Windows\CurrentVersion\Run"
         exe = Path(sys.executable)
-        script = Path(__file__).resolve().with_name("vela.py")
+        script = Path(__file__).resolve().with_name("pacecrest.py")
         command = (f'"{exe}"' if getattr(sys, "frozen", False)
                    else f'"{exe.with_name("pythonw.exe")}" "{script}"')
+        bring_startup(command)
         box = Switch("Start with Windows")
         options.addWidget(box)
         try:
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as handle:
-                value, _ = winreg.QueryValueEx(handle, "Vela")
+                value, _ = winreg.QueryValueEx(handle, "Pacecrest")
                 box.setChecked(value == command)
         except FileNotFoundError:
             pass
@@ -117,9 +143,9 @@ class Desktop:
             try:
                 with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, key, 0, winreg.KEY_SET_VALUE) as handle:
                     if on:
-                        winreg.SetValueEx(handle, "Vela", 0, winreg.REG_SZ, command)
+                        winreg.SetValueEx(handle, "Pacecrest", 0, winreg.REG_SZ, command)
                     else:
-                        winreg.DeleteValue(handle, "Vela")
+                        winreg.DeleteValue(handle, "Pacecrest")
             except OSError as error:
                 box.setChecked(not on)
                 self.panel.status.setText(str(error))
@@ -143,13 +169,23 @@ class Desktop:
                      and s.name() == self.display.currentText()), QApplication.primaryScreen())
 
     def hide_notch(self):
-        """Hide the notch until this is used again, or Vela is opened."""
+        """Hide the notch until this is used again, or Pacecrest is opened."""
         self.hidden = not self.hidden
         if self.hidden:
             self.panel.notch.collapse()
         self.panel.notch.setVisible(not self.hidden)
 
+    def match_theme(self):
+        """Keep the tray icon visible on a light and on a dark taskbar."""
+        light = light_theme("SystemUsesLightTheme")
+        if light != self.tray_light:
+            self.tray_light = light
+            self.tray.setIcon(art("Pacecrest-tray-light" if light else "Pacecrest-tray-dark"))
+            QApplication.setWindowIcon(app_icon())
+
     def tick(self):
+        if hasattr(self, "tray"):
+            self.match_theme()
         region = getattr(self.panel, "region", None)
         if region and (region.isVisible() or not hasattr(region, "source")):
             return

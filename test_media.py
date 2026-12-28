@@ -72,12 +72,12 @@ class MediaTest(unittest.TestCase):
         from PySide6.QtTest import QTest
         from PySide6.QtWidgets import QApplication
         from ui.physics import clock
-        from vela import Vela
+        from pacecrest import Pacecrest
         app = QApplication.instance() or QApplication([])
         if app.platformName() != "offscreen":
             self.skipTest("Needs offscreen Qt to leave the real clipboard alone")
-        vela = Vela()
-        notch, sent = vela.notch, []
+        pacecrest = Pacecrest()
+        notch, sent = pacecrest.notch, []
         notch.send = lambda name, value=0.0: sent.append((name, value))
         clock.settle()
         idle = notch.w.value
@@ -92,13 +92,13 @@ class MediaTest(unittest.TestCase):
         small.buttons["toggle"].click()
         small.buttons["next"].click()
         self.assertEqual(sent, [("toggle", 0.0), ("next", 0.0)])
-        self.assertFalse(vela.is_open)
+        self.assertFalse(pacecrest.is_open)
         QTest.mouseClick(small, Qt.LeftButton, pos=QPoint(20, 20))
-        self.assertTrue(vela.is_open)  # Clicking the cover opens Vela.
+        self.assertTrue(pacecrest.is_open)  # Clicking the cover opens Pacecrest.
         clock.settle()
-        self.assertTrue(vela.isVisible())
+        self.assertTrue(pacecrest.isVisible())
         self.assertFalse(small.isVisible())
-        vela.home.player.seek.moved.emit(.5)
+        pacecrest.home.player.seek.moved.emit(.5)
         self.assertEqual(sent[-1], ("seek", 60.0))
         notch.collapse()
         notch.show_track(None)  # The player closed: the track stays, ready to resume.

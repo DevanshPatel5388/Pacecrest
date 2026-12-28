@@ -6,10 +6,10 @@ import unittest
 
 class PrivateClipboard(unittest.TestCase):
     def test_flags(self):
-        tree = ast.parse(Path(__file__).with_name("vela.py").read_text(encoding="utf8"))
+        tree = ast.parse(Path(__file__).with_name("pacecrest.py").read_text(encoding="utf8"))
         fn = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "read")
         env = {"excluded": lambda _: False}
-        exec(compile(ast.Module([fn], []), "vela.py", "exec"), env)
+        exec(compile(ast.Module([fn], []), "pacecrest.py", "exec"), env)
         for name, value, allowed in [
             ("ExcludeClipboardContentFromMonitorProcessing", b"", False),
             ("CanIncludeInClipboardHistory", bytes(4), False),

@@ -118,12 +118,13 @@ def extras(tabs, clipboard, write, history, status, offer_undo):
 
     from PySide6.QtWidgets import QApplication
     if QApplication.platformName() == "windows":
-        from PySide6.QtCore import QStandardPaths, QSaveFile, QIODevice, QTimer
+        from services.former import data_folder
+        from PySide6.QtCore import QSaveFile, QIODevice, QTimer
         from project_store import protect
         import json
 
         app = QApplication.instance()
-        path = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)) / "Vela" / "library.dat"
+        path = data_folder() / "library.dat"
 
         def values(widget):
             return [widget.item(i).text() for i in range(widget.count())]

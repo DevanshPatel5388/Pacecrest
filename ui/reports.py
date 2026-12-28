@@ -192,7 +192,7 @@ class Reports(GlassWindow):
 
     def __init__(self, todo, like):
         super().__init__(like)
-        self.setWindowTitle("Vela reports")
+        self.setWindowTitle("Pacecrest reports")
         self.glass.least = 0.8
         self.todo = todo
         self.kind, self.day = "week", date.today()
@@ -299,7 +299,7 @@ class Reports(GlassWindow):
     def export(self):
         first, last = period(self.kind, self.day)
         folder = QStandardPaths.writableLocation(QStandardPaths.DocumentsLocation)
-        path, _ = QFileDialog.getSaveFileName(self, "Save report", str(Path(folder) / f"Vela {first} to {last}.csv"),
+        path, _ = QFileDialog.getSaveFileName(self, "Save report", str(Path(folder) / f"Pacecrest {first} to {last}.csv"),
                                               "CSV table (*.csv)")
         if not path:
             return

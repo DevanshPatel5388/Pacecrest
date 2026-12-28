@@ -16,7 +16,7 @@ LOOK = 0.3          # seconds between looks at the window in front
 SYSTEM = {"", "explorer.exe", "searchhost.exe", "searchapp.exe", "startmenuexperiencehost.exe",
           "shellexperiencehost.exe", "applicationframehost.exe", "lockapp.exe", "logonui.exe", "consent.exe",
           "credentialuibroker.exe", "taskmgr.exe", "systemsettings.exe", "textinputhost.exe", "pickerhost.exe",
-          "snippingtool.exe", "screenclippinghost.exe", "narrator.exe", "magnify.exe", "osk.exe", "vela.exe"}
+          "snippingtool.exe", "screenclippinghost.exe", "narrator.exe", "magnify.exe", "osk.exe", "pacecrest.exe", "vela.exe"}
 SIGN_IN = ("accounts.google.com", "login.microsoftonline.com", "login.live.com", "appleid.apple.com")
 HOST = re.compile(r"^(?=.{1,253}$)[\w-]+(\.[\w-]+)+$")
 
@@ -48,7 +48,7 @@ def site_allowed(host, sites):
 
 
 class Watcher(QThread):
-    """Reports the window in front. A slow browser must never hold up Vela."""
+    """Reports the window in front. A slow browser must never hold up Pacecrest."""
     seen = Signal(object)
 
     def __init__(self, parent):

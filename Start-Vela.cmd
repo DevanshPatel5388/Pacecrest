@@ -1,0 +1,15 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+if not exist ".venv\Scripts\python.exe" (
+  py -3 -m venv .venv || goto failed
+)
+".venv\Scripts\python.exe" -c "import PySide6.QtWidgets" 2>nul || (
+  ".venv\Scripts\python.exe" -m pip install PySide6-Essentials==6.12.1 || goto failed
+)
+start "" ".venv\Scripts\pythonw.exe" vela.py
+exit /b 0
+:failed
+echo Setup failed. Check Python 3.12 x64 with the py launcher and internet access.
+pause
+exit /b 1

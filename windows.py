@@ -43,6 +43,14 @@ class PasteKey(QAbstractNativeEventFilter):
         self.panel = panel
         self.active = False
 
+    def register_open(self):
+        from PySide6.QtWidgets import QApplication
+        if WINDOWS and QApplication.platformName() == "windows":
+            if not user.RegisterHotKey(None, 1802, 0x4003, 0x20):
+                self.panel.status.setText("Ctrl+Alt+Space unavailable • another app may use it")
+                return
+            QApplication.instance().aboutToQuit.connect(lambda: user.UnregisterHotKey(None, 1802))
+
     def enable(self, on):
         if not WINDOWS:
             return False
@@ -52,9 +60,12 @@ class PasteKey(QAbstractNativeEventFilter):
         return self.active
 
     def nativeEventFilter(self, kind, message):
-        if self.active and bytes(kind).startswith(b'windows'):
+        if WINDOWS and bytes(kind).startswith(b'windows'):
             msg = w.MSG.from_address(int(message))
-            if msg.message == 0x312 and msg.wParam == 1801:
+            if msg.message == 0x312 and msg.wParam == 1802:
+                self.panel.open_panel()
+                return True, 0
+            if self.active and msg.message == 0x312 and msg.wParam == 1801:
                 target = user.GetForegroundWindow()
                 self.send(target, 30)
                 return True, 0

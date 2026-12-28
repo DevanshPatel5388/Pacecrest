@@ -213,6 +213,7 @@ class Vela(QWidget):
         self.empty.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.empty.setStyleSheet("color:#abbad3;")
         self.mode(False)
+        self.key.register_open()
         self.refresh()
 
     def snip(self):

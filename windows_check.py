@@ -192,6 +192,8 @@ def main():
     wall.activateWindow()
     wall.box.setFocus()
     QTest.qWait(500)
+    windows.user.EnumWindows(MINIMIZE, 0)  # The build server may have a terminal under the notch.
+    QTest.qWait(600)
     vela = Vela()
     notch = vela.notch
     failed = []

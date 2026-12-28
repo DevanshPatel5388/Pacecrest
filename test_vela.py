@@ -39,7 +39,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(v.cards.count(), 3)
         for i in [1, 0, 2]:
             pos = v.cards.visualItemRect(v.cards.item(i)).center()
-            QTest.mouseClick(v.cards.viewport(), Qt.LeftButton, pos=pos)
+            QTest.mouseClick(v.cards.viewport(), Qt.LeftButton, Qt.ControlModifier, pos=pos)
         self.assertEqual(len(v.history.selected), 3)
         v.enqueue.click()
         v.cb.setText("new copy")

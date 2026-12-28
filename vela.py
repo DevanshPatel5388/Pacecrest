@@ -203,7 +203,7 @@ class Vela(QWidget):
         self.tabs.currentChanged.connect(lambda i: fade_page(self.tabs.widget(i), not self.reduce.isChecked()))
         self.cb.dataChanged.connect(self.read)
         self.search.setClearButtonEnabled(True)
-        self.search.setPlaceholderText("Search clips…")
+        self.search.setPlaceholderText("Click to copy • Ctrl+click to queue")
         self.empty = QLabel(self.cards.viewport())
         self.empty.setAlignment(Qt.AlignCenter)
         self.empty.setAttribute(Qt.WA_TransparentForMouseEvents)
@@ -357,8 +357,12 @@ class Vela(QWidget):
         self.next.setEnabled(bool(h.queue))
 
     def toggle(self, item):
-        self.history.toggle(self.visible_clips[self.cards.row(item)])
-        self.refresh()
+        clip = self.visible_clips[self.cards.row(item)]
+        if QApplication.keyboardModifiers() & Qt.ControlModifier:
+            self.history.toggle(clip)
+            self.refresh()
+        else:
+            self.write(clip.value)
 
     def prepare(self):
         self.history.enqueue()

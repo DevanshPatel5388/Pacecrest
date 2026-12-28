@@ -51,6 +51,34 @@ class MediaTest(unittest.TestCase):
         from winrt.windows.storage.streams import Buffer
         self.assertEqual(len(memoryview(Buffer(8))[:0]), 0)
 
+    def test_notch_switches_between_star_and_player(self):
+        from PySide6.QtWidgets import QApplication
+        from media import Track
+        from vela import Vela
+        app = QApplication.instance() or QApplication([])
+        if app.platformName() != "offscreen":
+            self.skipTest("Needs offscreen Qt to leave the real clipboard alone")
+        vela = Vela()
+        notch, sent = vela.star, []
+        notch.send = sent.append
+        idle = notch.size()
+        notch.show_track(Track("browser", "A very long song title " * 4, "Artist", True, False, True))
+        self.assertGreater(notch.width(), idle.width())
+        self.assertTrue(notch.title.text().endswith("\u2026"))
+        self.assertFalse(notch.buttons["previous"].isEnabled())
+        notch.buttons["toggle"].click()
+        notch.buttons["next"].click()
+        self.assertEqual(sent, ["toggle", "next"])
+        self.assertFalse(vela.isVisible())
+        from PySide6.QtCore import QPoint, Qt
+        from PySide6.QtTest import QTest
+        QTest.mouseClick(notch.player, Qt.LeftButton, pos=QPoint(20, 20))
+        self.assertTrue(vela.isVisible())  # Clicking the cover still opens Vela.
+        vela.hide()
+        notch.show_track(None)
+        self.assertEqual(notch.size(), idle)
+        notch.close()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,7 +5,7 @@ Version 0.3 • A click-to-open Windows productivity notch. Choose the display a
 ## Run on Windows 11
 
 1. Install 64-bit Python 3.12 with the Python launcher (py). Extract the repository ZIP.
-2. Double-click Start-Vela.cmd. First launch needs internet to install PySide6-Essentials 6.12.1 and pypdf 6.21.4 into a local .venv. No administrator rights required.
+2. Double-click Start-Vela.cmd. First launch needs internet to install the packages in requirements.txt into a local .venv. No administrator rights required.
 3. Click the star at the top center. Choose Exit to stop Vela.
 
 For debugging run `.venv\Scripts\python.exe vela.py` from the extracted folder.
@@ -29,6 +29,8 @@ History evicts oldest unpinned entries including queued items past 24 entries or
 - See [Projects and Actions](PROJECTS.md) for protected project saves, mixed queues and unencrypted exports.
 
 ## What's new
+
+- While a browser or player is publishing media to Windows (YouTube, Spotify and others), the notch widens into a mini player with cover art, previous, play or pause, next and volume buttons. Scroll over it to change the system volume. Turn it off in Settings. Titles and covers are read locally and never saved. Sites control which buttons work.
 
 - Settings offers three gradient palettes, glass opacity and reduced motion. Windows acrylic requests a native backdrop on Windows 11 build 22621 or newer, with gradient glass as fallback. Reduce motion disables the spring opening. Appearance, placement, full-screen hiding and application exclusions persist locally. Capture and automatic paste start off.
 - Clipboard supports search, type filters and session stars. Stars protect clips from eviction until unpinned or cleared. Unselect and reselect to adjust order before queuing.

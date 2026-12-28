@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (QApplication, QPushButton, QWidget, QVBoxLayout,
     QHBoxLayout, QLabel, QTabWidget, QLineEdit, QListWidget, QListWidgetItem,
     QListView, QAbstractItemView, QFrame)
 from history import History, Clip
+from media import MediaWorker
+from notch import Trigger, IDLE_SIZE
 from extras import extras
 
 STYLE = """
@@ -42,31 +44,13 @@ QTabBar::tab {padding:9px 10px; color:#becbe1;}
 QTabBar::tab:selected {color:white; background:#304679; border-radius:9px;}
 QTabBar::tab:hover:!selected {background:#23314d;}
 QComboBox {border:1px solid #354564; border-radius:8px; padding:7px;}
+QPushButton#mini {background:transparent;border:none;border-radius:8px;padding:0;}
+QPushButton#mini:hover {background:#2b3d6b;}
+QPushButton#mini:disabled {background:transparent;}
 QPushButton#primary {background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #654ac9,stop:1 #146ac3);font-weight:600;}
 QPushButton#primary:hover {background:#556bdd;}
 QLabel#hint {color:#a7bce1; font-size:13px;}
 """
-
-
-class Trigger(QPushButton):
-    def __init__(self, panel):
-        super().__init__("✦    ⌄")
-        self.panel = panel
-        self.setAcceptDrops(True)
-
-    def dragEnterEvent(self, event):
-        if any(u.isLocalFile() for u in event.mimeData().urls()):
-            event.setDropAction(Qt.CopyAction)
-            event.accept()
-
-    def dropEvent(self, event):
-        from utilities import Shelf
-        shelf = self.panel.findChild(Shelf)
-        shelf.collect(event.mimeData())
-        self.panel.status.setText(f"{shelf.count()} files in this shelf collection")
-        self.panel.tabs.setCurrentIndex(1)
-        event.setDropAction(Qt.CopyAction)
-        event.accept()
 
 
 class Vela(QWidget):
@@ -81,16 +65,15 @@ class Vela(QWidget):
         icon = QPixmap()
         icon.loadFromData(base64.b64decode(Path(__file__).with_name("icon.b64").read_bytes()), "ICO")
         if not icon.isNull():
-            self.star.setIcon(QIcon(icon))
-            self.star.setIconSize(QSize(26, 26))
-            self.star.setText("  ⌄")
+            self.star.set_idle_icon(QIcon(icon))
+            self.star.set_capturing(False)
             QApplication.setWindowIcon(QIcon(icon))
         self.star.setCursor(Qt.PointingHandCursor)
         self.star.setObjectName("star")
         self.star.setAccessibleName("Open Vela")
         self.star.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.star.setAttribute(Qt.WA_TranslucentBackground)
-        self.star.setFixedSize(92, 32)
+        self.star.setFixedSize(IDLE_SIZE)
         self.star.clicked.connect(self.open_panel)
         self.place()
         QApplication.primaryScreen().availableGeometryChanged.connect(self.place)
@@ -201,8 +184,15 @@ class Vela(QWidget):
         form.addWidget(QLabel("Skip these Windows apps during capture and shortcut paste"))
         self.exclusions = QLineEdit("keepass.exe, keepassxc.exe, 1password.exe, bitwarden.exe")
         form.addWidget(self.exclusions)
+        self.player = QCheckBox("Show media player on the notch")
+        self.player.setChecked(True)
+        form.addWidget(self.player)
         self.desktop = Desktop(self, form, themes, opacity)
         self.place()
+        self.media = None
+        self.player.toggled.connect(self.set_player)
+        self.set_player(self.player.isChecked())
+        QApplication.instance().aboutToQuit.connect(lambda: self.set_player(False))
         form.addStretch()
         self.tabs.currentChanged.connect(lambda i: fade_page(self.tabs.widget(i), not self.reduce.isChecked()))
         self.cb.dataChanged.connect(self.read)
@@ -269,9 +259,37 @@ class Vela(QWidget):
         area = screen.availableGeometry()
         anchor = desktop.anchor.currentIndex() if desktop else 0
         center = [area.center().x(), area.left()+70, area.right()-70][anchor]
-        self.star.move(center - 46, area.top() + 2)
+        self.place_notch()
         x = max(area.left(), min(center-self.width()//2, area.right()-self.width()+1))
-        self.move(x, area.top()+38)
+        self.move(x, area.top() + self.star.height() + 6)
+
+    def place_notch(self):
+        desktop = getattr(self, "desktop", None)
+        screen = desktop.screen() if desktop else QApplication.primaryScreen()
+        if not screen:
+            return
+        area = screen.availableGeometry()
+        anchor = desktop.anchor.currentIndex() if desktop else 0
+        center = [area.center().x(), area.left()+70, area.right()-70][anchor]
+        width = self.star.width()
+        x = max(area.left(), min(center - width//2, area.right() - width + 1))
+        self.star.move(x, area.top() + 2)
+
+    def set_player(self, on):
+        """Start or stop watching for media. Windows only."""
+        if self.media:
+            self.media.changed.disconnect()
+            self.media.stop()
+            self.media.wait(4000)
+            self.media = None
+            self.star.send = lambda name: None
+            self.star.show_track(None)
+        if on and QApplication.platformName() == "windows":
+            self.media = MediaWorker(self)
+            self.media.changed.connect(self.star.show_track)
+            self.media.failed.connect(self.status.setText)
+            self.star.send = self.media.send
+            self.media.start()
 
     def apply_blur(self):
         active = acrylic(self, self.blur.isChecked())
@@ -295,7 +313,7 @@ class Vela(QWidget):
 
     def mode(self, enabled):
         self.refresh()
-        self.star.setText("  ●" if enabled else "  ⌄")
+        self.star.set_capturing(enabled)
         self.capture.setText("Pause capture" if enabled else "Enable capture")
         self.status.setText("Capturing new text and images • pause before copying secrets"
                             if enabled else "Capture off • enable to collect new copies until exit")

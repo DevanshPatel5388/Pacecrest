@@ -1,5 +1,6 @@
 from pathlib import Path
 from projects import Projects
+from desktop import Desktop
 from quick import quick_actions
 from PySide6.QtCore import QUrl
 import base64
@@ -30,6 +31,19 @@ QTabBar::tab:selected,QPushButton:checked,QPushButton#next:enabled {
  background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #7237be,stop:1 #086ea7);}
 QListWidget::item:selected {background:#425693;}
 QCheckBox,QComboBox,QComboBox QAbstractItemView {background:#172341;padding:6px;}
+QPushButton {padding:7px 11px; border-radius:8px; background:#1c2945; border:1px solid #354362;}
+QPushButton:pressed {background:#405084;}
+QLineEdit:focus,QPlainTextEdit:focus {border:1px solid #8c9eff;}
+QListWidget {background:rgba(7,15,34,140);border:1px solid #2c3856;}
+QListWidget::item {padding:5px; border-radius:7px;}
+QListWidget#recipes::item {background:#192742; margin:3px; padding:7px;}
+QListWidget#recipes::item:selected {background:#324775; border:1px solid #82aaff;}
+QTabBar::tab {padding:9px 10px; color:#becbe1;}
+QTabBar::tab:selected {color:white; background:#304679; border-radius:9px;}
+QTabBar::tab:hover:!selected {background:#23314d;}
+QComboBox {border:1px solid #354564; border-radius:8px; padding:7px;}
+QPushButton#primary {background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #654ac9,stop:1 #146ac3);font-weight:600;}
+QPushButton#primary:hover {background:#556bdd;}
 QLabel#hint {color:#a7bce1; font-size:13px;}
 """
 
@@ -60,7 +74,7 @@ class Vela(QWidget):
         super().__init__(None, Qt.Popup | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_NoMouseReplay)
-        self.setFixedSize(564, 458)
+        self.setFixedSize(604, 506)
         self.history = History()
         self.cb = QApplication.clipboard()
         self.star = Trigger(self)
@@ -91,7 +105,7 @@ class Vela(QWidget):
         body = QVBoxLayout(frame)
         body.setContentsMargins(18, 12, 18, 12)
         top = QHBoxLayout()
-        top.addWidget(QLabel("<b>✦　Vela</b>"))
+        top.addWidget(QLabel("<span style='font-size:19px;color:#b1bfff'>✦</span>  <b style='font-size:18px'>Vela</b>"))
         top.addStretch()
         self.capture = QPushButton("Enable capture")
         self.capture.setCheckable(True)
@@ -122,14 +136,14 @@ class Vela(QWidget):
         filters.addWidget(delete)
         filters.addWidget(self.kind)
         layout.addLayout(filters)
-        self.pins = set()
+        self.pins = self.history.pins
         self.cards = QListWidget()
         self.cards.setViewMode(QListView.IconMode)
         self.cards.setMovement(QListView.Static)
         self.cards.setResizeMode(QListView.Adjust)
         self.cards.setSelectionMode(QAbstractItemView.NoSelection)
-        self.cards.setGridSize(QSize(150, 120))
-        self.cards.setIconSize(QSize(134, 88))
+        self.cards.setGridSize(QSize(170, 121))
+        self.cards.setIconSize(QSize(148, 90))
         self.cards.itemClicked.connect(self.toggle)
         layout.addWidget(self.cards)
         row = QHBoxLayout()
@@ -147,6 +161,7 @@ class Vela(QWidget):
             row.addWidget(button)
         self.status = QLabel()
         self.status.setTextFormat(Qt.PlainText)
+        self.status.setWordWrap(True)
         self.status.setObjectName("hint")
         body.addWidget(self.status)
         extras(self.tabs, self.cb, self.write, self.history, self.status)
@@ -176,9 +191,17 @@ class Vela(QWidget):
         form.addWidget(QLabel("Skip these Windows apps during capture and shortcut paste"))
         self.exclusions = QLineEdit("keepass.exe, keepassxc.exe, 1password.exe, bitwarden.exe")
         form.addWidget(self.exclusions)
+        self.desktop = Desktop(self, form, themes, opacity)
+        self.place()
         form.addStretch()
         self.tabs.currentChanged.connect(lambda i: fade_page(self.tabs.widget(i), not self.reduce.isChecked()))
         self.cb.dataChanged.connect(self.read)
+        self.search.setClearButtonEnabled(True)
+        self.search.setPlaceholderText("Search clips…")
+        self.empty = QLabel(self.cards.viewport())
+        self.empty.setAlignment(Qt.AlignCenter)
+        self.empty.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.empty.setStyleSheet("color:#abbad3;")
         self.mode(False)
         self.refresh()
 
@@ -228,9 +251,16 @@ class Vela(QWidget):
         self.refresh()
 
     def place(self):
-        area = QApplication.primaryScreen().availableGeometry()
-        self.star.move(area.center().x() - 46, area.top() + 2)
-        self.move(area.center().x() - self.width() // 2, area.top() + 38)
+        desktop = getattr(self, "desktop", None)
+        screen = desktop.screen() if desktop else QApplication.primaryScreen()
+        if not screen:
+            return
+        area = screen.availableGeometry()
+        anchor = desktop.anchor.currentIndex() if desktop else 0
+        center = [area.center().x(), area.left()+70, area.right()-70][anchor]
+        self.star.move(center - 46, area.top() + 2)
+        x = max(area.left(), min(center-self.width()//2, area.right()-self.width()+1))
+        self.move(x, area.top()+38)
 
     def open_panel(self):
         self.place()
@@ -246,6 +276,7 @@ class Vela(QWidget):
             super().keyPressEvent(event)
 
     def mode(self, enabled):
+        self.refresh()
         self.star.setText("  ●" if enabled else "  ⌄")
         self.capture.setText("Pause capture" if enabled else "Enable capture")
         self.status.setText("Capturing new text and images • pause before copying secrets"
@@ -270,7 +301,7 @@ class Vela(QWidget):
         else:
             return
         if not self.history.add(Clip(label, value, size)):
-            self.status.setText("Item exceeds the 64 MiB history budget")
+            self.status.setText("History full • unpin older clips or copy a smaller item")
             return
         self.refresh()
 
@@ -294,7 +325,7 @@ class Vela(QWidget):
             item = QListWidgetItem(prefix + ("★ " if clip in self.pins else "") + clip.label[:80])
             if isinstance(clip.value, QImage):
                 if not hasattr(clip, "thumbnail"):
-                    thumb = clip.value.scaled(134, 88, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                    thumb = clip.value.scaled(148, 90, Qt.KeepAspectRatio, Qt.SmoothTransformation)
                     clip.thumbnail = QIcon(QPixmap.fromImage(thumb))
                 item.setIcon(clip.thumbnail)
             else:
@@ -303,6 +334,9 @@ class Vela(QWidget):
                 from PySide6.QtGui import QColor
                 item.setBackground(QColor("#443986"))
             self.cards.addItem(item)
+        self.empty.setGeometry(0, 10, 516, 92)
+        self.empty.setText("Enable capture, then copy text or an image" if not h.items and not self.capture.isChecked() and mode == "All" else "Copy text or an image to get started" if not h.items and mode == "All" else "No matching clips")
+        self.empty.setVisible(not self.visible_clips)
         scroll.setValue(position)
         self.enqueue.setText(f"Queue {len(h.selected)}")
         self.enqueue.setEnabled(bool(h.selected))

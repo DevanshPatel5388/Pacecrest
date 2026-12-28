@@ -1,4 +1,5 @@
 from utilities import Shelf, tools
+from batch import add_batch
 from PySide6.QtWidgets import QHBoxLayout, QComboBox, QLineEdit
 from PySide6.QtCore import QMimeData, QUrl
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QPushButton, QListWidget,
@@ -59,10 +60,17 @@ def extras(tabs, clipboard, write, history, status):
         data.setUrls([QUrl.fromLocalFile(p) for p in paths])
         write(data)
 
-    button("Add copied files", lambda: files.collect(clipboard.mimeData()))
-    button("Copy selected files", send_files)
-    button("Copy paths", lambda: files.paths() and write(chr(10).join(files.paths())))
-    button("Clear shelf", files.clear)
+    for pair in [
+        [("Add copied files", lambda: files.collect(clipboard.mimeData())), ("Copy selected files", send_files)],
+        [("Copy paths", lambda: files.paths() and write(chr(10).join(files.paths()))), ("Clear shelf", files.clear)]
+    ]:
+        line = QHBoxLayout()
+        for label, callback in pair:
+            control = QPushButton(label)
+            control.clicked.connect(callback)
+            line.addWidget(control)
+        layout.addLayout(line)
+    add_batch(layout, files, status)
 
     layout = page("Snippets")
     notes = QListWidget()

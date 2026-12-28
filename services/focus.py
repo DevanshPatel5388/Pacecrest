@@ -7,7 +7,6 @@ from urllib.parse import urlsplit
 from PySide6.QtCore import QObject, QThread, Signal
 from PySide6.QtGui import QGuiApplication
 
-import windows
 from services.browser import BROWSERS, Front, Reader
 
 PASS = 5 * 60       # seconds of a short pass

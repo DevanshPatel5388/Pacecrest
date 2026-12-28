@@ -175,6 +175,28 @@ BROWSERS = {
     "Firefox": (r"C:\Program Files\Mozilla Firefox\firefox.exe", "firefox.exe")}
 
 
+def outline(hwnd):
+    """Print the controls a window offers, to see where its address bar is."""
+    from services import browser
+    reader = browser.Reader()
+    count = [0]
+
+    def walk(part, depth):
+        child = reader.walker.part(4, (windows.c.c_void_p,), part.address)
+        while child and count[0] < 160:
+            count[0] += 1
+            print("    ", "  " * depth, *(child.read(key) for key in (
+                browser.CONTROL_TYPE, browser.CLASS_NAME, browser.AUTOMATION_ID)), repr(child.read(30005))[:50])
+            if depth < 7:
+                walk(child, depth + 1)
+            child = reader.walker.part(6, (windows.c.c_void_p,), child.address)
+
+    start = reader.root.part(6, (windows.w.HWND,), hwnd)
+    if start:
+        print("     window", start.read(browser.CONTROL_TYPE), start.read(browser.CLASS_NAME))
+        walk(start, 0)
+
+
 def check_focus(vela, wall, check, shoot):
     """Open sites in real browsers, and another program, while a task is in focus."""
     import tempfile
@@ -230,6 +252,7 @@ def check_focus(vela, wall, check, shoot):
         check(f"{name}: a site that is not listed is covered", good)
         shoot(f"13-focus-{name.lower()}")
         if not good:
+            outline(windows.foreground())
             subprocess.run(["taskkill", "/F", "/T", "/IM", exe], capture_output=True)
             continue
         front = cover.about[3]

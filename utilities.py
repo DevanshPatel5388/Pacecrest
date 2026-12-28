@@ -54,12 +54,16 @@ def tools(layout, clipboard, write, status):
     def finish(code, *_):
         text = bytes(proc.readAllStandardOutput()).decode('utf8', 'replace').strip()
         result.setPlainText(text if code == 0 else "")
-        status.setText("Review extracted text" if text and not code else
-                       "No text found. Check Windows OCR languages.")
+        error = bytes(proc.readAllStandardError()).decode("utf-8", "replace").strip()
+        message = (error or proc.errorString() or f"OCR exit code {code}") if code else (
+            "Review extracted text" if text else "No text detected")
+        status.setText(message.splitlines()[0][:85])
+        if code:
+            result.setPlainText(message)
         scan.setEnabled(True)
 
     proc.finished.connect(finish)
-    proc.errorOccurred.connect(lambda *_: finish(1))
+    proc.errorOccurred.connect(lambda err: finish(1) if err == QProcess.FailedToStart else None)
 
     def recognize():
         image = clipboard.image()
@@ -72,7 +76,7 @@ def tools(layout, clipboard, write, status):
         scan.setEnabled(False)
         result.clear()
         status.setText("Reading image locally…")
-        proc.start("powershell.exe", ["-NoProfile", "-NonInteractive", "-File",
+        proc.start("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File",
                                     str(Path(__file__).with_name("ocr.ps1"))])
         proc.write(buffer.data().toBase64())
         proc.closeWriteChannel()

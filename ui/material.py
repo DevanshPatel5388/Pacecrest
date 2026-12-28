@@ -204,6 +204,7 @@ class Glass:
     def rim(self, p, rect, radius):
         """Light the edge: strongest where the surface turns away, brighter under the light."""
         p.save()
+        p.setClipRect(rect.adjusted(0, 2, 0, 0))  # The screen edge is not a glass edge.
         p.setBrush(Qt.NoBrush)
         step = BEZEL / RINGS
         for depth, _, mirror in LENS:

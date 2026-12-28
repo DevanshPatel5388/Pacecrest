@@ -183,11 +183,11 @@ def outline(hwnd):
 
     def walk(part, depth):
         child = reader.walker.part(4, (windows.c.c_void_p,), part.address)
-        while child and count[0] < 160:
+        while child and count[0] < 300:
             count[0] += 1
             print("    ", "  " * depth, *(child.read(key) for key in (
                 browser.CONTROL_TYPE, browser.CLASS_NAME, browser.AUTOMATION_ID)), repr(child.read(30005))[:50])
-            if depth < 7:
+            if depth < 9 and child.read(browser.CONTROL_TYPE) not in browser.CLOSED:
                 walk(child, depth + 1)
             child = reader.walker.part(6, (windows.c.c_void_p,), child.address)
 
@@ -241,6 +241,11 @@ def check_focus(vela, wall, check, shoot):
             print("no", name)
             continue
         profile = tempfile.mkdtemp()
+        if name == "Firefox":  # A new profile starts with a welcome box over everything.
+            (Path(profile) / "user.js").write_text("".join(f'user_pref("{key}", {value});\n' for key, value in (
+                ("browser.preonboarding.enabled", "false"), ("termsofuse.bypassNotification", "true"),
+                ("browser.aboutwelcome.enabled", "false"), ("browser.shell.checkDefaultBrowser", "false"),
+                ("datareporting.policy.dataSubmissionPolicyBypassNotification", "true"))))
         flags = ["-no-remote", "-profile", profile] if name == "Firefox" else [
             f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check"]
         subprocess.Popen([path, *flags, "http://example.com/"])

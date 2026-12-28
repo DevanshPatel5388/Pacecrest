@@ -4,7 +4,7 @@ from desktop import Desktop
 from quick import quick_actions
 from PySide6.QtCore import QUrl
 import base64
-from glass import Glass, reveal, fade_page
+from glass import acrylic, Glass, reveal, fade_page
 from windows import PasteKey, excluded
 from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QCheckBox, QComboBox, QSlider
@@ -182,7 +182,13 @@ class Vela(QWidget):
         opacity.valueChanged.connect(self.set_alpha)
         form.addWidget(opacity)
         self.reduce = QCheckBox("Reduce motion")
-        form.addWidget(self.reduce)
+        effects = QHBoxLayout()
+        effects.addWidget(self.reduce)
+        self.blur = QCheckBox("Windows acrylic")
+        self.blur.setChecked(True)
+        self.blur.toggled.connect(self.apply_blur)
+        effects.addWidget(self.blur)
+        form.addLayout(effects)
         self.key = PasteKey(self)
         QApplication.instance().installNativeEventFilter(self.key)
         self.shortcut = QCheckBox("Ctrl+Alt+F8 • paste next into the active window")
@@ -262,11 +268,18 @@ class Vela(QWidget):
         x = max(area.left(), min(center-self.width()//2, area.right()-self.width()+1))
         self.move(x, area.top()+38)
 
+    def apply_blur(self):
+        active = acrylic(self, self.blur.isChecked())
+        self.blur.setToolTip("Desktop acrylic requested" if active else "Using gradient glass")
+        if self.isVisible() and self.blur.isChecked() and not active:
+            self.status.setText("Using gradient glass • native acrylic unavailable")
+
     def open_panel(self):
         self.place()
         end = self.pos()
+        self.apply_blur()
         self.show()
-        reveal(self, end - QPoint(0, 18), end, 0 if self.reduce.isChecked() else 190)
+        reveal(self, end - QPoint(0, 18), end, 0 if self.reduce.isChecked() else 230)
         self.activateWindow()
 
     def keyPressEvent(self, event):

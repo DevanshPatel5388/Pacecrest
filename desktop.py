@@ -41,7 +41,11 @@ class Desktop:
         form.addLayout(row)
         self.auto = QCheckBox("Hide notch in full screen")
         self.auto.setChecked(True)
-        form.addWidget(self.auto)
+        options = QHBoxLayout()
+        options.addWidget(self.auto)
+        form.addLayout(options)
+        if sys.platform == "win32" and self.settings:
+            self.startup(options)
         self.refresh()
         app.screenAdded.connect(self.refresh)
         app.screenRemoved.connect(self.refresh)
@@ -66,7 +70,7 @@ class Desktop:
             self.menu = QMenu(panel)
             self.menu.addAction("Open Vela", panel.open_panel)
             self.menu.addAction("Pause capture", lambda: panel.capture.setChecked(False))
-            self.menu.addAction("Clear clipboard history", panel.clear)
+            self.menu.addAction("Clear history (undo in Vela)", panel.clear)
             self.menu.addSeparator()
             self.menu.addAction("Exit Vela", app.quit)
             self.tray.setContextMenu(self.menu)
@@ -77,6 +81,40 @@ class Desktop:
         self.timer.timeout.connect(self.tick)
         if sys.platform == "win32" and self.settings:
             self.timer.start(750)
+
+    def startup(self, options):
+        """Configure sign-in launch for this user only."""
+        import winreg
+        from pathlib import Path
+        key = r"Software\Microsoft\Windows\CurrentVersion\Run"
+        exe = Path(sys.executable)
+        script = Path(__file__).resolve().with_name("vela.py")
+        command = (f'"{exe}"' if getattr(sys, "frozen", False)
+                   else f'"{exe.with_name("pythonw.exe")}" "{script}"')
+        box = QCheckBox("Start with Windows")
+        options.addWidget(box)
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as handle:
+                value, _ = winreg.QueryValueEx(handle, "Vela")
+                box.setChecked(value == command)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            box.setEnabled(False)
+            box.setToolTip("Unable to read startup settings")
+
+        def update(on):
+            try:
+                with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, key, 0, winreg.KEY_SET_VALUE) as handle:
+                    if on:
+                        winreg.SetValueEx(handle, "Vela", 0, winreg.REG_SZ, command)
+                    else:
+                        winreg.DeleteValue(handle, "Vela")
+            except OSError as error:
+                box.setChecked(not on)
+                self.panel.status.setText(str(error))
+
+        box.clicked.connect(update)
 
     def refresh(self, *_):
         old = self.display.currentText()

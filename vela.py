@@ -116,7 +116,10 @@ class Vela(QWidget):
         top.addWidget(self.capture)
         quit_button = QPushButton("Exit")
         quit_button.clicked.connect(QApplication.quit)
-        top.addWidget(quit_button)
+        self.undo = QPushButton("Undo clear")
+        self.undo.hide()
+        self.undo.clicked.connect(self.undo_clear)
+        top.addWidget(self.undo)
         body.addLayout(top)
         self.tabs = QTabWidget()
         body.addWidget(self.tabs)
@@ -164,7 +167,7 @@ class Vela(QWidget):
         self.status.setWordWrap(True)
         self.status.setObjectName("hint")
         body.addWidget(self.status)
-        extras(self.tabs, self.cb, self.write, self.history, self.status)
+        extras(self.tabs, self.cb, self.write, self.history, self.status, self.offer_undo)
         self.projects = Projects(self)
         self.tabs.addTab(self.projects, "Projects")
         self.tabs.addTab(quick_actions(self), "Actions")
@@ -188,6 +191,7 @@ class Vela(QWidget):
         self.blur.setChecked(True)
         self.blur.toggled.connect(self.apply_blur)
         effects.addWidget(self.blur)
+        effects.addWidget(quit_button)
         form.addLayout(effects)
         self.key = PasteKey(self)
         QApplication.instance().installNativeEventFilter(self.key)
@@ -203,12 +207,13 @@ class Vela(QWidget):
         self.tabs.currentChanged.connect(lambda i: fade_page(self.tabs.widget(i), not self.reduce.isChecked()))
         self.cb.dataChanged.connect(self.read)
         self.search.setClearButtonEnabled(True)
-        self.search.setPlaceholderText("Search clips…")
+        self.search.setPlaceholderText("Click to copy • Ctrl+click to queue")
         self.empty = QLabel(self.cards.viewport())
         self.empty.setAlignment(Qt.AlignCenter)
         self.empty.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.empty.setStyleSheet("color:#abbad3;")
         self.mode(False)
+        self.key.register_open()
         self.refresh()
 
     def snip(self):
@@ -301,6 +306,12 @@ class Vela(QWidget):
         data = self.cb.mimeData()
         if data is None or data.hasFormat("application/x-vela-local"):
             return
+        prefix = 'application/x-qt-windows-mime;value="'
+        if data.hasFormat(prefix + 'ExcludeClipboardContentFromMonitorProcessing"'):
+            return
+        flag = prefix + 'CanIncludeInClipboardHistory"'
+        if data.hasFormat(flag) and not int.from_bytes(bytes(data.data(flag)), "little"):
+            return
         if data.hasImage():
             value = self.cb.image()
             if value.isNull():
@@ -357,8 +368,12 @@ class Vela(QWidget):
         self.next.setEnabled(bool(h.queue))
 
     def toggle(self, item):
-        self.history.toggle(self.visible_clips[self.cards.row(item)])
-        self.refresh()
+        clip = self.visible_clips[self.cards.row(item)]
+        if QApplication.keyboardModifiers() & Qt.ControlModifier:
+            self.history.toggle(clip)
+            self.refresh()
+        else:
+            self.write(clip.value)
 
     def prepare(self):
         self.history.enqueue()
@@ -400,7 +415,32 @@ class Vela(QWidget):
         self.refresh()
         return True
 
+    def offer_undo(self, restore):
+        self.restore_clear = restore
+        self.undo.show()
+
+    def undo_clear(self):
+        restore = self.restore_clear
+        self.restore_clear = None
+        self.undo.hide()
+        restore()
+        self.status.setText("Clear undone")
+
     def clear(self):
+        h = self.history
+        items, queue, selected, pins = h.items[:], h.queue[:], h.selected[:], set(h.pins)
+
+        def restore():
+            newer = h.items[:]
+            h.clear()
+            h.items, h.queue, h.selected = items, queue, selected
+            h.pins.update(pins)
+            for clip in reversed(newer):
+                h.add(clip)
+            self.refresh()
+
+        if items or queue:
+            self.offer_undo(restore)
         self.history.clear()
         self.search.clear()
         self.refresh()

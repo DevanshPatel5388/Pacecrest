@@ -1,13 +1,13 @@
 from utilities import Shelf, tools
 from batch import add_batch
 from PySide6.QtWidgets import QHBoxLayout, QComboBox, QLineEdit
-from PySide6.QtCore import QMimeData, QUrl
+from PySide6.QtCore import QMimeData, QUrl, Qt
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QPushButton, QListWidget,
                                QPlainTextEdit, QLabel, QAbstractItemView)
 from pathlib import Path
 
 
-def extras(tabs, clipboard, write, history, status):
+def extras(tabs, clipboard, write, history, status, offer_undo):
     def page(name):
         widget = QWidget()
         tabs.addTab(widget, name)
@@ -34,6 +34,21 @@ def extras(tabs, clipboard, write, history, status):
     layout.addWidget(files)
     folders = {}
     active = ["Inbox"]
+
+    def clear_list(widget):
+        rows = [widget.item(i).text() for i in range(widget.count())]
+        if not rows:
+            return
+        folder = active[0]
+
+        def restore():
+            if widget is files:
+                groups.setCurrentText(folder)
+                rows[:] = [path for path in rows if not files.findItems(path, Qt.MatchExactly)]
+            widget.insertItems(0, rows)
+
+        offer_undo(restore)
+        widget.clear()
 
     def switch(folder):
         folders[active[0]] = [files.item(i).text() for i in range(files.count())]
@@ -62,7 +77,7 @@ def extras(tabs, clipboard, write, history, status):
 
     for pair in [
         [("Add copied files", lambda: files.collect(clipboard.mimeData())), ("Copy selected files", send_files)],
-        [("Copy paths", lambda: files.paths() and write(chr(10).join(files.paths()))), ("Clear shelf", files.clear)]
+        [("Copy paths", lambda: files.paths() and write(chr(10).join(files.paths()))), ("Clear shelf", lambda: clear_list(files))]
     ]:
         line = QHBoxLayout()
         for label, callback in pair:
@@ -86,7 +101,61 @@ def extras(tabs, clipboard, write, history, status):
 
     button("Save snippet", save)
     button("Copy selected snippet", lambda: notes.currentItem() and write(notes.currentItem().text()))
-    button("Clear snippets", notes.clear)
+    button("Clear snippets", lambda: clear_list(notes))
+
+    from PySide6.QtWidgets import QApplication
+    if QApplication.platformName() == "windows":
+        from PySide6.QtCore import QStandardPaths, QSaveFile, QIODevice, QTimer
+        from project_store import protect
+        import json
+
+        app = QApplication.instance()
+        path = Path(QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)) / "Vela" / "library.dat"
+
+        def values(widget):
+            return [widget.item(i).text() for i in range(widget.count())]
+
+        def persist():
+            """Atomically save only explicit snippets and file references."""
+            timer.stop()
+            folders[active[0]] = values(files)
+            try:
+                payload = json.dumps([folders, values(notes)]).encode()
+                data = protect(payload)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                out = QSaveFile(str(path))
+                if not out.open(QIODevice.WriteOnly) or out.write(data) != len(data) or not out.commit():
+                    raise OSError(out.errorString())
+            except OSError as error:
+                status.setText(f"Could not save library • {error}")
+
+        def restore_library():
+            if not path.exists():
+                return True
+            try:
+                saved, snippets = json.loads(protect(path.read_bytes(), True))
+                if not isinstance(saved, dict) or any(
+                        not isinstance(rows, list) or not all(isinstance(x, str) for x in rows)
+                        for rows in [snippets, *saved.values()]):
+                    raise ValueError("Invalid library")
+                folders.update(saved)
+                groups.addItems([key for key in saved if key != "Inbox"])
+                files.addItems(folders.get("Inbox", []))
+                notes.addItems(snippets)
+                return True
+            except (OSError, ValueError, TypeError):
+                QTimer.singleShot(0, lambda: status.setText("Library unavailable • saving disabled for this session"))
+                return False
+
+        if restore_library():
+            timer = QTimer(notes)
+            timer.setSingleShot(True)
+            timer.timeout.connect(persist)
+            for widget in (files, notes, groups):
+                model = widget.model()
+                for signal in (model.rowsInserted, model.rowsRemoved, model.modelReset, model.dataChanged):
+                    signal.connect(lambda *_: timer.start(250))
+            app.aboutToQuit.connect(lambda: persist() if timer.isActive() else None)
 
     layout = page("Tools")
 

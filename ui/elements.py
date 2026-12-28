@@ -519,6 +519,7 @@ class ClipCard(QStyledItemDelegate):
             p.setPen(QColor(WHITE))
             p.setFont(font(13))
             words = " ".join(clip.label.split())[:160]
+            inside.setRight(self.circle(option.rect).left() - 2)
             p.setClipRect(inside)
             p.drawText(inside, Qt.TextWrapAnywhere if " " not in words else Qt.TextWordWrap, words)
             p.setClipping(False)

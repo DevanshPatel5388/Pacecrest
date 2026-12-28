@@ -1,0 +1,55 @@
+# Developer guide
+
+## Run from source
+
+1. Install 64-bit Python 3.12 or newer with the Python launcher (`py`).
+2. Clone the repository and double-click `Start-Pacecrest.cmd`. The first start needs internet to install the packages in `requirements.txt` into a local `.venv`.
+
+To see errors, run `.venv\Scripts\python.exe pacecrest.py`.
+
+## Test
+
+- `python -m unittest -v` runs the unit tests. Those that use windows run on offscreen Qt and leave the real clipboard alone.
+- `windows_check.py` walks through the app on a real Windows desktop: notch, clipboard, to-do list, focus mode in Edge, Chrome and Firefox, and quick launch. It changes the clipboard, minimizes windows and closes browsers, so use it only on a build server.
+- `installer_check.ps1` installs the new setup over an old Vela. It is for the build server too.
+
+Check by hand: real players, the camera, sleep and lock, several displays, scaling above 100%, and pasting images into Word and mail.
+
+## Build the installer
+
+`Build-Pacecrest.cmd` needs Inno Setup 6 in its default folder. It creates a separate `.build` environment, runs the tests and writes `dist\Pacecrest-Setup.exe`. The installer is for the current user and is not signed.
+
+## Make a release
+
+1. Set `AppVersion` in `Pacecrest.iss` and push to `main`.
+2. Create a draft release on GitHub with a new tag, such as `v0.7.0`.
+3. Run the workflow **Pacecrest Windows** by hand and enter that tag. It builds, tests, and adds the installer and its SHA-256 file to the draft.
+4. Check the draft and publish it. The download link in the README always points to the latest release.
+
+## Behaviour worth knowing
+
+- Clipboard history drops the oldest unpinned entries beyond 24 items or an estimated 64 MiB.
+- Windows does not always tell which program owns the clipboard, so the list of skipped programs is a help, not a guarantee.
+- *Live glass* keeps the backdrop moving. Windows then leaves the open notch out of screenshots and screen sharing.
+- Text recognition uses the OCR built into Windows, and depends on the installed languages.
+- PDF and image jobs write to a new folder. A failed job may leave part of its output.
+
+## Code layout
+
+| Part | What it holds |
+| --- | --- |
+| `pacecrest.py` | Starts the app and connects pages, services and the notch |
+| `ui/physics.py` | Springs with mass, stiffness and damping, friction, rubber bands, one shared clock |
+| `ui/material.py` | Glass: blur, refraction by Snell's law, edge light by Fresnel, tint and shadow |
+| `ui/elements.py` | `Element` and everything built on it: buttons, switches, sliders, tabs, cards |
+| `ui/notch.py` | The window that changes shape |
+| `ui/player.py`, `ui/home.py`, `ui/clipboard.py`, `ui/settings.py` | Pages and players |
+| `ui/tuck.py` | Decides when the notch gets out of the way |
+| `ui/window.py` | `GlassWindow`, the parent of the to-do list, its editor, alerts and reports |
+| `ui/todo.py`, `ui/editor.py`, `ui/reports.py`, `tasks.py` | The to-do list, and the code that connects it |
+| `services/launch.py`, `ui/launch.py` | Quick launch sites |
+| `services/former.py` | Brings over what was saved under the old name |
+| `bundle.py` | Combines several clips into one paste |
+| `services/focus.py`, `services/browser.py`, `ui/focus.py` | Focus mode: the rules, the address bar reader, the cover and the list |
+| `services/` | Media, volume, calendar, camera, the remembered track, and the to-do record with its timer |
+| Other files | Clipboard history, shelf, projects, file tools and Windows integration |

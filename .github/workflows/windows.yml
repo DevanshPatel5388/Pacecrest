@@ -1,6 +1,10 @@
 name: Pacecrest Windows
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: Tag of a draft release that gets the installer. Leave empty for a normal build.
+        required: false
   push:
     branches: [main, feature/pacecrest]
 permissions:
@@ -33,3 +37,20 @@ jobs:
           name: Pacecrest-Windows
           path: dist/Pacecrest-Setup.exe
           if-no-files-found: error
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release != ''
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Pacecrest-Windows
+      - name: Add the installer to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release }}
+        run: |
+          sha256sum Pacecrest-Setup.exe | tee Pacecrest-Setup.exe.sha256
+          gh release upload "$TAG" Pacecrest-Setup.exe Pacecrest-Setup.exe.sha256 --clobber --repo "$GITHUB_REPOSITORY"

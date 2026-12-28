@@ -33,6 +33,8 @@ class Glass(QFrame):
 def reveal(widget, start, end, duration, closing=False):
     old = getattr(widget, "motion", None)
     if old:
+        if old.state() == old.State.Running:
+            start = widget.pos()
         old.stop()
         old.deleteLater()
     group = widget.motion = QParallelAnimationGroup(widget)
@@ -42,7 +44,13 @@ def reveal(widget, start, end, duration, closing=False):
         anim.setDuration(duration)
         anim.setStartValue(first)
         anim.setEndValue(last)
-        anim.setEasingCurve(QEasingCurve.InCubic if closing else QEasingCurve.OutCubic)
+        if prop == b"pos" and not closing:
+            spring = QEasingCurve(QEasingCurve.OutElastic)
+            spring.setAmplitude(1.0)
+            spring.setPeriod(0.72)
+            anim.setEasingCurve(spring)
+        else:
+            anim.setEasingCurve(QEasingCurve.InCubic if closing else QEasingCurve.OutCubic)
         group.addAnimation(anim)
     if closing:
         group.finished.connect(widget.hide)
@@ -58,3 +66,24 @@ def fade_page(widget, enabled):
     anim.setDuration(140 if enabled else 0)
     anim.setEasingCurve(QEasingCurve.OutCubic)
     anim.start()
+
+
+def acrylic(widget, enabled):
+    """Request Desktop Acrylic on Windows 11 22H2+, retaining Qt painting on failure."""
+    import sys
+    import ctypes as c
+    from PySide6.QtWidgets import QApplication
+    if sys.platform != "win32" or QApplication.platformName() != "windows" or sys.getwindowsversion().build < 22621:
+        return False
+    try:
+        hwnd = c.c_void_p(int(widget.winId()))
+        dwm = c.windll.dwmapi
+        mode = c.c_int(3 if enabled else 1)  # DWMSBT_TRANSIENTWINDOW / NONE
+        dark = c.c_int(1)
+        dwm.DwmSetWindowAttribute(hwnd, 20, c.byref(dark), 4)
+        margins = (c.c_int * 4)(-1 if enabled else 0, 0, 0, 0)
+        if dwm.DwmExtendFrameIntoClientArea(hwnd, c.byref(margins)) != 0:
+            return False
+        return dwm.DwmSetWindowAttribute(hwnd, 38, c.byref(mode), 4) == 0 and enabled
+    except (AttributeError, OSError):
+        return False

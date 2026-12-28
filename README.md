@@ -30,11 +30,11 @@ History evicts oldest unpinned entries including queued items past 24 entries or
 
 ## What's new
 
-- Settings offers three gradient palettes, glass opacity and reduced motion. The panel uses translucency without native background blur. Appearance, placement, full-screen hiding and application exclusions persist locally. Capture and automatic paste start off.
+- Settings offers three gradient palettes, glass opacity and reduced motion. Windows acrylic requests a native backdrop on Windows 11 build 22621 or newer, with gradient glass as fallback. Reduce motion disables the spring opening. Appearance, placement, full-screen hiding and application exclusions persist locally. Capture and automatic paste start off.
 - Clipboard supports search, type filters and session stars. Stars protect clips from eviction until unpinned or cleared. Unselect and reselect to adjust order before queuing.
 - Turn on Ctrl+Alt+F8 in Settings to send one queued paste per press while the panel is closed. Check the target first. An application may reject the paste after the queue advances. Use Copy next for manual control.
 - Drop local files onto the collapsed star, or use Shelf to keep named collections of paths. Ctrl-click to select several. Drag out to compatible targets.
-- Snip captures the selected display. Drag a crop, then drag opaque masks over private areas. Backspace undoes, Enter copies and Esc cancels.
+- Snip captures the selected display. Drag a crop, then choose Redact, Arrow, Highlight or Box with keys 1–4. Drag to draw. Space hides the toolbar and Ctrl+Z undoes. Backspace undoes, Enter copies and Esc cancels.
 - Tools exports PNG, JPEG or WebP where supported. Extract text uses local Windows OCR via PowerShell. Windows policy and installed OCR languages may affect availability. Text remains for review before copying.
 
 ## Windows packaging

@@ -31,6 +31,27 @@ QLabel#hint {color:#a7bce1; font-size:13px;}
 """
 
 
+class Trigger(QPushButton):
+    def __init__(self, panel):
+        super().__init__("✦    ⌄")
+        self.panel = panel
+        self.setAcceptDrops(True)
+
+    def dragEnterEvent(self, event):
+        if any(u.isLocalFile() for u in event.mimeData().urls()):
+            event.setDropAction(Qt.CopyAction)
+            event.accept()
+
+    def dropEvent(self, event):
+        from utilities import Shelf
+        shelf = self.panel.findChild(Shelf)
+        shelf.collect(event.mimeData())
+        self.panel.status.setText(f"{shelf.count()} files in this shelf collection")
+        self.panel.tabs.setCurrentIndex(1)
+        event.setDropAction(Qt.CopyAction)
+        event.accept()
+
+
 class Vela(QWidget):
     def __init__(self):
         super().__init__(None, Qt.Popup | Qt.FramelessWindowHint)
@@ -39,7 +60,7 @@ class Vela(QWidget):
         self.setFixedSize(564, 458)
         self.history = History()
         self.cb = QApplication.clipboard()
-        self.star = QPushButton("✦    ⌄")
+        self.star = Trigger(self)
         icon = QPixmap()
         icon.loadFromData(base64.b64decode(Path(__file__).with_name("icon.b64").read_bytes()), "ICO")
         if not icon.isNull():
@@ -47,6 +68,7 @@ class Vela(QWidget):
             self.star.setIconSize(QSize(26, 26))
             self.star.setText("  ⌄")
             QApplication.setWindowIcon(QIcon(icon))
+        self.star.setCursor(Qt.PointingHandCursor)
         self.star.setObjectName("star")
         self.star.setAccessibleName("Open Vela")
         self.star.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
@@ -56,6 +78,7 @@ class Vela(QWidget):
         self.place()
         QApplication.primaryScreen().availableGeometryChanged.connect(self.place)
         self.star.show()
+        self.star.setToolTip("Vela • click to open or drop files here")
 
         frame = self.glass = Glass()
         frame.setObjectName("panel")
@@ -189,6 +212,7 @@ class Vela(QWidget):
             super().keyPressEvent(event)
 
     def mode(self, enabled):
+        self.star.setText("  ●" if enabled else "  ⌄")
         self.capture.setText("Pause capture" if enabled else "Enable capture")
         self.status.setText("Capturing new text and images • pause before copying secrets"
                             if enabled else "Capture off • enable to collect new copies until exit")
@@ -235,8 +259,10 @@ class Vela(QWidget):
             prefix = f"✓ {h.selected.index(clip)+1}  " if clip in h.selected else ""
             item = QListWidgetItem(prefix + ("★ " if clip in self.pins else "") + clip.label[:80])
             if isinstance(clip.value, QImage):
-                thumb = clip.value.scaled(134, 88, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-                item.setIcon(QIcon(QPixmap.fromImage(thumb)))
+                if not hasattr(clip, "thumbnail"):
+                    thumb = clip.value.scaled(134, 88, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                    clip.thumbnail = QIcon(QPixmap.fromImage(thumb))
+                item.setIcon(clip.thumbnail)
             else:
                 item.setToolTip("Text • " + clip.label[:300])
             if prefix:
@@ -264,7 +290,7 @@ class Vela(QWidget):
             data.setImageData(value)
         elif isinstance(value, str):
             data.setText(value)
-        data.setData("application/x-vela-local", b"1")
+
         import uuid
         token = uuid.uuid4().bytes
         data.setData("application/x-vela-local", token)

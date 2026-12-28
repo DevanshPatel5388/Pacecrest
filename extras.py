@@ -23,7 +23,11 @@ def extras(tabs, clipboard, write, history, status):
 
     def collect():
         paths = {files.item(i).text() for i in range(files.count())}
-        for url in clipboard.mimeData().urls():
+        data = clipboard.mimeData()
+        if data is None:
+            status.setText('Clipboard is empty')
+            return
+        for url in data.urls():
             if url.isLocalFile() and url.toLocalFile() not in paths:
                 files.addItem(url.toLocalFile())
                 paths.add(url.toLocalFile())

@@ -1,3 +1,9 @@
+from pathlib import Path
+import base64
+from glass import Glass, reveal, fade_page
+from windows import PasteKey, excluded
+from PySide6.QtCore import QPoint
+from PySide6.QtWidgets import QCheckBox, QComboBox, QSlider
 from PySide6.QtCore import Qt, QMimeData, QSize
 from PySide6.QtGui import QIcon, QPixmap, QImage
 from PySide6.QtWidgets import (QApplication, QPushButton, QWidget, QVBoxLayout,
@@ -16,10 +22,11 @@ QPushButton:disabled {color:#7987a5;}
 QPushButton#star {font-size:18px; background:#080e21; border-radius:14px;
  border:2px solid qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #c085ff,stop:1 #45ddff);}
 QTabWidget::pane {border:0;}
-QTabBar::tab {padding:8px 20px; border-radius:13px;}
+QTabBar::tab {padding:8px 16px; border-radius:13px;}
 QTabBar::tab:selected,QPushButton:checked,QPushButton#next:enabled {
  background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #7237be,stop:1 #086ea7);}
 QListWidget::item:selected {background:#425693;}
+QCheckBox,QComboBox,QComboBox QAbstractItemView {background:#172341;padding:6px;}
 QLabel#hint {color:#a7bce1; font-size:13px;}
 """
 
@@ -29,10 +36,17 @@ class Vela(QWidget):
         super().__init__(None, Qt.Popup | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_NoMouseReplay)
-        self.setFixedSize(552, 420)
+        self.setFixedSize(564, 458)
         self.history = History()
         self.cb = QApplication.clipboard()
         self.star = QPushButton("✦    ⌄")
+        icon = QPixmap()
+        icon.loadFromData(base64.b64decode(Path(__file__).with_name("icon.b64").read_bytes()), "ICO")
+        if not icon.isNull():
+            self.star.setIcon(QIcon(icon))
+            self.star.setIconSize(QSize(26, 26))
+            self.star.setText("  ⌄")
+            QApplication.setWindowIcon(QIcon(icon))
         self.star.setObjectName("star")
         self.star.setAccessibleName("Open Vela")
         self.star.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
@@ -43,7 +57,7 @@ class Vela(QWidget):
         QApplication.primaryScreen().availableGeometryChanged.connect(self.place)
         self.star.show()
 
-        frame = QFrame()
+        frame = self.glass = Glass()
         frame.setObjectName("panel")
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -69,7 +83,14 @@ class Vela(QWidget):
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search copied text or type Image")
         self.search.textChanged.connect(self.refresh)
-        layout.addWidget(self.search)
+        filters = QHBoxLayout()
+        filters.addWidget(self.search)
+        self.kind = QComboBox()
+        self.kind.addItems(["All", "Images", "Text", "Pinned", "Queue"])
+        self.kind.currentIndexChanged.connect(self.refresh)
+        filters.addWidget(self.kind)
+        layout.addLayout(filters)
+        self.pins = set()
         self.cards = QListWidget()
         self.cards.setViewMode(QListView.IconMode)
         self.cards.setMovement(QListView.Static)
@@ -88,14 +109,65 @@ class Vela(QWidget):
         self.next.clicked.connect(self.advance)
         clear = QPushButton("Clear history")
         clear.clicked.connect(self.clear)
-        for button in (self.enqueue, self.next, clear):
+        pin = QPushButton("Pin / unpin")
+        pin.clicked.connect(self.pin)
+        for button in (self.enqueue, self.next, pin, clear):
             row.addWidget(button)
         self.status = QLabel()
         self.status.setObjectName("hint")
         body.addWidget(self.status)
         extras(self.tabs, self.cb, self.write, self.history, self.status)
+        settings = QWidget()
+        self.tabs.addTab(settings, "Settings")
+        form = QVBoxLayout(settings)
+        themes = QComboBox()
+        themes.addItems(["Aurora", "Glacier", "Ember"])
+        themes.currentIndexChanged.connect(self.set_theme)
+        form.addWidget(themes)
+        form.addWidget(QLabel("Glass opacity"))
+        opacity = QSlider(Qt.Horizontal)
+        opacity.setRange(175, 255)
+        opacity.setValue(frame.alpha)
+        opacity.valueChanged.connect(self.set_alpha)
+        form.addWidget(opacity)
+        self.reduce = QCheckBox("Reduce motion")
+        form.addWidget(self.reduce)
+        self.key = PasteKey(self)
+        QApplication.instance().installNativeEventFilter(self.key)
+        self.shortcut = QCheckBox("Ctrl+Alt+F8 • paste next into the active window")
+        self.shortcut.clicked.connect(self.hotkey)
+        form.addWidget(self.shortcut)
+        form.addWidget(QLabel("Skip these Windows apps during capture and shortcut paste"))
+        self.exclusions = QLineEdit("keepass.exe, keepassxc.exe, 1password.exe, bitwarden.exe")
+        form.addWidget(self.exclusions)
+        form.addStretch()
+        self.tabs.currentChanged.connect(lambda i: fade_page(self.tabs.widget(i), not self.reduce.isChecked()))
         self.cb.dataChanged.connect(self.read)
         self.mode(False)
+        self.refresh()
+
+    def set_theme(self, index):
+        self.glass.theme = index
+        self.glass.update()
+
+    def set_alpha(self, value):
+        self.glass.alpha = value
+        self.glass.update()
+
+    def blocked(self):
+        return {part.strip().casefold() for part in self.exclusions.text().split(",") if part.strip()}
+
+    def hotkey(self, on):
+        if on and not self.key.enable(True):
+            self.shortcut.setChecked(False)
+            self.status.setText("Shortcut unavailable")
+        elif not on:
+            self.key.enable(False)
+
+    def pin(self):
+        for clip in self.history.selected:
+            self.pins.symmetric_difference_update([clip])
+        self.history.selected.clear()
         self.refresh()
 
     def place(self):
@@ -105,12 +177,14 @@ class Vela(QWidget):
 
     def open_panel(self):
         self.place()
+        end = self.pos()
         self.show()
+        reveal(self, end - QPoint(0, 18), end, 0 if self.reduce.isChecked() else 190)
         self.activateWindow()
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_Escape:
-            self.hide()
+            reveal(self, self.pos(), self.pos()-QPoint(0, 12), 0 if self.reduce.isChecked() else 125, True)
         else:
             super().keyPressEvent(event)
 
@@ -120,7 +194,7 @@ class Vela(QWidget):
                             if enabled else "Capture off • enable to collect new copies until exit")
 
     def read(self):
-        if not self.capture.isChecked():
+        if not self.capture.isChecked() or excluded(self.blocked()):
             return
         data = self.cb.mimeData()
         if data is None or data.hasFormat("application/x-vela-local"):
@@ -148,12 +222,18 @@ class Vela(QWidget):
         position = scroll.value()
         self.cards.clear()
         self.visible_clips = []
-        for clip in h.items:
+        self.pins.intersection_update(h.items)
+        mode = self.kind.currentText()
+        for clip in (h.queue if mode == "Queue" else h.items):
+            if mode == "Pinned" and clip not in self.pins:
+                continue
+            if mode in ("Images", "Text") and isinstance(clip.value, QImage) != (mode == "Images"):
+                continue
             if self.search.text().casefold() not in clip.label.casefold():
                 continue
             self.visible_clips.append(clip)
             prefix = f"✓ {h.selected.index(clip)+1}  " if clip in h.selected else ""
-            item = QListWidgetItem(prefix + clip.label[:80])
+            item = QListWidgetItem(prefix + ("★ " if clip in self.pins else "") + clip.label[:80])
             if isinstance(clip.value, QImage):
                 thumb = clip.value.scaled(134, 88, Qt.KeepAspectRatio, Qt.SmoothTransformation)
                 item.setIcon(QIcon(QPixmap.fromImage(thumb)))
@@ -185,13 +265,26 @@ class Vela(QWidget):
         elif isinstance(value, str):
             data.setText(value)
         data.setData("application/x-vela-local", b"1")
+        import uuid
+        token = uuid.uuid4().bytes
+        data.setData("application/x-vela-local", token)
         self.cb.setMimeData(data)
+        current = self.cb.mimeData()
+        if current is None or bytes(current.data("application/x-vela-local")) != token:
+            self.status.setText("Clipboard busy • please retry")
+            return False
         self.status.setText("Copied • Ctrl+V in the destination")
         self.hide()
+        return True
 
     def advance(self):
-        self.history.copy_next(self.write)
+        if not self.history.queue:
+            return False
+        if not self.write(self.history.queue[0].value):
+            return False
+        self.history.queue.pop(0)
         self.refresh()
+        return True
 
     def clear(self):
         self.history.clear()
@@ -206,3 +299,4 @@ if __name__ == "__main__":
     app.setStyleSheet(STYLE)
     vela = Vela()
     app.exec()
+

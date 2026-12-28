@@ -1,3 +1,5 @@
+from utilities import Shelf, tools
+from PySide6.QtWidgets import QHBoxLayout, QComboBox, QLineEdit
 from PySide6.QtCore import QMimeData, QUrl
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QPushButton, QListWidget,
                                QPlainTextEdit, QLabel, QAbstractItemView)
@@ -16,22 +18,37 @@ def extras(tabs, clipboard, write, history, status):
         layout.addWidget(b)
 
     layout = page("Shelf")
-    layout.addWidget(QLabel("Copy files in Explorer, then add their paths here."))
-    files = QListWidget()
-    files.setSelectionMode(QAbstractItemView.MultiSelection)
+    layout.addWidget(QLabel("Drop files here • Ctrl-click to select several • drag out to copy"))
+    groups = QComboBox()
+    groups.addItem("Inbox")
+    name = QLineEdit()
+    name.setPlaceholderText("New collection")
+    row = QHBoxLayout()
+    layout.addLayout(row)
+    row.addWidget(groups)
+    row.addWidget(name)
+    add = QPushButton("+")
+    row.addWidget(add)
+    files = Shelf()
     layout.addWidget(files)
+    folders = {}
+    active = ["Inbox"]
 
-    def collect():
-        paths = {files.item(i).text() for i in range(files.count())}
-        data = clipboard.mimeData()
-        if data is None:
-            status.setText('Clipboard is empty')
-            return
-        for url in data.urls():
-            if url.isLocalFile() and url.toLocalFile() not in paths:
-                files.addItem(url.toLocalFile())
-                paths.add(url.toLocalFile())
-        status.setText(f"{files.count()} references • select files to copy")
+    def switch(folder):
+        folders[active[0]] = [files.item(i).text() for i in range(files.count())]
+        files.clear()
+        files.addItems(folders.get(folder, []))
+        active[0] = folder
+
+    def create():
+        folder = name.text().strip()
+        if folder and groups.findText(folder) < 0:
+            groups.addItem(folder)
+            groups.setCurrentText(folder)
+            name.clear()
+
+    add.clicked.connect(create)
+    groups.currentTextChanged.connect(switch)
 
     def send_files():
         paths = [item.text() for item in files.selectedItems()]
@@ -42,8 +59,9 @@ def extras(tabs, clipboard, write, history, status):
         data.setUrls([QUrl.fromLocalFile(p) for p in paths])
         write(data)
 
-    button("Add copied files", collect)
+    button("Add copied files", lambda: files.collect(clipboard.mimeData()))
     button("Copy selected files", send_files)
+    button("Copy paths", lambda: files.paths() and write(chr(10).join(files.paths())))
     button("Clear shelf", files.clear)
 
     layout = page("Snippets")
@@ -90,4 +108,4 @@ def extras(tabs, clipboard, write, history, status):
     button("Copy as plain text", plain)
     button("Join selected text cards with new lines", merge)
     button("Fit clipboard image within 1200 × 1200", resize)
-    layout.addStretch()
+    tools(layout, clipboard, write, status)

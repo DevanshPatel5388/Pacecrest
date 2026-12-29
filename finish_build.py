@@ -3,6 +3,7 @@
 
 Run by Build-Pacecrest.cmd after PyInstaller: python finish_build.py <program folder>
 """
+import ctypes
 import shutil
 import subprocess
 import sys
@@ -10,17 +11,33 @@ import tempfile
 from pathlib import Path
 
 
+def loaded_python_files() -> list[Path]:
+    """@brief Find the Python DLLs that the encryption library uses. PyInstaller may miss python3t.dll.
+    @return Their paths, as Windows loaded them into this process.
+    """
+    from cryptography.hazmat.primitives.ciphers import Cipher  # noqa: F401
+    kernel = ctypes.windll.kernel32
+    kernel.GetModuleHandleW.restype = ctypes.c_void_p
+    found = []
+    for name in ("python3.dll", "python3t.dll"):
+        handle = kernel.GetModuleHandleW(name)
+        if handle:
+            path = ctypes.create_unicode_buffer(1024)
+            kernel.GetModuleFileNameW(ctypes.c_void_p(handle), path, 1024)
+            found.append(Path(path.value))
+    print("loaded:", *found)
+    return found
+
+
 def finish(target: Path) -> None:
     """@brief Add what PyInstaller leaves out, then run the program's own check.
     @param target Folder of the built program.
     @throws SystemExit when the program lacks a part.
     """
-    # The encryption library loads this file, and PyInstaller does not find it by itself.
-    for name in ("python3.dll", "python3t.dll"):
-        source = Path(sys.base_prefix) / name
-        if source.is_file() and not (target / "_internal" / name).exists():
+    for source in loaded_python_files():
+        if not (target / "_internal" / source.name).exists():
             shutil.copy(source, target / "_internal")
-            print("added", name)
+            print("added", source)
     with tempfile.TemporaryDirectory() as folder:
         report = Path(folder) / "report.txt"
         subprocess.run([str(target / "Pacecrest.exe"), "--self-check", str(report)], timeout=180)

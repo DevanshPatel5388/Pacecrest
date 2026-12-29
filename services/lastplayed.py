@@ -11,6 +11,8 @@ from PySide6.QtCore import QIODevice, QSaveFile
 
 from services.media import Track
 
+SONG_LIMIT = 600   # seconds
+
 
 class LastPlayed:
     """Loads, saves and forgets a single Track."""
@@ -60,6 +62,17 @@ class LastPlayed:
     def forget(self):
         self.track = self.saved = None
         self.path.unlink(missing_ok=True)
+
+
+def use_spotify(track, installed):
+    """Resume in Spotify when the song came from it, or looks like a song and Spotify is there.
+
+    A browser does not say which site played, so Spotify's web player looks like any other.
+    Anything longer than a song is taken to be a video.
+    """
+    if "spotify" in track.app.lower():
+        return True
+    return installed and bool(track.artist) and 0 < track.duration <= SONG_LIMIT
 
 
 def search_link(track):

@@ -2,11 +2,14 @@ import asyncio
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace as Fake
 
-from services.lastplayed import LastPlayed, search_link
-from services.media import PLAYING, Reader, Track, pick
+from services.lastplayed import LastPlayed, search_link, use_spotify
+from services.media import PLAYING, SETTLE, Reader, Track, pick
+
+PAUSED = 5
 
 
 async def done(value):
@@ -19,6 +22,7 @@ def session(app, title, status=PLAYING):
     calls = []
     return Fake(source_app_user_model_id=app, get_playback_info=lambda: info, calls=calls,
                 try_get_media_properties_async=lambda: done(props),
+                try_play_async=lambda: calls.append("play") or done(True),
                 try_toggle_play_pause_async=lambda: calls.append("toggle") or done(True),
                 try_skip_next_async=lambda: done(True),
                 try_skip_previous_async=lambda: done(True))
@@ -58,6 +62,22 @@ class MediaTest(unittest.TestCase):
             self.assertEqual(search_link(track), "spotify:search:Stay%20Justin%20Bieber")
             LastPlayed(path, scramble).forget()
             self.assertIsNone(LastPlayed(path, scramble).load())
+
+    def test_spotify_is_chosen_for_songs(self):
+        song = Track("chrome", "Stay", "Justin Bieber", False, False, False, b"", 1.0, 141.0, False)
+        self.assertTrue(use_spotify(song, True))
+        self.assertFalse(use_spotify(song, False))
+        self.assertFalse(use_spotify(replace(song, duration=3600.0), True))
+        self.assertTrue(use_spotify(replace(song, app="Spotify.exe"), False))
+
+    def test_resume_starts_spotify_only(self):
+        spotify, other = session("Spotify.exe", "A", PAUSED), session("chrome", "B", PAUSED)
+        reader = Reader(SimpleNamespace(get_sessions=lambda: [other, spotify]))
+        self.assertTrue(asyncio.run(reader.resume(0, lambda: False)))
+        self.assertEqual((spotify.calls, other.calls), (["play"], []))
+        reader = Reader(SimpleNamespace(get_sessions=lambda: [other]))
+        self.assertFalse(asyncio.run(reader.resume(0, lambda: True)))
+        self.assertTrue(asyncio.run(reader.resume(SETTLE, lambda: True)))
 
     @unittest.skipUnless(sys.platform == "win32", "Windows packages")
     def test_windows_packages_import(self):

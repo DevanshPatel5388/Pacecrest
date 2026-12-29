@@ -77,6 +77,39 @@ def program(hwnd):
     return (PureWindowsPath(path).name.casefold(), title_of(path)) if path else ('', '')
 
 
+def has_protocol(scheme):
+    """Tell if a program, installed from the web or the Store, opens links of this kind."""
+    if not WINDOWS:
+        return False
+    size = w.DWORD(260)
+    name = c.create_unicode_buffer(size.value)
+    # ASSOCF_IS_PROTOCOL, ASSOCSTR_FRIENDLYAPPNAME
+    return c.windll.shlwapi.AssocQueryStringW(0x1000, 4, scheme, None, name, c.byref(size)) == 0
+
+
+def press_play(program_name):
+    """Send the play key to one program only, so no other player reacts.
+
+    @param program_name file name in lower case, such as spotify.exe.
+    @return True when a window of the program received it.
+    """
+    if not WINDOWS:
+        return False
+    found = []
+
+    @c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def look(hwnd, _):
+        if (user.IsWindowVisible(w.HWND(hwnd)) and user.GetWindowTextLengthW(w.HWND(hwnd))
+                and executable(hwnd) == program_name):
+            found.append(hwnd)
+            return False
+        return True
+    user.EnumWindows(look, 0)
+    if found:  # WM_APPCOMMAND, APPCOMMAND_MEDIA_PLAY_PAUSE
+        user.PostMessageW(w.HWND(found[0]), 0x0319, w.WPARAM(found[0]), w.LPARAM(14 << 16))
+    return bool(found)
+
+
 def open_programs():
     """@return [file name, name] of every program with a window on the taskbar."""
     if not WINDOWS:

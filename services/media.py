@@ -5,15 +5,21 @@ recorded or sent over the network.
 """
 import asyncio
 import queue
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from PySide6.QtCore import QThread, Signal
 
+import windows
+
 PLAYING = 4
 ART_LIMIT = 5 * 1024**2
 ART_REFRESHES = 5
 TIMEOUT = 3
+PLAYER = "spotify"
+RESUME_LIMIT = 30      # seconds to wait for a player that is starting
+SETTLE = 5             # seconds a new window gets before it is sent the play key
 
 
 @dataclass(frozen=True)
@@ -131,6 +137,23 @@ class Reader:
                      bool(controls.is_previous_enabled), bool(controls.is_next_enabled), self.art,
                      *timeline(self.session, playing))
 
+    async def resume(self, waited, press):
+        """Start playback in a player that has just been opened.
+
+        @param waited seconds since it was opened. @param press sends the play key to it.
+        @return True when there is nothing left to do.
+        """
+        for session in self.manager.get_sessions():
+            app = session.source_app_user_model_id
+            if PLAYER in app.lower():
+                self.last = app
+                if int(session.get_playback_info().playback_status) != PLAYING:
+                    if not await wait(session.try_play_async()):
+                        return False
+                return True
+        # Before its first song a player may publish no session, so ask its window.
+        return waited >= SETTLE and press()
+
     async def command(self, name, value=0.0):
         """Run previous, toggle, next, or seek to a second."""
         if self.session is None:
@@ -173,7 +196,16 @@ class MediaWorker(QThread):
             GlobalSystemMediaTransportControlsSessionManager as Manager)
         reader = Reader(await wait(Manager.request_async()))
         shown = None
+        opened = None   # when a player was opened for resuming
         while True:
+            if opened is not None:
+                waited = time.monotonic() - opened
+                try:
+                    done = await reader.resume(waited, lambda: windows.press_play(PLAYER + ".exe"))
+                except (OSError, asyncio.TimeoutError):
+                    done = False
+                if done or waited > RESUME_LIMIT:
+                    opened = None
             try:
                 track = await reader.snapshot()
             except (OSError, asyncio.TimeoutError):
@@ -187,6 +219,9 @@ class MediaWorker(QThread):
                 continue
             if request is None:
                 return
+            if request[0] == "resume":
+                opened = time.monotonic()
+                continue
             try:
                 await reader.command(*request)
                 await asyncio.sleep(0.15)

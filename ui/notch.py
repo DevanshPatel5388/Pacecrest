@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 import windows
 from services import volume
-from services.lastplayed import search_link
+from services.lastplayed import search_link, use_spotify
 from ui.elements import GREEN, Crossfade
 from ui.material import Glass
 from ui.pages import picture
@@ -52,7 +52,7 @@ class Notch(QWidget):
         self.grip = None               # where a pull started
         self.pulled = 0.0
         self.send = lambda name, value=0.0: None
-        self.reopen = lambda track: QDesktopServices.openUrl(QUrl(search_link(track)))
+        self.reopen = self.open_again
         self.look = self.photograph
 
         width, height, radius = RESTING
@@ -333,6 +333,14 @@ class Notch(QWidget):
             self.reopen(self.track)
         else:
             self.send(name, value)
+
+    def open_again(self, track):
+        """Play in Spotify where possible; otherwise search for the song."""
+        if use_spotify(track, windows.has_protocol("spotify")):
+            if QDesktopServices.openUrl(QUrl("spotify:")):
+                self.send("resume")
+                return
+        QDesktopServices.openUrl(QUrl(search_link(track)))
 
     def show_track(self, track):
         """Show a live track. Without one, fall back to the last one played."""

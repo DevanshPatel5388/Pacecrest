@@ -365,8 +365,9 @@ class Pacecrest(QWidget):
         """Show and remember these tabs. Pages that are always there cannot get lost."""
         names = [name for name in dict.fromkeys(names) if name in TABS or name in MORE]
         names += [name for name in TABS if name not in names]
-        for icons, wide in ((True, True), (False, True), (False, False)):  # Words matter more than pictures.
-            self.bar.set_names(names, icons)
+        for icons, wide, pad in ((True, True, 11), (False, True, 11), (False, False, 11), (False, False, 6)):
+            # Words matter more than pictures.
+            self.bar.set_names(names, icons, pad)
             self.door.fit(wide)
             if self.bar.width() + self.door.width() + 56 <= OPEN_WIDTH - 2 * SIDE:
                 break

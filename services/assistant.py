@@ -72,6 +72,8 @@ def explain(service, error):
         reply = error.read(4000).decode("utf-8", "replace").lower()
     except OSError:
         reply = ""
+    finally:
+        error.close()
     if error.code in (401, 403) or (error.code == 400 and "api key" in reply):
         return f"{service.name} did not accept the key"
     if error.code == 429:

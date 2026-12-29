@@ -120,6 +120,14 @@ class LayoutTest(unittest.TestCase):
         v.set_pin("Reports", False)
         self.assertEqual({t.text() for t in v.bar.findChildren(type(tab)) if t.isVisibleTo(v.bar)}, set(v.bar.names))
 
+    def test_tabs_fit_with_wide_letters(self):
+        from unittest.mock import patch
+        import ui.tabs
+        from ui.elements import font
+        with patch.object(ui.tabs, "font", lambda size, weight=400: font(round(size * 1.12), weight)):
+            self.v.set_tabs(["Snippets", "Projects", "Tools", "Reports"])
+        self.assertLessEqual(self.v.bar.width() + self.v.door.width() + 46, 812)
+
     def test_short_messages(self):
         v = self.v
         notch = v.notch

@@ -32,11 +32,12 @@ class Tab(Element, QPushButton):
         self.setFocusPolicy(Qt.TabFocus)
         self.setAccessibleName(text)
 
-    def measure(self, icons):
-        """@param icons whether there is room for them. More always keeps its arrow."""
+    def measure(self, icons, pad):
+        """@param icons whether there is room for them. More always keeps its arrow. @param pad space on each side."""
+        self.pad = pad
         self.pictured = icons or self.text() == "More"
         wide = QFontMetrics(font(13, QFont.DemiBold)).horizontalAdvance(self.text())
-        self.setFixedSize(wide + 22 + (GLYPH + 6 if self.pictured else 0), 28)
+        self.setFixedSize(wide + 2 * pad + (GLYPH + 6 if self.pictured else 0), 28)
 
     def on_frame(self):
         if not self.dragged:
@@ -72,7 +73,7 @@ class Tab(Element, QPushButton):
             shade.setAlpha(int(210 + 45 * self.lift.value))
         if self.dragged:
             tile(p, QRectF(self.rect()).adjusted(1, 1, -1, -1), 13, 1)
-        x = 11.0
+        x = float(self.pad)
         after = self.text() == "More"
         if self.pictured and not after:
             p.drawPixmap(QPointF(x, 6.5), icon(ICONS[self.text()], GLYPH, shade.name(), 3.0))
@@ -81,7 +82,7 @@ class Tab(Element, QPushButton):
         p.setPen(shade)
         p.drawText(QRectF(x, 0, self.width() - x, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())
         if after:
-            p.drawPixmap(QPointF(self.width() - 11 - GLYPH + 2, 8), icon("down", 12, shade.name(), 3.0))
+            p.drawPixmap(QPointF(self.width() - self.pad - GLYPH + 2, 8), icon("down", 12, shade.name(), 3.0))
         if self.light:
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(GREEN))
@@ -112,7 +113,7 @@ class TabBar(QWidget):
     def movable(name):
         return name != "More"
 
-    def set_names(self, names, icons=True):
+    def set_names(self, names, icons=True, pad=11):
         """Show these tabs in this order, followed by More."""
         names = [*names, "More"]
         picked = next((name for name, tab in self.tabs.items() if tab.isChecked()), "")
@@ -127,7 +128,7 @@ class TabBar(QWidget):
             tab.show()
         self.names, self.icons = names, icons
         for tab in self.tabs.values():
-            tab.measure(icons)
+            tab.measure(icons, pad)
         self.line_up(fresh)
         self.select(picked if picked in self.tabs else "")
 

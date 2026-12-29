@@ -1,0 +1,37 @@
+# Third-party software in Pacecrest
+
+Pacecrest is built with the software below. Each part belongs to its authors and stays under its own license.
+
+## Qt and Qt for Python (PySide6, Shiboken6) 6.12.1
+
+Pacecrest uses Qt and Qt for Python under the GNU Lesser General Public License, version 3. Copyright (C) The Qt Company Ltd. and other contributors. Pacecrest does not change them.
+
+- License texts: `licenses/LGPL-3.0.txt` and `licenses/GPL-3.0.txt`
+- Qt for Python source: https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.12.1-src/
+- Qt source: https://download.qt.io/official_releases/qt/6.12/6.12.1/
+- Parts that Qt itself includes: https://doc.qt.io/qt-6/licenses-used-in-qt.html
+
+You may replace the Qt and PySide6 libraries with your own compatible builds. They are separate DLL and PYD files in the `_internal\PySide6` folder where Pacecrest is installed.
+
+## FFmpeg (used by Qt Multimedia)
+
+The Qt Multimedia module includes FFmpeg libraries under the GNU Lesser General Public License, version 2.1 or later (`licenses/LGPL-2.1.txt`). Source and details: https://ffmpeg.org/ and https://doc.qt.io/qt-6/qtmultimedia-index.html
+
+## Python packages
+
+| Package | License | Source |
+| --- | --- | --- |
+| recurring-ical-events | LGPL-3.0-or-later | https://pypi.org/project/recurring-ical-events/3.10.3/ |
+| x-wr-timezone | LGPL-3.0-or-later | https://pypi.org/project/x-wr-timezone/ |
+| icalendar | BSD-2-Clause | https://pypi.org/project/icalendar/7.3.3/ |
+| python-dateutil | BSD-3-Clause | https://pypi.org/project/python-dateutil/ |
+| pypdf | BSD-3-Clause | https://pypi.org/project/pypdf/6.21.4/ |
+| tzdata | Apache-2.0 | https://pypi.org/project/tzdata/2026.6/ |
+| winrt (PyWinRT) | MIT | https://github.com/pywinrt/pywinrt |
+
+The installed `licenses` folder holds the license file of each package.
+
+## Python and PyInstaller
+
+- Python is under the Python Software Foundation License. Its text, which also covers the libraries shipped with Python, is in `licenses/Python.txt` in the installed app.
+- The program launcher comes from PyInstaller, under GPL-2.0-or-later with an exception that allows distributing built programs: https://pyinstaller.org/en/stable/license.html

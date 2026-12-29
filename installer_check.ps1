@@ -30,3 +30,7 @@ if (Test-Path "$menu\Vela.lnk") { throw 'Old shortcut is still there' }
 if (-not (Test-Path "$programs\Pacecrest\Pacecrest.exe")) { throw 'Pacecrest is missing' }
 if (-not (Test-Path "$menu\Pacecrest.lnk")) { throw 'Pacecrest shortcut is missing' }
 'ok   setup replaces the old Vela'
+foreach ($file in 'THIRD-PARTY-NOTICES.md', 'licenses\LGPL-3.0.txt', 'licenses\Python.txt') {
+    if (-not (Test-Path "$programs\Pacecrest\$file")) { throw "Missing $file" }
+}
+'ok   license notices are installed'

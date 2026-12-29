@@ -139,6 +139,10 @@ In `%LOCALAPPDATA%\Pacecrest`. Uninstalling does not delete it.
 Open an [issue](../../issues) and describe what you did, what you expected and what happened. Leave out private information.
 </details>
 
+## Third-party software
+
+Pacecrest uses Qt and Qt for Python (PySide6) under the GNU LGPL version 3, and other open-source software. See [third-party notices](THIRD-PARTY-NOTICES.md) for licenses and source links. Setup installs the same notices and license texts with the program.
+
 ## For developers
 
 Pacecrest is written in Python with PySide6. The [developer guide](docs/DEVELOPMENT.md) explains how to run it from source, test it, build the installer and make a release.

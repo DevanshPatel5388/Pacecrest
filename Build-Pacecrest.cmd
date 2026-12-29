@@ -6,5 +6,6 @@ set "PY=.build\Scripts\python.exe"
 "%PY%" -m pip install -r requirements.txt pyinstaller || exit /b 1
 "%PY%" -m unittest -v || exit /b 1
 "%PY%" -m PyInstaller --clean --noconfirm --windowed --onedir --name Pacecrest --icon assets\Pacecrest.ico --collect-all winrt --collect-all tzdata --collect-all icalendar --collect-all recurring_ical_events --collect-all x_wr_timezone --add-data "assets;assets" --add-data "ocr.ps1;." pacecrest.py || exit /b 1
+"%PY%" notices.py dist\Pacecrest || exit /b 1
 "%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" Pacecrest.iss
 exit /b %errorlevel%

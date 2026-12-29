@@ -72,10 +72,10 @@ class MediaTest(unittest.TestCase):
 
     def test_resume_starts_spotify_only(self):
         spotify, other = session("Spotify.exe", "A", PAUSED), session("chrome", "B", PAUSED)
-        reader = Reader(SimpleNamespace(get_sessions=lambda: [other, spotify]))
+        reader = Reader(Fake(get_sessions=lambda: [other, spotify]))
         self.assertTrue(asyncio.run(reader.resume(0, lambda: False)))
         self.assertEqual((spotify.calls, other.calls), (["play"], []))
-        reader = Reader(SimpleNamespace(get_sessions=lambda: [other]))
+        reader = Reader(Fake(get_sessions=lambda: [other]))
         self.assertFalse(asyncio.run(reader.resume(0, lambda: True)))
         self.assertTrue(asyncio.run(reader.resume(SETTLE, lambda: True)))
 

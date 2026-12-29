@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
-from PySide6.QtGui import QDropEvent
+from PySide6.QtGui import QDropEvent, QFontDatabase
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -33,6 +33,9 @@ class Files(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+        letters = Path(os.environ.get("WINDIR", "")) / "Fonts" / "segoeui.ttf"
+        if letters.is_file():       # Offscreen Qt on Windows knows no fonts and would draw nothing.
+            QFontDatabase.addApplicationFont(str(letters))
 
     def setUp(self):
         place = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)

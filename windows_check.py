@@ -155,6 +155,7 @@ def check_documents(pacecrest, check, shoot):
         QTest.qWait(100)
     print("made:", sorted(path.name for path in folder.iterdir()), "trouble:", trouble)
     check("documents become PDFs", all(path.with_suffix(".pdf").exists() for path in files) and not trouble)
+    check("a text PDF holds its words", convert.pdf_text(folder / "Notes.pdf") == [["Call the printer"]])
     if convert.helper():
         bot.add([folder / "Plan & notes.pdf"])
         while bot.busy and time.monotonic() < end + 200:
@@ -171,7 +172,8 @@ def check_documents(pacecrest, check, shoot):
     QTest.qWait(300)
     shoot("2-pdf-editor")
     editor.save(None)
-    check("the edited PDF is saved", (folder / "Notes (edited).pdf").exists())
+    edited = folder / "Notes (edited).pdf"
+    check("the edited PDF holds the added text", edited.exists() and "Approved" in str(convert.pdf_text(edited)))
     editor.close()
     bot.forget()
     pacecrest.open_page("Home")

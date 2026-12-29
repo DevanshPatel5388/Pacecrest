@@ -52,6 +52,10 @@ class LayoutTest(unittest.TestCase):
         v.open_search()
         clock.settle()
         self.assertEqual((v.tabs.name, v.notch.w.value, v.head.isVisible()), ("Search", min(640, v.notch.limits.width() - 24), False))
+        v.setFocus()
+        v.notch.settle(v)       # The end of the opening animation must leave the cursor in the box.
+        if v.notch.isActiveWindow():
+            self.assertTrue(v.finder.box.hasFocus())
         QTest.keyClick(v.finder.box, Qt.Key_Tab)
         clock.settle()
         self.assertEqual((v.tabs.name, v.head.isVisible()), ("Home", True))

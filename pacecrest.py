@@ -266,6 +266,11 @@ class Pacecrest(QWidget):
         """The notch is opening."""
         self.home.wake()
 
+    def take_focus(self):
+        """The notch is open and has the keyboard. Give it to the box people came to type in."""
+        box = {"Search": self.finder.box, "Ask": self.ask.box, "Translate": self.translate.source}.get(self.tabs.name)
+        (box if box and box.isVisible() else self).setFocus()
+
     def rested(self):
         """The notch is closing. The camera must be off by the time it has closed."""
         self.home.rest()

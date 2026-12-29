@@ -27,7 +27,7 @@ MARGIN = 46               # room around the open notch for its shadow and oversh
 class Notch(QWidget):
     """Owns the shape, the glass and the change between closed and open.
 
-    panel is the open content. It needs open_width(), open_height() and three hooks: woke(), rested()
+    panel is the open content. It needs open_width(), open_height(), take_focus() and three hooks: woke(), rested()
     and dropped(mime data).
     """
 
@@ -279,7 +279,7 @@ class Notch(QWidget):
         if focus:
             self.raise_()
             self.activateWindow()
-            self.panel.setFocus()
+            self.panel.take_focus()
 
     def collapse(self, give_back=True):
         """Close the notch and hand the keyboard back."""
@@ -325,7 +325,7 @@ class Notch(QWidget):
         if live is not None:
             live.show()
             if live is self.panel and self.isActiveWindow():
-                self.panel.setFocus()
+                self.panel.take_focus()
 
     def set_tucked(self, on):
         """Shrink to a thin line that lets clicks through, or come back."""

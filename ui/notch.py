@@ -4,6 +4,7 @@ from dataclasses import replace
 from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QApplication, QWidget
+from shiboken6 import isValid
 
 import windows
 from services import volume
@@ -157,6 +158,8 @@ class Notch(QWidget):
         return QRectF(self.x_.value - self.w.value / 2 - self.x(), 0, self.w.value, self.h.value)
 
     def on_frame(self):
+        if not isValid(self.panel):     # Pacecrest is closing.
+            return
         r = self.shape_rect().toRect()
         self.view.setGeometry(r)
         for child in (self.face, self.panel):
@@ -434,6 +437,12 @@ class Notch(QWidget):
         """Show a green dot while clipboard capture is on."""
         self.capturing = on
         self.update()
+
+    def closeEvent(self, event):
+        """Nothing here moves any more, so the clock can let go of it."""
+        super().closeEvent(event)
+        for value in (self.w, self.h, self.x_, self.radius, self.amount):
+            clock.active.pop(id(value), None)
 
     # Input
 

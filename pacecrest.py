@@ -827,6 +827,7 @@ class Pacecrest(QWidget):
         self.power.timer.stop()
         self.updates.timer.stop()
         self.phone.stop()
+        clock.active.clear()
         self.notes.stop()
         self.converter.stop()
         self.editor.close()

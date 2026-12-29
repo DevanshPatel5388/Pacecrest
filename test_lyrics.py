@@ -108,7 +108,7 @@ class LyricsTest(unittest.TestCase):
         pacecrest.open_page("Tools")
         self.assertEqual(pacecrest.tabs.way_to("Home"), -1)
         pacecrest.tabs.step(1)
-        self.assertEqual(pacecrest.tabs.name, "Actions")
+        self.assertEqual(pacecrest.tabs.name, "Settings")
         notch.close()
 
     def test_resting_pointer_opens_but_not_on_buttons_or_windows(self):

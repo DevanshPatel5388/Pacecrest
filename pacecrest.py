@@ -1,11 +1,13 @@
 """Pacecrest: starts the app and connects the pages, the services and the notch."""
+import json
 import time
 import uuid
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QMimeData, QPoint, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon, QImage, QKeySequence, QPixmap, QShortcut
-from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QHBoxLayout, QLabel, QListWidgetItem,
+from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QHBoxLayout, QListWidget, QListWidgetItem,
                                QWidget)
 
 from bundle import bundle
@@ -18,33 +20,39 @@ from quick import quick_actions
 from services.agenda import Agenda
 from services.assistant import Assistant
 from services.camera import Camera
+from services.finder import Row, find
 from services.former import bring_all, data_folder
 from services.lastplayed import LastPlayed
 from services.launch import Launch
 from services.lyrics import Lyricist
+from services.maths import answer
 from services.media import MediaWorker
 from services.places import Places
 from tasks import Tasks
 from ui.ask import AskPage, TranslatePage
 from ui.clipboard import ClipboardPage
-from ui.elements import GREEN, WHITE, Button, Glide, IconButton, TabBar
+from ui.elements import BLUE, Button, Glide, IconButton
 from ui.home import HomePage
 from ui.launch import LaunchBar, LaunchEditor
 from ui.lyrics import LyricsPage
-from ui.notch import Notch
+from ui.notch import OPEN_WIDTH, Notch
 from ui.pages import Pages
 from ui.physics import clock
+from ui.search import SearchPage
 from ui.settings import SettingsPage
+from ui.status import StatusLine
 from ui.style import STYLE
+from ui.tabs import MORE, MorePage, SearchDoor, TabBar
 from ui.today import TodayPage
 from utilities import Shelf
-from windows import PasteKey, excluded
+from windows import PasteKey, excluded, keep_clipboard
 
 HEADER, FOOTER, SIDE = 46, 30, 24
 HEIGHTS = {"Home": 304, "Clipboard": 292, "Shelf": 372, "Snippets": 372, "Projects": 440,
-           "Tools": 412, "Actions": 372, "Settings": 468, "Lyrics": 324, "Today": 326,
+           "Tools": 412, "More": 306, "Settings": 468, "Lyrics": 324, "Today": 326,
            "Ask": 432, "Translate": 372}
-TABS = ("Home", "Today", "Ask", "Clipboard", "Shelf", "Snippets", "Projects", "Tools", "Actions")
+TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
+SEARCH_WIDTH = 640
 INSIDE = {"Lyrics": "Home", "Translate": "Ask"}   # pages without a tab, and the tab they belong to
 SWIPE = 120                 # wheel units sideways that count as one page
 
@@ -90,7 +98,6 @@ class Pacecrest(QWidget):
         extras(self.tabs, self.cb, self.write, self.history, self.status, self.offer_undo)
         self.projects = Projects(self)
         self.tabs.addTab(self.projects, "Projects")
-        self.tabs.addTab(quick_actions(self), "Actions")
         self.tasks = Tasks(folder / "todo.dat" if self.windows else None, protect, self.notch, self.status.setText)
         self.places = Places(folder / "places.dat" if self.windows else None, protect, self)
         self.today = TodayPage(self.places, self.tasks.todo)
@@ -106,10 +113,19 @@ class Pacecrest(QWidget):
             self.tabs.addTab(page, name)
             page.go.connect(self.open_page)
             page.copy.connect(self.copy_text)
+        self.more = MorePage()
+        self.more.opened.connect(self.open_page)
+        self.more.pinned.connect(self.set_pin)
+        self.tabs.addTab(self.more, "More")
+        self.finder = SearchPage(self.look_up)
+        self.finder.resized.connect(self.notch.grow)
+        self.finder.leave.connect(lambda: self.open_page("Home"))
+        self.tabs.addTab(self.finder, "Search")
+        self.keep_tabs = lambda names: None     # Desktop replaces this to remember them.
+        self.bar.moved.connect(self.set_tabs)
+        self.set_tabs(TABS)
         self.build_settings()
-        for name in TABS:
-            self.bar.add(name)
-        self.tabs.order = ["Home", "Lyrics", "Today", "Ask", "Translate", *TABS[3:], "Settings"]
+        self.actions = quick_actions(self)
         self.swiped = self.swiped_at = 0
         for keys, way in (("Ctrl+Tab", 1), ("Ctrl+Shift+Tab", -1)):
             QShortcut(QKeySequence(keys), self, lambda w=way: self.tabs.step(w), context=Qt.WindowShortcut)
@@ -145,13 +161,15 @@ class Pacecrest(QWidget):
         app.primaryScreen().availableGeometryChanged.connect(self.place)
         self.notch.show()
         self.notch.tuck.start()
+        if self.windows:
+            self.notch.ear.start()
         self.tasks.set_shown(self.windows and self.todo.isChecked())
         self.todo.toggled.connect(self.tasks.set_shown)
 
     # Building
 
     def build_frame(self):
-        """Header with tabs and shortcuts, footer with the status line."""
+        """Header with tabs, search and settings, footer with the status line."""
         self.head = QWidget(self)
         row = QHBoxLayout(self.head)
         row.setContentsMargins(0, 10, 0, 4)
@@ -159,25 +177,18 @@ class Pacecrest(QWidget):
         self.bar = TabBar()
         row.addWidget(self.bar)
         row.addStretch()
-        self.time = QLabel()
-        self.time.setObjectName("hint")
-        row.addWidget(self.time)
-        row.addSpacing(6)
-        self.dot = IconButton("record", "Clipboard capture")
-        self.dot.clicked.connect(lambda: self.capture.toggle())
-        cut = IconButton("snip", "Snip")
-        cut.clicked.connect(self.snip)
+        self.door = SearchDoor()
+        self.door.clicked.connect(self.open_search)
+        row.addWidget(self.door)
+        row.addSpacing(4)
         gear = IconButton("settings", "Settings")
         gear.clicked.connect(lambda: self.open_page("Settings"))
-        for button in (self.dot, cut, gear):
-            row.addWidget(button)
+        row.addWidget(gear)
         self.tabs.setParent(self)
         self.foot = QWidget(self)
         line = QHBoxLayout(self.foot)
         line.setContentsMargins(0, 0, 0, 6)
-        self.status = QLabel()
-        self.status.setTextFormat(Qt.PlainText)
-        self.status.setObjectName("hint")
+        self.status = StatusLine()
         line.addWidget(self.status, 1)
         self.undo = Button("Undo clear")
         self.undo.setFixedHeight(24)
@@ -236,22 +247,30 @@ class Pacecrest(QWidget):
         return self.notch.is_open
 
     def open_height(self):
+        if self.tabs.name == "Search":
+            return self.finder.tall() + FOOTER + 6
         return HEIGHTS[self.tabs.name]
+
+    def open_width(self):
+        return SEARCH_WIDTH if self.tabs.name == "Search" else OPEN_WIDTH
 
     def resizeEvent(self, event):
         width, height = self.width() - 2 * SIDE, self.height()
+        top = 0 if self.tabs.name == "Search" else HEADER
+        self.head.setVisible(bool(top))
         self.head.setGeometry(SIDE, 0, width, HEADER)
-        self.tabs.setGeometry(SIDE, HEADER, width, height - HEADER - FOOTER)
+        self.tabs.setGeometry(SIDE, top, width, height - top - FOOTER)
         self.foot.setGeometry(SIDE, height - FOOTER, width, FOOTER)
 
     def woke(self):
         """The notch is opening."""
-        self.time.setText(time.strftime("%I:%M %p").lstrip("0"))
         self.home.wake()
 
     def rested(self):
         """The notch is closing. The camera must be off by the time it has closed."""
         self.home.rest()
+        if self.tabs.name == "Search":  # Next time the notch is clicked, it opens on Home.
+            self.tabs.open("Home")
 
     def dropped(self, data):
         shelf = self.findChild(Shelf)
@@ -304,18 +323,135 @@ class Pacecrest(QWidget):
         self.open_page("Ask")
         if self.assistant.ready and not self.ask.number:
             self.ask.put(text)
+        else:
+            self.ask.box.setText(text)
 
     def open_page(self, name):
+        if name == "Reports":           # A window of its own.
+            self.show_tab(self.tabs.name)
+            self.notch.collapse(give_back=False)
+            self.tasks.reports.open()
+            return
         self.tabs.open(name)
 
     def page_changed(self, name):
-        self.bar.select(INSIDE.get(name, name))
+        self.show_tab(name)
         self.home.rest()
+        self.show_note()
         self.notch.grow()
+
+    def show_tab(self, name):
+        """Light the tab a page belongs to."""
+        name = INSIDE.get(name, name)
+        self.bar.select("More" if name in MORE and name not in self.bar.names else name)
+
+    def show_note(self):
+        """What the bottom line says while there is no message."""
+        on = self.capture.isChecked()
+        self.status.set_rest({
+            "Clipboard": "Capturing new text and images \u2022 pause before copying secrets" if on
+            else "Capture off \u2022 enable to collect new copies until exit",
+            "Search": "\u2191 \u2193 choose  \u2022  Enter do it  \u2022  Tab see all pages  \u2022  Esc close"}.get(self.tabs.name, ""))
 
     def open_panel(self):
         self.desktop.hidden = False
+        if self.tabs.name == "Search":
+            self.tabs.open("Home")
         self.notch.expand()
+
+    # Tabs and search
+
+    def set_tabs(self, names):
+        """Show and remember these tabs. Pages that are always there cannot get lost."""
+        names = [name for name in dict.fromkeys(names) if name in TABS or name in MORE]
+        names += [name for name in TABS if name not in names]
+        for icons, wide in ((True, True), (False, True), (False, False)):  # Words matter more than pictures.
+            self.bar.set_names(names, icons)
+            self.door.fit(wide)
+            if self.bar.width() + self.door.width() + 56 <= OPEN_WIDTH - 2 * SIDE:
+                break
+        self.more.show_pins(names)
+        inside = {page: [page] for page in names}
+        inside["Home"], inside["Ask"] = ["Home", "Lyrics"], ["Ask", "Translate"]
+        self.tabs.order = [page for name in names if name != "Reports" for page in inside[name]]
+        self.tabs.order += ["More", *(name for name in MORE if name not in names and name != "Reports"), "Settings"]
+        self.show_tab(self.tabs.name)
+        self.keep_tabs(names)
+
+    def set_pin(self, name, on):
+        names = [n for n in self.bar.names[:-1] if n != name]
+        self.set_tabs([*names, name] if on else names)
+
+    def restore_tabs(self, saved):
+        """@param saved JSON written by keep_tabs."""
+        try:
+            names = json.loads(saved)
+            self.set_tabs([name for name in names if isinstance(name, str)])
+        except (ValueError, TypeError):
+            pass
+
+    def open_search(self):
+        """Open the search, or close it when it is already there."""
+        self.desktop.hidden = False
+        if self.is_open and self.tabs.name == "Search":
+            self.notch.collapse()
+            return
+        self.finder.start()
+        self.open_page("Search")
+        self.notch.expand()
+
+    def rows(self):
+        """Everything that can be found, the most personal first."""
+        def open_file(path):
+            if not Path(path).exists():
+                self.status.setText("Missing file \u2022 remove it from the Shelf or restore it")
+            elif self.browse(QUrl.fromLocalFile(path)):
+                self.notch.collapse(give_back=False)
+
+        def open_project(name):
+            self.projects.combo.setCurrentText(name)
+            self.open_page("Projects")
+
+        def begin(key):
+            self.tasks.todo.start(key)
+            self.notch.collapse()
+
+        snippets = self.tabs.page("Snippets").findChild(QListWidget)
+        shelf = self.findChild(Shelf)
+        found = [Row("Clipboard", clip.label, "Copy", "clipboard", BLUE, lambda c=clip: self.write(c.value))
+                 for clip in self.history.items]
+        found += [Row("Snippets", text, "Copy", "lines", "#6a43a8", lambda t=text: self.write(t))
+                  for text in (snippets.item(i).text() for i in range(snippets.count()))]
+        found += [Row("Tasks", entry.name, "Start the timer", "timer", "#a85a18", lambda k=key: begin(k))
+                  for key, entry in self.tasks.todo.rows() if not entry.done]
+        found += [Row("Projects", name, "Open", "folder", "#a85a18", lambda n=name: open_project(n),
+                      " ".join(clip.label[:200] for clip in clips)) for name, clips in self.projects.groups.items()]
+        found += [Row("Shelf", Path(path).name, "Open", "file", "#23774a", lambda p=path: open_file(p))
+                  for path in (shelf.item(i).text() for i in range(shelf.count()))]
+        found += [Row("Sites", site.name, "Open in browser", "globe", "#1f7f7a", lambda u=site.url: self.open_site(u), site.url)
+                  for site in self.launch.sites]
+        found += [Row("Pages", name, "Open", "right", "#4a5168", lambda n=name: self.open_page(n))
+                  for name in (*TABS, *MORE)]
+        found += [Row("Actions", name, "Run", "bolt", "#4a5168", act) for name, act in self.actions.items()]
+        return found
+
+    def look_up(self, text):
+        """@return the rows for the search. Nothing typed gives a few suggestions."""
+        rows = self.rows()
+        if not text:
+            first = {}
+            for row in rows:
+                if row.head in ("Clipboard", "Tasks", "Sites"):
+                    first.setdefault(row.head, row)
+            named = [row for row in rows if row.name in ("Snip the screen", "Read text from the screen", "Add a task")]
+            return [replace(row, head="Suggestions") for row in [*first.values(), *named]][:5]
+        found = find(rows, text)
+        total = answer(text)
+        if total:
+            found.insert(0, Row("Sum", total, "Copy the answer", "=", "#23774a", lambda: self.write(total)))
+        ready = self.assistant.ready
+        return found[:7] + [Row("Ask AI", text, "Ask" if ready else "Connect an AI first", "ask", BLUE,
+                                lambda: self.ask_about(text))]
 
     def place(self, *_):
         """Put the notch at the chosen edge position of the chosen display."""
@@ -415,6 +551,8 @@ class Pacecrest(QWidget):
             self.media.start()
 
     def shut_down(self):
+        if self.windows and self.cb.ownsClipboard():
+            keep_clipboard()
         self.site_editor.close()
         self.tasks.stop()
         self.camera.stop()
@@ -444,11 +582,12 @@ class Pacecrest(QWidget):
     def mode(self, enabled):
         self.refresh()
         self.notch.set_capturing(enabled)
-        self.dot.show_icon("record", GREEN if enabled else WHITE)
-        self.dot.setToolTip("Clipboard capture is on" if enabled else "Clipboard capture is off")
+        self.bar.tabs["Clipboard"].light = enabled
+        self.bar.tabs["Clipboard"].update()
         self.capture.setText("Pause capture" if enabled else "Enable capture")
-        self.status.setText("Capturing new text and images • pause before copying secrets"
-                            if enabled else "Capture off • enable to collect new copies until exit")
+        self.show_note()
+        if self.tabs.name != "Clipboard" and self.is_open:
+            self.status.setText("Capture is on \u2022 pause before copying secrets" if enabled else "Capture is off")
 
     def read(self):
         if not self.capture.isChecked() or excluded(self.blocked()):
@@ -478,6 +617,7 @@ class Pacecrest(QWidget):
             self.status.setText("History full • unpin older clips or copy a smaller item")
             return
         self.refresh()
+        self.notch.say("Copied")
 
     def refresh(self):
         h = self.history
@@ -564,6 +704,7 @@ class Pacecrest(QWidget):
             return False
         self.status.setText("Copied • Ctrl+V in the destination")
         self.notch.collapse()
+        self.notch.say("Copied")
         return True
 
     def advance(self):

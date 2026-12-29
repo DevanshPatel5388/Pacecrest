@@ -8,6 +8,17 @@ from PySide6.QtSvg import QSvgRenderer
 STROKE = 'fill="none" stroke="C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
 CLOUD = "M7 18a4 4 0 0 1-.500-8 6 6 0 0 1 11.500 1.500A3.300 3.300 0 0 1 17.500 18z"
 SHAPES = {
+    "search": f'<circle cx="10.500" cy="10.500" r="6.500" {STROKE}/><path d="M15.500 15.500L21 21" {STROKE}/>',
+    "ask": f'<path d="M4 5h16v11H11l-5 4v-4H4z" {STROKE}/>',
+    "lines": f'<path d="M5 3h14v18H5zM8.500 8h7M8.500 12h7M8.500 16h4" {STROKE}/>',
+    "folder": f'<path d="M3 6h7l2 3h9v11H3z" {STROKE}/>',
+    "wrench": f'<path d="M20.500 7.500a5 5 0 0 1-6.700 6L7 20.300 3.700 17l6.800-6.800a5 5 0 0 1 6-6.700L13.500 6.500l1 3 3 1z" {STROKE}/>',
+    "down": f'<path d="M5 9l7 7 7-7" {STROKE}/>',
+    "pin": f'<path d="M8.500 3h7l-1 7 3.500 4H6l3.500-4z" fill="C"/><path d="M12 14v7" {STROKE}/>',
+    "check": f'<path d="M4 13l5 5L20 6" {STROKE}/>',
+    "globe": f'<circle cx="12" cy="12" r="9" {STROKE}/><path d="M3 12h18M12 3c3.500 3 3.500 15 0 18M12 3c-3.500 3-3.500 15 0 18" {STROKE}/>',
+    "bolt": '<path d="M13 2L5 14h6l-1 8 9-13h-6z" fill="C"/>',
+    "timer": f'<circle cx="12" cy="13" r="8" {STROKE}/><path d="M12 9v4l3 2M9 2h6" {STROKE}/>',
     "lyrics": f'<path d="M4 6h16M4 11h16M4 16h7" {STROKE}/><circle cx="16" cy="18.500" r="2.300" fill="C"/><path d="M18.300 18.500V12" {STROKE}/>',
     "sun": f'<circle cx="12" cy="12" r="4.500" fill="C"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M19 5l-1.700 1.700M6.700 17.300L5 19" {STROKE}/>',
     "partly": f'<path d="M9 3v1.500M3.500 5.500l1 1M14.500 5.500l-1 1M6 10a3.500 3.500 0 0 1 6-2" {STROKE}/><path d="{CLOUD}" fill="C"/>',

@@ -37,9 +37,12 @@ class Tasks(QObject):
         self.editor.removed.connect(self.todo.remove)
         for signal in (self.todo.changed, self.todo.ticked):
             signal.connect(self.show_on_notch)
+        self.done = None        # tasks checked off so far, to notice the next one
+        self.todo.changed.connect(self.cheer)
         self.todo.finished.connect(self.time_is_up)
         self.todo.away.connect(self.welcome_back)
         self.todo.failed.connect(status)
+        self.cheer()
         screen = QApplication.primaryScreen().availableGeometry()
         self.widget.put(screen.right() - 32, screen.top() + 80, True)
 
@@ -84,6 +87,13 @@ class Tasks(QObject):
             self.notch.show_timer(entry.name, entry.left(), entry.share())
         else:
             self.notch.show_timer("", 0, 0)
+
+    def cheer(self):
+        """Say so on the notch when one more task is done."""
+        done = (self.todo.day, sum(bool(entry.done) for _, entry in self.todo.rows()))
+        if self.done and self.done[0] == done[0] and done[1] > self.done[1]:
+            self.notch.say("Task done")
+        self.done = done
 
     # Alerts
 

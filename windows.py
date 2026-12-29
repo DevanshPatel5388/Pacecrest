@@ -87,6 +87,12 @@ def has_protocol(scheme):
     return c.windll.shlwapi.AssocQueryStringW(0x1000, 4, scheme, None, name, c.byref(size)) == 0
 
 
+def keep_clipboard():
+    """Hand what was copied over to Windows, so it can still be pasted after Pacecrest has closed."""
+    if WINDOWS:
+        c.windll.ole32.OleFlushClipboard()
+
+
 def window_titles():
     """Titles of the visible windows."""
     if not WINDOWS:
@@ -379,7 +385,7 @@ class PasteKey(QAbstractNativeEventFilter):
         if WINDOWS and bytes(kind).startswith(b'windows'):
             msg = w.MSG.from_address(int(message))
             if msg.message == 0x312 and msg.wParam == 1802:
-                self.panel.open_panel()
+                self.panel.open_search()
                 return True, 0
             if msg.message == 0x312 and msg.wParam == 1803:
                 self.panel.desktop.hide_notch()

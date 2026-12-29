@@ -1,6 +1,7 @@
 """Windows shell integration. Only preferences are persisted."""
 import ctypes as c
 from ctypes import wintypes as w
+import json
 import sys
 from PySide6.QtCore import QSettings, QTimer, Qt
 from pathlib import Path
@@ -92,6 +93,9 @@ class Desktop:
                 box.setChecked(self.settings.value(key, box.isChecked(), type=bool))
                 box.toggled.connect(lambda value, k=key: self.settings.setValue(k, value))
             panel.tasks.restore(self.settings)
+            if self.settings.contains("tabs"):
+                panel.restore_tabs(self.settings.value("tabs", type=str))
+            panel.keep_tabs = lambda names: self.settings.setValue("tabs", json.dumps(names))
             opacity.setValue(self.settings.value("opacity", opacity.value(), type=int))
             opacity.valueChanged.connect(lambda v: self.settings.setValue("opacity", v))
             panel.exclusions.setText(self.settings.value("excluded", panel.exclusions.text()))
@@ -102,6 +106,7 @@ class Desktop:
             self.match_theme()
             self.menu = QMenu(panel)
             self.menu.addAction("Open Pacecrest", panel.open_panel)
+            self.menu.addAction("Search or ask\tCtrl+Alt+Space", panel.open_search)
             self.menu.addAction("Hide or show the notch\tCtrl+Alt+H", self.hide_notch)
             self.menu.addSeparator()
             self.menu.addAction("Add a task", panel.tasks.add)

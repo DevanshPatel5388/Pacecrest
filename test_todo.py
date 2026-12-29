@@ -187,6 +187,8 @@ class TodoTest(unittest.TestCase):
         todo.tick()
         self.assertTrue(todo.entry(key).done and tasks.alert.isVisible())
         clock.settle()
+        notch.say("")          # The short "Task done" message.
+        clock.settle()
         self.assertEqual(notch.w.value, idle)
         tasks.reports.open()
         clock.settle()

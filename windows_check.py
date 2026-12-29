@@ -113,6 +113,25 @@ def check_hover(pacecrest, check, screen):
     check("it closes when the pointer leaves", not pacecrest.is_open)
 
 
+def check_search(pacecrest, check, shoot):
+    """Press the real shortcut, type, and close with the shortcut again."""
+    def press(*keys):
+        for key in keys:
+            windows.user.keybd_event(key, 0, 0, 0)
+        for key in reversed(keys):
+            windows.user.keybd_event(key, 0, 2, 0)
+        QTest.qWait(900)
+    press(0x11, 0x12, 0x20)
+    check("the shortcut opens the search", pacecrest.is_open and pacecrest.tabs.name == "Search")
+    check("the search box has the keyboard", pacecrest.finder.box.hasFocus())
+    for key in "2", "0", "1":
+        press(ord(key))
+    check("typing goes into the box", pacecrest.finder.box.text() == "201")
+    shoot("2-search")
+    press(0x11, 0x12, 0x20)
+    check("the shortcut closes the search", not pacecrest.is_open)
+
+
 def check_online(pacecrest):
     """Ask the real services. Printed only: their being away must not stop a build."""
     from services.lyrics import ask
@@ -509,6 +528,7 @@ def main():
     check("cover art shows on the closed notch", art.blue() > 150 and art.red() > 70)
 
     check_hover(pacecrest, check, screen)
+    check_search(pacecrest, check, shoot)
     check_online(pacecrest)
     before = windows.foreground()
     began = time.perf_counter()
@@ -552,6 +572,8 @@ def main():
 
     pacecrest.write("pasted text")
     QTest.qWait(900)
+    windows.keep_clipboard()
+    check("copied text outlives Pacecrest", app.clipboard().text() == "pasted text" and not app.clipboard().ownsClipboard())
     check("copying closes the notch", not pacecrest.is_open)
     check("keyboard returns to the last window", windows.foreground() == before)
     shoot("6-closed")

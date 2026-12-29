@@ -160,69 +160,6 @@ class IconButton(Element, QPushButton):
         p.drawPixmap(QPointF(x, x), icon(self.name, self.glyph, self.color, 3.0))
 
 
-class Tab(Element, QPushButton):
-    """One page name in the header. The highlight behind it belongs to TabBar."""
-
-    def __init__(self, text, parent=None):
-        super().__init__(text, parent)
-        self.setCheckable(True)
-        self.setFocusPolicy(Qt.TabFocus)
-        self.setAccessibleName(text)
-        width = self.fontMetrics().horizontalAdvance(text)
-        self.setFixedSize(int(width * 0.98) + 24, 28)
-
-    def paintEvent(self, event):
-        p = self.begin()
-        p.setFont(font(13, QFont.DemiBold))
-        shade = QColor(WHITE) if self.isChecked() else QColor(QUIET)
-        if not self.isChecked():
-            shade.setAlpha(int(200 + 55 * self.lift.value))
-        p.setPen(shade)
-        p.drawText(self.rect(), Qt.AlignCenter, self.text())
-        if self.hasFocus():
-            p.setPen(QColor(255, 255, 255, 130))
-            p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), 13, 13)
-
-
-class TabBar(QWidget):
-    """Tabs with one highlight that slides between them and stretches with its speed."""
-    chosen = Signal(str)
-
-    def __init__(self):
-        super().__init__()
-        self.tabs = {}
-        self.x_, self.w_ = Value(self, 0, SLIDE), Value(self, 0, SLIDE)
-        self.setFixedHeight(30)
-
-    def on_frame(self):
-        self.update()
-
-    def add(self, name):
-        tab = Tab(name, self)
-        tab.move(sum(t.width() + 2 for t in self.tabs.values()), 1)
-        tab.clicked.connect(lambda: self.chosen.emit(name))
-        self.tabs[name] = tab
-        self.setFixedWidth(tab.geometry().right() + 2)
-
-    def select(self, name):
-        for key, tab in self.tabs.items():
-            tab.setChecked(key == name)
-        tab = self.tabs.get(name)
-        move = Value.to if self.w_.value and tab else Value.jump
-        if tab:
-            move(self.x_, tab.x())
-        move(self.w_, tab.width() if tab else 0)
-        self.update()
-
-    def paintEvent(self, event):
-        if self.w_.value < 1:
-            return
-        p = QPainter(self)
-        stretch = min(14.0, abs(self.x_.speed) * 0.008)
-        tile(p, QRectF(self.x_.value - stretch / 2, 1 + stretch / 8,
-                       self.w_.value + stretch, 28 - stretch / 4), 14, .5)
-
-
 class Switch(Element, QCheckBox):
     """A labelled on/off switch with a sprung knob."""
     squeeze = 0.0

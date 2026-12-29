@@ -44,6 +44,9 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `ui/elements.py` | `Element` and everything built on it: buttons, switches, sliders, tabs, cards |
 | `ui/notch.py` | The window that changes shape |
 | `ui/player.py`, `ui/home.py`, `ui/clipboard.py`, `ui/settings.py` | Pages and players |
+| `ui/tabs.py` | The tabs, the door to search, and the More page |
+| `services/finder.py`, `ui/search.py`, `quick.py` | The search: matching, the box with its results, and the actions |
+| `ui/status.py` | The line for messages |
 | `ui/tuck.py` | Decides when the notch gets out of the way |
 | `ui/window.py` | `GlassWindow`, the parent of the to-do list, its editor, alerts and reports |
 | `ui/todo.py`, `ui/editor.py`, `ui/reports.py`, `tasks.py` | The to-do list, and the code that connects it |

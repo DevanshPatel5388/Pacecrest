@@ -33,7 +33,7 @@ What would you like Pacecrest to do next? [Open an issue](../../issues/new) with
 
 1. **[Download Pacecrest-Setup.exe](../../releases/latest/download/Pacecrest-Setup.exe)** and run it. It needs no administrator rights.
 2. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**. Windows shows this because the installer is not signed yet. You can compare the file with the SHA-256 value on the [release page](../../releases/latest).
-3. Pacecrest starts as a small black notch at the top of your screen. Click it, pull it down, or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>.
+3. Pacecrest starts as a small black notch at the top of your screen. Click it or pull it down. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> opens the search.
 
 You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps > Installed apps**.
 
@@ -46,7 +46,7 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 | **Clipboard history** with bulk paste | **Quick launch** for your favourite sites |
 | **Screen snips** with redaction, and text from pictures | **Calendar** events at a glance |
 | **Shelf** for files, PDFs and pictures | **Snippets** and **Projects** |
-| **Tools** and **Actions** for clipboard text and images | **Tray menu** and display settings |
+| **One search box** to find, run, work out or ask | **Tools** for clipboard text and images |
 | **Synced lyrics** on the notch and on their own page | **Today:** weather, world clocks and your progress |
 | **Ask** an AI you choose, with your own key or on your PC | **Translate** between 29 languages |
 
@@ -54,21 +54,37 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 
 <img src="docs/home.png" alt="The Home page, with the player on the left, the calendar in the middle, quick tools on the right and sites below" width="860">
 
-Rest the pointer on the notch, click it, pull it down, or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>. Home shows:
+Rest the pointer on the notch, click it, or pull it down. Home shows:
 
-- **Player:** cover art, title and artist, previous, play or pause and next, a position slider with the time, and a volume slider.
+- **Player:** cover art, title and artist, previous, play or pause and next and a position slider with the time. The lyrics button is beside the title.
 - **Calendar:** the month and a strip of days. Click a day or scroll to move. Below it is the next event of that day; click it to see the others. Without a calendar, it takes you to Settings to add one.
 - **Quick tools:** **Read text**, **Snip** and **Mirror**.
 - **Quick launch:** your sites in a row. The last tile adds, removes or reorders them.
 
-Swipe sideways on a touchpad, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, to slide to the next page. Every page has tabs across the top, the date and time, and buttons for clipboard capture, snip and settings. Messages appear at the bottom.
+Swipe sideways on a touchpad, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, to slide to the next page. Messages appear at the bottom for a moment.
+
+**Tabs:** Home, Today, Ask, Clipboard and Shelf are always there. **More** holds Snippets, Projects, Tools and Reports. Pin one to give it a tab, and drag tabs to change their order.
+
+<img src="docs/more.png" alt="The More page with four cards, each with a Pin button" width="860">
+
+### Search
+
+<img src="docs/search.png" alt="The search box with results from projects, the clipboard and the shelf, and an offer to ask the AI" width="860">
+
+Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
+
+- Find clips, snippets, tasks, projects, shelf files, sites and pages. <kbd>Enter</kbd> copies, opens or starts the chosen one.
+- Run an action, such as snip the screen, add a task, format JSON or count words.
+- Type a sum such as `15% of 80`, and <kbd>Enter</kbd> copies the answer.
+- Or send your words to the AI you connected. Nothing you type is sent anywhere unless you choose **Ask AI**.
 
 ### A notch that shows what matters
 
 <img src="docs/notch.png" alt="The closed notch at rest, with music, with music and a timer, and with a timer" width="860">
 
 - Control YouTube, Spotify and other players without opening them: cover art, previous, pause, next and volume. Scroll over the notch to change the volume.
-- Open the notch for a position slider and a volume slider.
+- A short message shows when something was copied, a task is done, or the volume changed.
+- Open the notch for a position slider.
 - Nothing playing? The notch keeps your last track, ready to resume.
 - Rest the pointer on the notch to open it. It closes when you leave. Over a window it waits for a click, so it never gets in the way of your tabs.
 - When a window reaches under the notch, it shrinks to a thin line that lets every click through. Rest the pointer on the line to bring it back.
@@ -94,7 +110,7 @@ Swipe sideways on a touchpad, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, to slide 
 
 <img src="docs/ask.png" alt="The Ask page with a short conversation and buttons to summarize or fix copied text" width="860">
 
-- Ask a question and watch the answer appear. **Actions** can send a question too.
+- Ask a question and watch the answer appear. The search can send a question too.
 - Copy text anywhere, then choose **Summarize**, **Fix writing**, **Draft a reply** or **Explain**.
 - You choose who answers: Google Gemini, which has a free tier, OpenAI, or Ollama, which runs on your own PC. Pacecrest has no AI of its own, so Gemini and OpenAI need your own key.
 - AI can be wrong. It cannot see your screen or change anything on your PC.
@@ -180,12 +196,6 @@ See your week or month: planned and spent time, tasks done on time, late, partia
 - Read the text in a copied picture, check it, and copy it.
 - Save a copied picture as PNG, JPEG or WebP.
 
-### Actions
-
-<img src="docs/actions.png" alt="The Actions page with a search field and a list of actions" width="860">
-
-Type a sum such as `15% of 80` and press <kbd>Enter</kbd> to copy the answer. Or type a few letters to find an action: format JSON, trim lines, remove duplicate lines, count words and characters, snip the screen, start a project queue, or run one of the tools.
-
 ### Snippets
 
 <img src="docs/snippets.png" alt="The Snippets page with three saved texts" width="860">
@@ -200,7 +210,7 @@ Save the texts you type often and copy them with two clicks. Snippets stay after
 - Start a queue and paste the items one after another.
 - Save a project to open it later on the same Windows account, or export it as a folder of readable notes and pictures. The export is not encrypted.
 
-More detail: [Projects and Actions](PROJECTS.md).
+More detail: [Projects and actions](PROJECTS.md).
 
 ### Settings and tray menu
 
@@ -216,7 +226,7 @@ More detail: [Projects and Actions](PROJECTS.md).
 
 | Keys | What they do |
 | --- | --- |
-| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> | Open Pacecrest |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> | Open or close the search |
 | <kbd>Esc</kbd> | Close it |
 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Next page. Add <kbd>Shift</kbd> to go back |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> | Hide or show the notch |

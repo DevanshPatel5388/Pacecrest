@@ -280,7 +280,6 @@ class HomePage(QWidget):
     def wake(self):
         """Refresh what may have changed while the notch was closed."""
         self.dates.refresh_today()
-        self.player.read_volume()
         self.show_day()
 
     def rest(self):

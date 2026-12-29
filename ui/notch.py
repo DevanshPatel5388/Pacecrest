@@ -27,7 +27,7 @@ MARGIN = 46               # room around the open notch for its shadow and oversh
 class Notch(QWidget):
     """Owns the shape, the glass and the change between closed and open.
 
-    panel is the open content. It needs open_height() and three hooks: woke(), rested()
+    panel is the open content. It needs open_width(), open_height() and three hooks: woke(), rested()
     and dropped(mime data).
     """
 
@@ -84,6 +84,14 @@ class Notch(QWidget):
         self.resting.timeout.connect(self.rest_on)
         self.tucked = False
         self.tuck = Tuck(self)
+        self.quiet = QTimer(self)      # ends a short message
+        self.quiet.setSingleShot(True)
+        self.quiet.setInterval(2000)
+        self.quiet.timeout.connect(lambda: self.say(""))
+        self.loud = None               # the volume seen last
+        self.ear = QTimer(self)
+        self.ear.setInterval(300)
+        self.ear.timeout.connect(self.listen)
 
     # Shape and place
 
@@ -97,7 +105,7 @@ class Notch(QWidget):
         return self.face if self.face.shape() and not self.tucked else None
 
     def open_size(self):
-        return min(OPEN_WIDTH, self.limits.width() - 24), self.panel.open_height()
+        return min(self.panel.open_width(), self.limits.width() - 24), self.panel.open_height()
 
     def centre_for(self, width):
         """Keep the notch inside the screen when it sits near a corner."""
@@ -210,7 +218,7 @@ class Notch(QWidget):
                                  area.width(), area.height()).toImage()
 
     def backdrop_area(self):
-        width, height = self.open_size()
+        width = min(OPEN_WIDTH, self.limits.width() - 24)     # Any page may follow a narrow one.
         centre = self.centre_for(width)
         return QRect(int(centre - width / 2) - 24, self.home.y(), width + 48, 560) & self.limits
 
@@ -257,6 +265,8 @@ class Notch(QWidget):
             windows.accept_focus(int(self.winId()), True)
         self.see()
         old = self.contents()
+        self.face.say("")
+        self.quiet.stop()
         self.is_open = True
         self.set_tucked(False)
         self.setToolTip("")
@@ -369,6 +379,25 @@ class Notch(QWidget):
         before = self.face.shape()
         self.face.show_timer(name, left, share)
         self.follow_face(before)
+
+    def say(self, text, level=None):
+        """Show a short message on the closed notch for two seconds."""
+        if text and (self.is_open or self.tucked):
+            return
+        before = self.face.shape()
+        self.face.say(text, level)
+        self.quiet.start() if text else self.quiet.stop()
+        self.follow_face(before)
+
+    def listen(self):
+        """Show the volume when anything changed it."""
+        if self.is_open or self.tucked or not self.isVisible():
+            self.loud = None
+            return
+        now = volume.level()
+        if now is not None and self.loud is not None and abs(now - self.loud) > .004:
+            self.say(f"Volume {round(now * 100)}%", now)
+        self.loud = now
 
     def show_line(self, text):
         """Show a lyric line under the closed player. None removes it."""

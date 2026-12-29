@@ -1,6 +1,4 @@
 import json
-from PySide6.QtWidgets import QLineEdit, QListWidget, QVBoxLayout, QWidget
-from services.maths import answer
 from ui.elements import Button
 
 
@@ -15,16 +13,7 @@ def transform(name, text):
 
 
 def quick_actions(panel):
-    page = QWidget()
-    layout = QVBoxLayout(page)
-    layout.setContentsMargins(0, 2, 0, 0)
-    layout.setSpacing(8)
-    query = QLineEdit()
-    query.setPlaceholderText("Search actions, or type a sum such as 15% of 80 • Enter to run")
-    layout.addWidget(query)
-    results = QListWidget()
-    layout.addWidget(results)
-
+    """@return {name: function} of everything the search can run."""
     def apply(name):
         text = panel.cb.text()
         if not text:
@@ -35,51 +24,27 @@ def quick_actions(panel):
         except (ValueError, RecursionError):
             panel.status.setText("Unable to format this JSON")
 
-    actions = {name: lambda n=name: apply(n) for name in
-               ("Format JSON", "Trim lines", "Remove duplicate lines")}
-    actions["Count words and characters"] = lambda: panel.status.setText(
-        f"{len(panel.cb.text().split())} words • {len(panel.cb.text())} characters")
-    actions["Snip and redact screen"] = panel.snip
-    actions["Start current project queue"] = panel.projects.start
+    def count():
+        text = panel.cb.text()
+        panel.status.setText(f"{len(text.split())} words \u2022 {len(text)} characters" if text else "Copy text first")
+
+    def lead_to(name):
+        return lambda: panel.open_page(name)
+
+    actions = {"Snip the screen": panel.snip, "Read text from the screen": panel.read_screen,
+               "Add a task": panel.tasks.add, "Open reports": panel.tasks.reports.open,
+               "Start or pause clipboard capture": panel.capture.toggle,
+               "Show the lyrics": lead_to("Lyrics"), "Translate text": lead_to("Translate"),
+               "Open settings": lead_to("Settings"),
+               "Count words and characters in copied text": count,
+               "Start current project queue": panel.projects.start}
+    for name in ("Format JSON", "Trim lines", "Remove duplicate lines"):
+        actions[f"{name} in copied text"] = lambda n=name: apply(n)
     for button in panel.tabs.page("Tools").findChildren(Button):
-        if button.text() in ("Copy as plain text", "Fit clipboard image within 1200 × 1200",
-                              "Extract text", "Export image…"):
+        if button.text() in ("Copy as plain text", "Fit clipboard image within 1200 \u00d7 1200",
+                             "Extract text", "Export image\u2026"):
             def tool(b=button):
                 panel.open_page("Tools")
                 b.click()
             actions[button.text()] = tool
-
-    asked = []      # the offer to send the words to the AI, always last
-
-    def search():
-        results.clear()
-        asked.clear()
-        result = answer(query.text())
-        if result:
-            results.addItem(f"= {result}")
-        if query.text().strip() and not result and panel.assistant.ready:
-            asked.append(f"Ask AI: {query.text().strip()}")
-        results.addItems([name for name in actions if query.text().casefold() in name.casefold()])
-        results.addItems(asked)
-        results.setCurrentRow(0)
-
-    def run():
-        result = answer(query.text())
-        if result and results.currentRow() == 0:
-            if panel.write(result):
-                panel.status.setText(f"{result} copied")
-        elif asked and results.currentItem() and results.currentRow() == results.count() - 1:
-            text = query.text().strip()
-            query.clear()
-            panel.ask_about(text)
-        elif results.currentItem():
-            actions[results.currentItem().text()]()
-
-    query.textChanged.connect(search)
-    query.returnPressed.connect(run)
-    results.itemActivated.connect(run)
-    button = Button("Run selected action")
-    button.clicked.connect(run)
-    layout.addWidget(button)
-    search()
-    return page
+    return actions

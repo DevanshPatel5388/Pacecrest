@@ -186,17 +186,16 @@ class AssistantTest(unittest.TestCase):
             pacecrest.open_page(name)
             clock.settle()
             self.assertTrue(pacecrest.bar.tabs["Ask"].isChecked())
-        from PySide6.QtWidgets import QLineEdit, QListWidget
-        actions = pacecrest.tabs.page("Actions")
-        box, rows = actions.findChild(QLineEdit), actions.findChild(QListWidget)
-        box.setText("trim")
-        self.assertEqual(rows.count(), 1)       # No AI is offered before one is connected.
+        pacecrest.open_search()
+        clock.settle()
+        finder = pacecrest.finder
+        finder.box.setText("why is the sky blue")
+        self.assertEqual([row.does for row in finder.results.rows], ["Connect an AI first"])
         pacecrest.assistant.kind, pacecrest.assistant.model = "gemini", "m"
         asked = []
         pacecrest.ask_about = asked.append
-        box.setText("why is the sky blue")
-        self.assertEqual(rows.item(0).text(), "Ask AI: why is the sky blue")
-        box.returnPressed.emit()
+        finder.refresh()
+        finder.box.returnPressed.emit()
         self.assertEqual(asked, ["why is the sky blue"])
         pacecrest.notch.close()
 

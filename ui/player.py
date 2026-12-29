@@ -1,11 +1,16 @@
 """Media controls. The small and the large player share one parent and differ only in layout."""
-from PySide6.QtCore import QRectF, Qt, Signal
+import math
+import time
+
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from services import volume
-from ui.elements import ORANGE, QUIET, WHITE, Cover, Element, IconButton, Slider, font
+from ui.elements import GREEN, ORANGE, QUIET, WHITE, Cover, Element, IconButton, Slider, font
+from ui.icons import icon
 from ui.physics import SLIDE, Value
+from ui.physics import clock as motion
 
 
 def clock(seconds):
@@ -77,11 +82,62 @@ class MediaView(QWidget):
         self.buttons["next"].setEnabled(bool(track and track.can_next))
 
 
+class SoundBars(QWidget):
+    """Four bars that move on the cover while something plays. They follow time, not the sound."""
+
+    def __init__(self, cover):
+        super().__init__(cover)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setGeometry(cover.rect())
+        self.beat = QTimer(self)
+        self.beat.setInterval(90)
+        self.beat.timeout.connect(self.update)
+        self.on = False
+
+    def play(self, on):
+        self.on = on
+        self.setVisible(on)
+
+    def showEvent(self, event):
+        if not motion.reduced:
+            self.beat.start()
+
+    def hideEvent(self, event):
+        self.beat.stop()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(0, 0, 0, 92))
+        p.drawRoundedRect(QRectF(self.rect()), 9, 9)
+        p.setBrush(QColor(WHITE))
+        now = 0.6 if motion.reduced else time.monotonic()
+        for i, (speed, start) in enumerate(((5.1, 0), (6.7, 1.9), (4.3, 3.1), (7.4, 4.6))):
+            tall = 5 + 11 * abs(math.sin(now * speed / 2 + start))
+            p.drawRoundedRect(QRectF(8.5 + i * 4.7, 26 - tall, 3, tall), 1.5, 1.5)
+
+
 class CompactPlayer(MediaView):
     """The player on the closed notch."""
 
     def __init__(self):
+        self.flashed = ""       # a short message in place of the artist
         super().__init__(34, 9, 158, (13, 11), (14, 17))
+        self.bars = SoundBars(self.art)
+        self.bars.play(False)
+
+    def detail(self, track):
+        return self.flashed or super().detail(track)
+
+    def show_track(self, track):
+        super().show_track(track)
+        if hasattr(self, "bars"):
+            self.bars.play(bool(track and track.playing and track.live))
+
+    def flash(self, text):
+        self.flashed = text
+        self.show_track(self.track)
 
     def arrange(self):
         row = QHBoxLayout(self)
@@ -107,6 +163,7 @@ class TimerFace(QWidget):
     def __init__(self):
         super().__init__()
         self.share = 0.0
+        self.task = self.flashed = ""
         self.name = words(13, WHITE, 120, QFont.DemiBold)
         self.time = words(16, ORANGE, 66, QFont.DemiBold)
         self.time.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -118,9 +175,56 @@ class TimerFace(QWidget):
         row.addWidget(self.time)
 
     def show_timer(self, name, left, share):
-        self.share = share
-        self.name.setText(self.name.fontMetrics().elidedText(name, Qt.ElideRight, self.name.width() - 2))
+        self.share, self.task = share, name
+        self.write_name()
         self.time.setText(clock(left))
+
+    def flash(self, text):
+        self.flashed = text
+        self.write_name()
+
+    def write_name(self):
+        self.name.setText(self.name.fontMetrics().elidedText(self.flashed or self.task, Qt.ElideRight,
+                                                             self.name.width() - 2))
+
+
+class Pop(Element, QWidget):
+    """A short message on the resting notch: something was copied or done, or the volume."""
+
+    def __init__(self):
+        super().__init__()
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.text = ""
+        self.level = None
+        self.fill = Value(self, 0, SLIDE)
+
+    def say(self, text, level=None):
+        if level is not None:
+            self.fill.to(level) if self.level is not None else self.fill.jump(level)
+        self.text, self.level = text, level
+        self.update()
+
+    def paintEvent(self, event):
+        p = self.begin()
+        p.setPen(QColor(WHITE))
+        if self.level is None:
+            p.setFont(font(13, QFont.DemiBold))
+            wide = p.fontMetrics().horizontalAdvance(self.text)
+            x = (self.width() - wide - 23) / 2
+            p.drawPixmap(QPointF(x, 10), icon("check", 16, GREEN, 3.0))
+            p.drawText(QRectF(x + 23, 0, wide + 4, self.height() - 2), Qt.AlignVCenter, self.text)
+            return
+        p.drawPixmap(QPointF(18, 10), icon("louder" if self.level > .005 else "quieter", 16, WHITE, 3.0))
+        p.setFont(font(12, QFont.DemiBold))
+        p.drawText(QRectF(self.width() - 50, 0, 34, self.height() - 2), Qt.AlignVCenter | Qt.AlignRight,
+                   str(round(self.level * 100)))
+        p.setPen(Qt.NoPen)
+        bar = QRectF(46, 16, self.width() - 104, 5)
+        p.setBrush(QColor(255, 255, 255, 66))
+        p.drawRoundedRect(bar, 2.5, 2.5)
+        p.setBrush(QColor(WHITE))
+        bar.setWidth(max(5.0, bar.width() * min(1.0, max(0.0, self.fill.value))))
+        p.drawRoundedRect(bar, 2.5, 2.5)
 
 
 class LyricStrip(Element, QWidget):
@@ -160,6 +264,8 @@ class ClosedFace(QWidget):
     PLAYER = (430, 52, 20)
     TIMER = (244, 38, 16)
     BOTH = (524, 52, 20)
+    NOTE = (218, 38, 16)
+    VOLUME = (280, 38, 16)
 
     def __init__(self):
         super().__init__()
@@ -169,7 +275,9 @@ class ClosedFace(QWidget):
         self.sung = False       # whether a lyric line is shown below the player
         self.track = None
         self.task = ""
-        for part in (self.player, self.timer, self.strip):
+        self.pop = Pop()
+        self.popped = False
+        for part in (self.player, self.timer, self.strip, self.pop):
             part.setParent(self)
         self.arrange()
 
@@ -178,9 +286,20 @@ class ClosedFace(QWidget):
         if self.task and not (self.track and self.track.live):
             return self.TIMER   # A song that has ended gives way to the timer.
         shape = self.BOTH if self.task else self.PLAYER if self.track else None
+        if not shape and self.popped:
+            return self.NOTE if self.pop.level is None else self.VOLUME
         if shape and self.sung:
             return shape[0], shape[1] + LyricStrip.TALL, shape[2] + 2
         return shape
+
+    def say(self, text, level=None):
+        """Show a short message. Empty text ends it. A player keeps its place and buttons,
+        so there the message stands where the artist was, and beside a timer in its name."""
+        self.popped = bool(text)
+        self.pop.say(text, level)
+        self.player.flash(text)
+        self.timer.flash(text)
+        self.arrange()
 
     def sing(self, text):
         """Show a lyric line. None removes the strip."""
@@ -210,8 +329,11 @@ class ClosedFace(QWidget):
         if not shape:
             return
         self.setFixedSize(shape[0], shape[1])
+        alone = shape in (self.NOTE, self.VOLUME)
+        self.pop.setVisible(alone)
+        self.pop.setGeometry(0, 0, shape[0], shape[1])
         both = shape[0] == self.BOTH[0]
-        self.player.setVisible(shape != self.TIMER)
+        self.player.setVisible(shape != self.TIMER and not alone)
         self.player.setGeometry(0, 0, self.PLAYER[0], self.PLAYER[1])
         self.timer.setVisible(bool(self.task))
         self.timer.name.setVisible(not both)  # Beside the player only the time fits.
@@ -230,7 +352,7 @@ class ClosedFace(QWidget):
 
 
 class HomePlayer(MediaView):
-    """The player on the Home page, with a position and a volume slider."""
+    """The player on the Home page, with a position slider."""
 
     def __init__(self):
         super().__init__(118, 18, 182, (16, 12), (17, 21))
@@ -238,8 +360,6 @@ class HomePlayer(MediaView):
     def arrange(self):
         self.seek = Slider("Position")
         self.seek.moved.connect(self.jump)
-        self.sound = Slider("Volume", 50)
-        self.sound.moved.connect(self.set_volume)
         self.gone = words(10, QUIET, 60)
         self.left = words(10, QUIET, 60)
         self.left.setAlignment(Qt.AlignRight)
@@ -269,13 +389,14 @@ class HomePlayer(MediaView):
         side.addLayout(times)
         side.addSpacing(1)
         line = QHBoxLayout()
-        line.setSpacing(2)
+        line.setSpacing(12)
+        line.addStretch()
         for name in ("previous", "toggle", "next"):
             line.addWidget(self.buttons[name])
         line.addStretch()
-        for part in (self.buttons["quieter"], self.sound, self.buttons["louder"]):
-            line.addWidget(part)
-            line.addSpacing(3)
+        for name in ("quieter", "louder"):
+            self.buttons[name].setParent(self)
+            self.buttons[name].hide()
         side.addLayout(line)
         side.addStretch()
         row.addLayout(side)
@@ -294,20 +415,3 @@ class HomePlayer(MediaView):
     def jump(self, share):
         if self.track and self.track.live and self.track.duration:
             self.command.emit("seek", share * self.track.duration)
-
-    def set_volume(self, share):
-        if not volume.set_level(share):
-            self.read_volume()
-
-    def change_volume(self, way):
-        now = volume.level()
-        if now is None or not volume.set_level(now + way * 0.04):
-            volume.nudge(way)
-        self.read_volume()
-
-    def read_volume(self):
-        """Match the slider to Windows, or hide it when the level cannot be read."""
-        now = volume.level()
-        self.sound.setVisible(now is not None)
-        if now is not None:
-            self.sound.set_level(now)

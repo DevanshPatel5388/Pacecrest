@@ -13,11 +13,27 @@ A glass notch for Windows 11 that keeps your music, tasks, clipboard and daily t
 
 ### [Download for Windows](../../releases/latest/download/Pacecrest-Setup.exe)
 
-[All releases](../../releases) · [Features](#features) · [Privacy](#privacy) · [For developers](docs/DEVELOPMENT.md)
+[All releases](../../releases) · [Demo video](#demo) · [Features](#features) · [Privacy](#privacy) · [For developers](docs/DEVELOPMENT.md)
 
 <img src="docs/home.png" alt="Pacecrest open on its Home page, with a music player, calendar, quick tools and a row of sites" width="860">
 
 </div>
+
+## Demo
+
+<div align="center">
+
+<a href="docs/pacecrest-demo.mp4"><img src="docs/demo-poster.jpg" alt="Play the Pacecrest demo video" width="860"></a>
+
+**[Watch the full demo](docs/pacecrest-demo.mp4)** (3 minutes 23 seconds)
+
+</div>
+
+The Pacecrest interface in this video is drawn by the app's own code. The desktop, documents, names and figures around it are examples.
+
+## Feedback and ideas
+
+What would you like Pacecrest to do next? [Open an issue](../../issues/new) with your suggestion or feature idea.
 
 ## Install
 

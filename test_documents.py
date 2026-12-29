@@ -138,8 +138,8 @@ class PdfTest(Files):
         plan.save(self.folder / "out.pdf")
         self.assertEqual(words(self.folder / "out.pdf"), ["four", "two", "three"])
         plan.undo()
-        plan.save(self.folder / "part.pdf", {0, 1})
-        self.assertEqual(words(self.folder / "part.pdf"), ["four", "one"])
+        plan.save(self.folder / "some.pdf", {0, 1})
+        self.assertEqual(words(self.folder / "some.pdf"), ["four", "one"])
         self.assertEqual(words(self.folder / "a.pdf"), ["one", "two", "three"])
         with self.assertRaises(Trouble):
             plan.delete(set(range(4)))

@@ -93,6 +93,8 @@ Every page has tabs across the top, the date and time, and buttons for clipboard
 
 <img src="docs/focus-list.png" alt="The task editor with the list of allowed programs and sites" width="860">
 
+- Choose allowed programs from those installed on your PC, or browse to one.
+
 > Focus mode is a reminder, not a lock. It closes nothing, and sound from a covered page keeps playing. A site installed as an app is not covered.
 
 ### Reports
@@ -210,7 +212,7 @@ Pacecrest is the new name of Vela. Setup replaces the old program, and the first
 <details>
 <summary><b>Where is my data?</b></summary>
 
-In `%LOCALAPPDATA%\Pacecrest`. Uninstalling does not delete it.
+In `%LOCALAPPDATA%\Pacecrest`. Uninstalling asks whether to delete it, and keeps it unless you choose Yes.
 </details>
 
 <details>

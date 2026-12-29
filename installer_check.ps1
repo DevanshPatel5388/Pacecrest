@@ -34,3 +34,12 @@ foreach ($file in 'THIRD-PARTY-NOTICES.md', 'licenses\LGPL-3.0.txt', 'licenses\P
     if (-not (Test-Path "$programs\Pacecrest\$file")) { throw "Missing $file" }
 }
 'ok   license notices are installed'
+
+# A silent uninstall removes the program and keeps the saved data.
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Pacecrest" | Out-Null
+Set-Content "$env:LOCALAPPDATA\Pacecrest\keep.txt" 'saved'
+Start-Process "$programs\Pacecrest\unins000.exe" $quiet -Wait
+Start-Sleep 5
+if (Test-Path "$programs\Pacecrest\Pacecrest.exe") { throw 'Pacecrest was not removed' }
+if (-not (Test-Path "$env:LOCALAPPDATA\Pacecrest\keep.txt")) { throw 'Saved data was deleted' }
+'ok   silent uninstall keeps saved data'

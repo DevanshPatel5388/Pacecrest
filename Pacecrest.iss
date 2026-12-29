@@ -1,8 +1,8 @@
 [Setup]
 AppName=Pacecrest
-AppVersion=0.7.3
+AppVersion=0.8.1
 AppPublisher=Devansh Patel
-VersionInfoVersion=0.7.3
+VersionInfoVersion=0.8.1
 VersionInfoDescription=Pacecrest Setup
 ArchitecturesAllowed=x64compatible
 MinVersion=10.0
@@ -46,5 +46,31 @@ begin
   begin
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Vela.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
     Exec(RemoveQuotes(Command), '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  end;
+end;
+
+{ Saved tasks, clipboard library and settings live outside the program folder. Ask before
+  removing them. A silent uninstall keeps them. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Code: Integer;
+  Local: String;
+begin
+  if CurUninstallStep = usUninstall then
+    Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Pacecrest.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
+  begin
+    if MsgBox('Also delete your Pacecrest data (tasks, saved clips, calendar link and settings)?' + #13#10 + #13#10 +
+        'This cannot be undone. Choose No to keep it for a later install.',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    begin
+      Local := ExpandConstant('{localappdata}');
+      DelTree(Local + '\Pacecrest', True, True, True);
+      DelTree(Local + '\Vela', True, True, True);
+      DelTree(Local + '\python\Vela', True, True, True);
+      DelTree(Local + '\pythonw\Vela', True, True, True);
+      RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Pacecrest');
+      RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Vela');
+    end;
   end;
 end;

@@ -5,14 +5,17 @@ from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QSc
                                QWidget)
 
 import windows
+from services import installed
 from services.browser import BROWSERS
 from services.focus import SYSTEM, host_of
 from ui.elements import ORANGE, QUIET, Button, Choice, Glide, IconButton, font
 from ui.icons import icon
 from ui.material import tile
+from ui.programs import ProgramPicker
 from ui.window import GlassWindow
 
 LEAST = 360, 400    # the cover never gets smaller than its question
+BROWSE = "browse"
 
 
 class Cover(GlassWindow):
@@ -170,7 +173,7 @@ class AllowedList(QWidget):
         head.setObjectName("group")
         column.addWidget(head)
         self.app = Choice()
-        self.app.setAccessibleName("Add an open program")
+        self.app.setAccessibleName("Add a program")
         self.app.activated.connect(self.add_app)
         column.addWidget(self.app)
         line = QHBoxLayout()
@@ -213,8 +216,26 @@ class AllowedList(QWidget):
 
     def add_app(self, index):
         found = self.app.itemData(index)
-        if found:
+        if found == BROWSE:
+            self.app.setCurrentIndex(0)
+            self.choose_programs()
+        elif found:
             self.programs[found[0]] = found[1]
+            self.show_rows()
+
+    def offered(self, rows):
+        """Leave out programs already allowed and those focus never covers."""
+        return [[exe, name] for exe, name in rows
+                if exe not in self.programs and exe not in SYSTEM and exe not in BROWSERS]
+
+    def choose_programs(self):
+        """Pick from every installed and open program."""
+        found = dict(installed.programs())
+        found.update(windows.open_programs())
+        rows = sorted(found.items(), key=lambda row: row[1].casefold())
+        picker = ProgramPicker(self.offered(rows), self.window())
+        if picker.exec():
+            self.programs.update(dict(picker.chosen()))
             self.show_rows()
 
     def add_site(self):
@@ -245,7 +266,7 @@ class AllowedList(QWidget):
             self.rows.addWidget(AllowedRow(host, "site", lambda checked=False, k=host: self.remove("site", k)))
         self.rows.addStretch()
         self.app.clear()
-        self.app.addItem("Add an open program\u2026", None)
-        for exe, name in sorted(windows.open_programs(), key=lambda row: row[1].casefold()):
-            if exe not in self.programs and exe not in SYSTEM and exe not in BROWSERS:
-                self.app.addItem(name, [exe, name])
+        self.app.addItem("Add a program\u2026", None)
+        self.app.addItem("Choose from all your programs\u2026", BROWSE)
+        for exe, name in self.offered(sorted(windows.open_programs(), key=lambda row: row[1].casefold())):
+            self.app.addItem(name, [exe, name])

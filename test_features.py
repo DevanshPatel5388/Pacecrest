@@ -64,4 +64,10 @@ class Features(unittest.TestCase):
         v.kind.setCurrentText("Pinned")
         self.assertEqual(v.cards.count(), 1)
         v.clear()
-        self.assertFalse(v.pins)
+        self.assertEqual(v.history.items, [item])   # Clearing keeps what is pinned.
+        v.history.toggle(item)
+        v.pin()
+        v.clear()
+        self.assertFalse(v.pins or v.history.items)
+        v.undo_clear()
+        self.assertEqual(v.history.items, [item])

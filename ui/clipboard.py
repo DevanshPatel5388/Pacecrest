@@ -1,9 +1,10 @@
-"""The Clipboard page: search, a gliding row of cards, and the paste queue buttons."""
+"""The Clipboard page: search, filters, a gliding row of cards, and the paste queue buttons."""
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel,
                                QListView, QListWidget, QVBoxLayout, QWidget)
 
-from ui.elements import Button, Choice, ClipCard, Glide
+from ui.elements import Button, ClipCard, Filters, Glide
+from ui.search import Field
 
 
 class ClipboardPage(QWidget):
@@ -14,19 +15,20 @@ class ClipboardPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 2, 0, 0)
         layout.setSpacing(8)
-        self.search = QLineEdit()
+        self.search = Field(tab=False)
         self.search.setClearButtonEnabled(True)
-        self.search.setPlaceholderText("Search \u2022 click a card to copy, or its circle to select several")
-        self.kind = Choice()
-        self.kind.addItems(["All", "Images", "Text", "Pinned", "Queue"])
+        self.search.setPlaceholderText("Search \u2022 \u2191 \u2193 to pick \u2022 Enter to copy")
+        self.kind = Filters(["All", "Pinned", "Text", "Links", "Colors", "Images", "Queue"])
+        self.snippet = Button("New snippet")
         self.capture = Button("Enable capture")
         self.capture.setCheckable(True)
         top = QHBoxLayout()
         top.setSpacing(8)
         top.addWidget(self.search, 1)
-        top.addWidget(self.kind)
+        top.addWidget(self.snippet)
         top.addWidget(self.capture)
         layout.addLayout(top)
+        layout.addWidget(self.kind)
 
         self.cards = QListWidget()
         self.cards.setObjectName("cards")
@@ -64,4 +66,4 @@ class ClipboardPage(QWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        self.empty.setGeometry(0, 44, self.width(), 120)
+        self.empty.setGeometry(0, 80, self.width(), 120)

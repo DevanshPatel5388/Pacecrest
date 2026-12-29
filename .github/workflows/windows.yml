@@ -20,6 +20,10 @@ jobs:
       - name: Build per-user installer
         shell: cmd
         run: call Build-Pacecrest.cmd
+      - name: Install LibreOffice, to check real conversions
+        continue-on-error: true
+        timeout-minutes: 10
+        run: choco install libreoffice-fresh -y --no-progress
       - name: Open the real app and take pictures
         shell: cmd
         run: .build\Scripts\python.exe windows_check.py

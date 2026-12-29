@@ -1,5 +1,23 @@
+import re
 import time
 from dataclasses import dataclass, field
+
+LINK = re.compile(r"(https?://|www\.)[^\s/$.?#][^\s]*", re.I)
+HEX = re.compile(r"#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})", re.I)
+RGB = re.compile(r"rgba?\(\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*([,/]\s*[\d.]+%?\s*)?\)", re.I)
+
+
+def color_of(text):
+    """@return "#rrggbb" when the whole text is a colour such as #0a84ff or rgb(10, 132, 255), else ""."""
+    text = text.strip()
+    found = HEX.fullmatch(text)
+    if found:
+        code = found[1].lower()
+        return "#" + ("".join(c * 2 for c in code) if len(code) == 3 else code[:6])
+    found = RGB.fullmatch(text)
+    if found and all(int(found[n]) <= 255 for n in (1, 2, 3)):
+        return "#" + "".join(f"{int(found[n]):02x}" for n in (1, 2, 3))
+    return ""
 
 
 @dataclass(eq=False)
@@ -9,13 +27,19 @@ class Clip:
     size: int
     copied: float = field(default_factory=time.time)
 
+    def kind(self):
+        """@return Text, Links, Colors, Images or Files: the names of the filters."""
+        if not isinstance(self.value, str):
+            return "Files" if hasattr(self.value, "suffix") else "Images"
+        if color_of(self.value):
+            return "Colors"
+        return "Links" if LINK.fullmatch(self.value.strip()) else "Text"
+
     def about(self):
         """What it is and how long ago it was copied."""
         minutes = int((time.time() - self.copied) // 60)
         age = "just now" if minutes < 1 else f"{minutes} min" if minutes < 60 else f"{minutes // 60} h"
-        kind = "Text" if isinstance(self.value, str) else "File" if hasattr(self.value, "suffix") else "Image"
-        if kind == "Text" and self.value.strip().lower().startswith(("http://", "https://")):
-            kind = "Link"
+        kind = {"Links": "Link", "Colors": "Color", "Images": "Image", "Files": "File"}.get(self.kind(), "Text")
         return f"{kind} \u2022 {age}"
 
 
@@ -27,8 +51,8 @@ class History:
         self.clear()
 
     def clear(self):
-        self.pins.clear()
-        self.items = []
+        """Forget everything except what is pinned."""
+        self.items = [clip for clip in getattr(self, "items", []) if clip in self.pins]
         self.selected = []
         self.queue = []
 

@@ -17,8 +17,13 @@ class Field(QLineEdit):
     step = Signal(int)
     leave = Signal()
 
+    def __init__(self, parent=None, tab=True):
+        """@param tab whether the Tab key leaves the page instead of going to the next control."""
+        super().__init__(parent)
+        self.tab = tab
+
     def event(self, event):
-        if event.type() == event.Type.KeyPress and event.key() == Qt.Key_Tab:
+        if self.tab and event.type() == event.Type.KeyPress and event.key() == Qt.Key_Tab:
             self.leave.emit()
             return True
         return super().event(event)

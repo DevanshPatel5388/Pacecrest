@@ -20,7 +20,7 @@ class Upgrade(unittest.TestCase):
         self.assertFalse(h.add(b))
         self.assertEqual(h.items, [c, a])
         h.clear()
-        self.assertFalse(h.pins)
+        self.assertEqual(set(h.items), h.pins)     # Clearing keeps what is pinned.
 
     def test_pdf(self):
         with TemporaryDirectory() as tmp:

@@ -43,7 +43,8 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 | --- | --- |
 | **Music controls** on the closed notch | **Daily to-do list** with timers, on your desktop |
 | **Focus mode** for each task | **Reports** for the week and the month |
-| **Clipboard history** with bulk paste | **Quick launch** for your favourite sites |
+| **Clipboard history** sorted by kind, with bulk paste | **Quick launch** for your favourite sites |
+| **Documents:** convert to PDF or Word | **PDF editor:** order, rotate, merge, split, add text, lock |
 | **Screen snips** with redaction, and text from pictures | **Calendar** events at a glance |
 | **Shelf** for files, PDFs and pictures | **Snippets** and **Projects** |
 | **One search box** to find, run, work out or ask | **Tools** for clipboard text and images |
@@ -63,9 +64,9 @@ Rest the pointer on the notch, click it, or pull it down. Home shows:
 
 Swipe sideways on a touchpad, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, to slide to the next page. Messages appear at the bottom for a moment.
 
-**Tabs:** Home, Today, Ask, Clipboard and Shelf are always there. **More** holds Snippets, Projects, Tools and Reports. Pin one to give it a tab, and drag tabs to change their order.
+**Tabs:** Home, Today, Ask, Clipboard and Shelf are always there. **More** holds Documents, Snippets, Projects, Tools and Reports. Pin one to give it a tab, and drag tabs to change their order.
 
-<img src="docs/more.png" alt="The More page with four cards, each with a Pin button" width="860">
+<img src="docs/more.png" alt="The More page with five cards, each with a Pin button" width="860">
 
 ### Search
 
@@ -154,6 +155,21 @@ Type or paste up to 5,000 characters and press <kbd>Enter</kbd>. It finds the la
 
 See your week or month: planned and spent time, tasks done on time, late, partial or missed, and your streaks. Export it all as a CSV table.
 
+### Documents
+
+<img src="docs/documents.png" alt="The Documents page with three tiles, To PDF, To Word and Edit PDF, and two finished files" width="860">
+
+Drag documents to the notch and drop them on a tile, or click a tile to choose files.
+
+- **To PDF:** Word, Excel, PowerPoint, OpenDocument, CSV and text files.
+- **To Word:** a PDF becomes a file you can edit. Simple layouts come out best. A scanned PDF holds only pictures, so it cannot be converted.
+- Pacecrest uses the Microsoft Office on your PC. Without it, install the free [LibreOffice](https://www.libreoffice.org). Text files need neither, and a PDF still gives you its text.
+- New files go next to the original, which is never changed. Drag them from the list to where you need them.
+
+<img src="docs/pdf-editor.png" alt="The PDF editor with small pages on the left and a page with added text on the right" width="860">
+
+**Edit PDF** opens a window where you drag pages into order, rotate or delete them, add another PDF, put text on a page, save only some pages, or lock the new file with a password (AES-256). Form fields and digital signatures may not work in the new file.
+
 ### Clipboard with bulk paste
 
 <img src="docs/clipboard.png" alt="The clipboard page with two selected cards and a button to copy them together" width="860">
@@ -161,7 +177,9 @@ See your week or month: planned and spent time, tasks done on time, late, partia
 - Turn on **Enable capture** to keep the texts and images you copy, up to 24 items, until you exit.
 - Select several cards, choose **Copy together**, and paste them all with one <kbd>Ctrl</kbd>+<kbd>V</kbd>. Pasting images needs a program that accepts them.
 - Or queue them, and paste one after another.
-- Search, filter and pin what you use often.
+- Clips are sorted into text, links, colours and images. A colour such as `#0A84FF` shows its shade.
+- Type to search, pick with <kbd>↑</kbd> <kbd>↓</kbd> and copy with <kbd>Enter</kbd>.
+- Pin what you use often. Pinned clips stay after a restart, and when you clear the history.
 
 ### Quick launch, calendar and mirror
 
@@ -237,7 +255,8 @@ More detail: [Projects and actions](PROJECTS.md).
 Pacecrest has no account, no ads and no tracking.
 
 - Your tasks, reports, snippets, shelf file lists, sites and calendar link are saved only on your computer, encrypted for your Windows account. Files you export are not encrypted.
-- Clipboard capture is off until you turn it on. The history is never written to disk, and it is gone when you exit. Pause capture before you copy passwords.
+- Clipboard capture is off until you turn it on. The history is gone when you exit and is never written to disk, except for the clips you pin. Those are saved encrypted. Pause capture before you copy passwords.
+- Documents are converted and edited on your computer. Nothing is uploaded.
 - During focus mode, Pacecrest reads the address bar of your browser, never the page. It keeps only the sites that you add.
 - Pacecrest uses the internet only for what you add or turn on: your calendar link, the icon of a site when you add it to quick launch, lyrics, weather and AI.
 - **Lyrics** are off until you turn them on. Then the title and artist of what you play, videos under 15 minutes included, go to lrclib.net.

@@ -31,7 +31,8 @@ def collect(target: Path) -> None:
         if name in BUILD_ONLY or name.startswith(COVERED):
             continue
         texts = [f for f in package.files or []
-                 if ".dist-info" in str(f) and f.name.upper().startswith(("LICENSE", "COPYING", "NOTICE"))]
+                 if ".dist-info" in str(f) and (f.name.upper().startswith(("LICENSE", "COPYING", "NOTICE"))
+                                                or "licenses" in f.parts)]
         for text in texts:
             (folder / name).mkdir(exist_ok=True)
             shutil.copy(package.locate_file(text), folder / name / text.name)

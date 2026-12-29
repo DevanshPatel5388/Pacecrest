@@ -9,8 +9,9 @@ from ui.material import tile
 from ui.physics import SLIDE, Value
 
 ICONS = {"Home": "home", "Today": "sun", "Ask": "ask", "Clipboard": "clipboard", "Shelf": "shelf",
-         "Snippets": "lines", "Projects": "folder", "Tools": "wrench", "Reports": "chart", "More": "down"}
-MORE = {"Snippets": ("Texts you type often", "#6a43a8"),
+         "Snippets": "lines", "Projects": "folder", "Tools": "wrench", "Reports": "chart", "Documents": "file", "More": "down"}
+MORE = {"Documents": ("Convert to PDF or Word, edit PDFs", "#1d5fb0"),
+        "Snippets": ("Texts you type often", "#6a43a8"),
         "Projects": ("Clips, notes and files by topic", "#a85a18"),
         "Tools": ("Tidy copied text and pictures", "#1f7f7a"),
         "Reports": ("Your week and month at a glance", "#23774a")}

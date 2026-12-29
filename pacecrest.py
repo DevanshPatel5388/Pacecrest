@@ -1,25 +1,28 @@
 """Pacecrest: starts the app and connects the pages, the services and the notch."""
 import json
+import sys
 import time
 import uuid
+from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QMimeData, QPoint, Qt, QUrl
+from PySide6.QtCore import QIODevice, QMimeData, QPoint, QSaveFile, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon, QImage, QKeySequence, QPixmap, QShortcut
-from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QHBoxLayout, QListWidget, QListWidgetItem,
+from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QHBoxLayout, QListWidget, QListWidgetItem, QPlainTextEdit,
                                QWidget)
 
 from bundle import bundle
 from desktop import Desktop, app_icon
 from extras import extras
 from history import Clip, History
-from project_store import protect
+from project_store import decode, encode, protect
 from projects import Projects
 from quick import quick_actions
 from services.agenda import Agenda
 from services.assistant import Assistant
 from services.camera import Camera
+from services.convert import OFFICE, PDF, Converter, fits
 from services.finder import Row, find
 from services.former import bring_all, data_folder
 from services.lastplayed import LastPlayed
@@ -31,12 +34,14 @@ from services.places import Places
 from tasks import Tasks
 from ui.ask import AskPage, TranslatePage
 from ui.clipboard import ClipboardPage
+from ui.documents import DocumentsPage
 from ui.elements import BLUE, Button, Glide, IconButton
 from ui.home import HomePage
 from ui.launch import LaunchBar, LaunchEditor
 from ui.lyrics import LyricsPage
 from ui.notch import OPEN_WIDTH, Notch
 from ui.pages import Pages
+from ui.pdfeditor import PdfEditor
 from ui.physics import clock
 from ui.search import SearchPage
 from ui.settings import SettingsPage
@@ -48,8 +53,8 @@ from utilities import Shelf
 from windows import PasteKey, excluded, keep_clipboard
 
 HEADER, FOOTER, SIDE = 46, 30, 24
-HEIGHTS = {"Home": 304, "Clipboard": 292, "Shelf": 372, "Snippets": 372, "Projects": 440,
-           "Tools": 412, "More": 306, "Settings": 468, "Lyrics": 324, "Today": 326,
+HEIGHTS = {"Home": 304, "Clipboard": 324, "Documents": 392, "Shelf": 372, "Snippets": 372, "Projects": 440,
+           "Tools": 412, "More": 392, "Settings": 468, "Lyrics": 324, "Today": 326,
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
 SEARCH_WIDTH = 640
@@ -113,6 +118,14 @@ class Pacecrest(QWidget):
             self.tabs.addTab(page, name)
             page.go.connect(self.open_page)
             page.copy.connect(self.copy_text)
+        self.converter = Converter(folder / "documents.dat" if self.windows else None, protect, self)
+        self.documents = DocumentsPage(self.converter)
+        self.tabs.addTab(self.documents, "Documents")
+        self.editor = PdfEditor(self.glass)
+        self.documents.said.connect(self.status.setText)
+        self.documents.edit.connect(self.edit_pdf)
+        self.converter.finished.connect(self.converted)
+        self.editor.saved.connect(self.converter.remember)
         self.more = MorePage()
         self.more.opened.connect(self.open_page)
         self.more.pinned.connect(self.set_pin)
@@ -154,6 +167,9 @@ class Pacecrest(QWidget):
         app.aboutToQuit.connect(self.shut_down)
         self.set_player(self.player.isChecked())
         self.cb.dataChanged.connect(self.read)
+        self.pinned_file = folder / "pinned.dat" if self.windows else None
+        self.kept = []          # the pinned clips as they were saved last
+        self.load_pins()
         self.mode(False)
         self.key.register_open()
         self.key.register_hide()
@@ -206,6 +222,9 @@ class Pacecrest(QWidget):
         self.capture, self.enqueue, self.next, self.empty = page.capture, page.enqueue, page.next, page.empty
         self.together = page.together
         self.search.textChanged.connect(self.refresh)
+        self.search.step.connect(self.pick)
+        self.search.returnPressed.connect(self.copy_picked)
+        page.snippet.clicked.connect(self.new_snippet)
         self.kind.currentIndexChanged.connect(self.change_filter)
         self.cards.itemClicked.connect(self.toggle)
         for button, action in ((page.capture.toggled, self.mode), (page.delete.clicked, self.remove_clips),
@@ -239,6 +258,22 @@ class Pacecrest(QWidget):
         QApplication.instance().installNativeEventFilter(self.key)
         self.desktop = Desktop(self, page.look, page.themes, page.opacity)
         page.look.addStretch()
+
+    # Documents
+
+    def edit_pdf(self, paths):
+        self.editor.open(paths)
+        if self.editor.failure:
+            self.status.setText(self.editor.failure)
+        else:
+            self.notch.collapse(give_back=False)
+
+    def converted(self, path, note):
+        name = Path(path).name
+        if self.is_open:
+            self.status.setText(f"{name} is ready" + (f" \u2022 {note}" if note else " \u2022 drag it from the list"))
+        else:
+            self.notch.say("Document ready")
 
     # Notch hooks
 
@@ -276,6 +311,10 @@ class Pacecrest(QWidget):
         self.home.rest()
         if self.tabs.name == "Search":  # Next time the notch is clicked, it opens on Home.
             self.tabs.open("Home")
+
+    def page_for(self, paths):
+        """@return the page that suits files which are being dragged to the notch."""
+        return "Documents" if paths and all(fits(path, OFFICE | PDF) for path in paths) else "Shelf"
 
     def dropped(self, data):
         shelf = self.findChild(Shelf)
@@ -354,6 +393,7 @@ class Pacecrest(QWidget):
         """What the bottom line says while there is no message."""
         on = self.capture.isChecked()
         self.status.set_rest({
+            "Documents": "Drop files on a tile. Anywhere else keeps them on the Shelf.",
             "Clipboard": "Capturing new text and images \u2022 pause before copying secrets" if on
             else "Capture off \u2022 enable to collect new copies until exit",
             "Search": "\u2191 \u2193 choose  \u2022  Enter do it  \u2022  Tab see all pages  \u2022  Esc close"}.get(self.tabs.name, ""))
@@ -437,6 +477,8 @@ class Pacecrest(QWidget):
                   for path in (shelf.item(i).text() for i in range(shelf.count()))]
         found += [Row("Sites", site.name, "Open in browser", "globe", "#1f7f7a", lambda u=site.url: self.open_site(u), site.url)
                   for site in self.launch.sites]
+        found += [Row("Documents", Path(path).name, "Open", "file", "#23774a", lambda p=path: open_file(p))
+                  for path in self.converter.recent if Path(path).exists()]
         found += [Row("Pages", name, "Open", "right", "#4a5168", lambda n=name: self.open_page(n))
                   for name in (*TABS, *MORE)]
         found += [Row("Actions", name, "Run", "bolt", "#4a5168", act) for name, act in self.actions.items()]
@@ -558,6 +600,8 @@ class Pacecrest(QWidget):
             self.media.start()
 
     def shut_down(self):
+        self.converter.stop()
+        self.editor.close()
         if self.windows and self.cb.ownsClipboard():
             keep_clipboard()
         self.site_editor.close()
@@ -636,10 +680,13 @@ class Pacecrest(QWidget):
         for clip in (h.queue if mode == "Queue" else h.items):
             if mode == "Pinned" and clip not in self.pins:
                 continue
-            if mode in ("Images", "Text") and isinstance(clip.value, QImage) != (mode == "Images"):
+            if mode in ("Text", "Links", "Colors", "Images") and clip.kind() != mode:
                 continue
             if self.search.text().casefold() in clip.label.casefold():
                 self.visible_clips.append(clip)
+        counts = Counter(clip.kind() for clip in h.items)
+        self.kind.show_counts({**counts, "All": len(h.items), "Pinned": len(self.pins), "Queue": len(h.queue)})
+        self.save_pins()
         self.cards.clear()
         for clip in self.visible_clips:
             order = h.selected.index(clip) + 1 if clip in h.selected else 0
@@ -656,6 +703,9 @@ class Pacecrest(QWidget):
         self.empty.setText("Enable capture, then copy text or an image" if fresh and not self.capture.isChecked()
                            else "Copy text or an image to get started" if fresh else "No matching clips")
         self.empty.setVisible(not self.visible_clips)
+        self.cards.itemDelegate().picking = bool(self.search.text() and self.visible_clips)
+        if self.cards.itemDelegate().picking:
+            self.cards.setCurrentRow(0)
         scroll.setValue(position)
         self.together.setText(f"Copy {len(h.selected)} together" if h.selected else "Copy together")
         self.together.setEnabled(bool(h.selected))
@@ -664,8 +714,70 @@ class Pacecrest(QWidget):
         self.next.setText(f"Copy next ({len(h.queue)})")
         self.next.setEnabled(bool(h.queue))
 
+    def pick(self, way):
+        """Choose the next or previous card with the keyboard."""
+        count = self.cards.count()
+        if count:
+            delegate = self.cards.itemDelegate()
+            row = (self.cards.currentRow() + way) % count if delegate.picking else 0
+            delegate.picking = True
+            self.cards.setCurrentRow(row)
+            self.cards.scrollToItem(self.cards.item(row))
+            self.cards.viewport().update()
+
+    def copy_picked(self):
+        if self.cards.itemDelegate().picking and 0 <= self.cards.currentRow() < len(self.visible_clips):
+            self.write(self.visible_clips[self.cards.currentRow()].value)
+
+    def new_snippet(self):
+        self.open_page("Snippets")
+        self.tabs.page("Snippets").findChild(QPlainTextEdit).setFocus()
+
+    def load_pins(self):
+        """Bring back the pinned clips of last time."""
+        if not self.pinned_file or not self.pinned_file.exists():
+            return
+        try:
+            clips = [decode(row) for row in json.loads(protect(self.pinned_file.read_bytes(), True))]
+        except (OSError, ValueError, TypeError):
+            try:                # Keep the unreadable file instead of writing over it.
+                self.pinned_file.replace(self.pinned_file.with_suffix(".unreadable"))
+            except OSError:
+                self.pinned_file = None
+            return
+        self.history.items = clips + self.history.items
+        self.pins.update(clips)
+        self.kept = clips
+
+    def save_pins(self):
+        """Save the pinned clips, encrypted. Nothing else of the history is ever written."""
+        now = [clip for clip in self.history.items if clip in self.pins]
+        if now == self.kept or not self.pinned_file:
+            return
+        self.kept = now
+        try:
+            if not now:
+                self.pinned_file.unlink(missing_ok=True)
+                return
+            self.pinned_file.parent.mkdir(parents=True, exist_ok=True)
+            raw, out = protect(json.dumps([encode(clip) for clip in now]).encode()), QSaveFile(str(self.pinned_file))
+            if not out.open(QIODevice.WriteOnly) or out.write(raw) != len(raw) or not out.commit():
+                raise OSError("disk error")
+        except (OSError, ValueError) as error:
+            self.status.setText(f"Pinned clips not saved: {error}")
+
     def toggle(self, item):
         clip = self.visible_clips[self.cards.row(item)]
+        mark = self.cards.itemDelegate().on_mark
+        if mark == "pin":
+            self.pins.symmetric_difference_update([clip])
+            self.refresh()
+            return
+        if mark == "drop":
+            for group in (self.history.items, self.history.queue, self.history.selected):
+                group[:] = [other for other in group if other is not clip]
+            self.refresh()
+            return
         # Once something is selected, every click selects, so a miss cannot copy and close.
         if (self.history.selected or self.cards.itemDelegate().on_circle
                 or QApplication.keyboardModifiers() & Qt.ControlModifier):
@@ -741,7 +853,7 @@ class Pacecrest(QWidget):
         items, queue, selected, pins = h.items[:], h.queue[:], h.selected[:], set(h.pins)
 
         def restore():
-            newer = h.items[:]
+            newer = [clip for clip in h.items if clip not in items]
             h.clear()
             h.items, h.queue, h.selected = items, queue, selected
             h.pins.update(pins)
@@ -754,11 +866,40 @@ class Pacecrest(QWidget):
         self.history.clear()
         self.search.clear()
         self.refresh()
-        self.status.setText("History cleared • projects and Windows clipboard unchanged")
+        self.status.setText("History cleared • pinned clips, projects and the Windows clipboard are unchanged")
+
+
+def self_check(report):
+    """Prove that the packaged program holds every part it needs. Used by the build server.
+
+    @param report file that gets "ok" or what went wrong.
+    """
+    import tempfile
+    from services.convert import SCRIPT, text_to_pdf
+    from services.pdfedit import Note, PdfPlan
+    from services.pdfview import PdfView
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            text, plain, locked = (Path(folder) / name for name in ("a.txt", "a.pdf", "b.pdf"))
+            text.write_text("Pacecrest", encoding="utf-8")
+            text_to_pdf(text, plain)
+            plan = PdfPlan()
+            plan.add(plain)
+            plan.write_on(0, Note("Added", .5, .5))
+            plan.save(locked, password="key")
+            view = PdfView(locked.read_bytes(), "key")
+            drawn = not view.draw(0, 200, 200).isNull()
+            view.close()
+        Path(report).write_text("ok" if drawn and SCRIPT.is_file() else "a part is missing", encoding="utf-8")
+    except Exception as error:
+        Path(report).write_text(repr(error), encoding="utf-8")
 
 
 if __name__ == "__main__":
     app = QApplication([])
+    if len(sys.argv) == 3 and sys.argv[1] == "--self-check":
+        self_check(sys.argv[2])
+        sys.exit()
     app.setQuitOnLastWindowClosed(False)
     app.setStyleSheet(STYLE)
     pacecrest = Pacecrest()

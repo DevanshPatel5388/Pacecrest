@@ -132,6 +132,53 @@ def check_search(pacecrest, check, shoot):
     check("the shortcut closes the search", not pacecrest.is_open)
 
 
+def check_documents(pacecrest, check, shoot):
+    """Convert real files, and edit the result in the real window."""
+    import tempfile
+    from services import convert
+    folder = Path(tempfile.mkdtemp())
+    for command in ("convert.ps1", "ocr.ps1"):
+        look = ("$e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile("
+                f"(Resolve-Path '{command}'), [ref]$null, [ref]$e); exit $e.Count")
+        check(f"{command} can be read", subprocess.run(["powershell", "-NoProfile", "-Command", look]).returncode == 0)
+    print("converter:", convert.helper() or "none", "office", repr(convert.office_app("a.docx")))
+    convert.write_docx(folder / "Plan & notes.docx", [["Quarterly plan"], ["Page two"]])
+    (folder / "Notes.txt").write_text("Call the printer", encoding="utf-8")
+    bot, trouble = pacecrest.converter, []
+    bot.failed.connect(trouble.append)
+    pacecrest.open_page("Documents")
+    pacecrest.notch.expand()
+    files = [folder / "Notes.txt"] + ([folder / "Plan & notes.docx"] if convert.helper() else [])
+    bot.add(files)
+    end = time.monotonic() + 200
+    while bot.busy and time.monotonic() < end:
+        QTest.qWait(100)
+    print("made:", sorted(path.name for path in folder.iterdir()), "trouble:", trouble)
+    check("documents become PDFs", all(path.with_suffix(".pdf").exists() for path in files) and not trouble)
+    if convert.helper():
+        bot.add([folder / "Plan & notes.pdf"])
+        while bot.busy and time.monotonic() < end + 200:
+            QTest.qWait(100)
+        check("a PDF becomes a Word file", (folder / "Plan & notes (2).docx").exists())
+    QTest.qWait(400)
+    shoot("2-documents")
+    pacecrest.edit_pdf([str(path.with_suffix(".pdf")) for path in files])
+    QTest.qWait(1200)
+    editor = pacecrest.editor
+    check("the PDF editor opens", editor.isVisible() and editor.list.count() == len(editor.plan.sheets) > 0)
+    editor.words.setText("Approved")
+    editor.write(.4, .1)
+    QTest.qWait(300)
+    shoot("2-pdf-editor")
+    editor.save(None)
+    check("the edited PDF is saved", (folder / "Notes (edited).pdf").exists())
+    editor.close()
+    bot.forget()
+    pacecrest.open_page("Home")
+    pacecrest.notch.collapse()
+    QTest.qWait(700)
+
+
 def check_online(pacecrest):
     """Ask the real services. Printed only: their being away must not stop a build."""
     from services.lyrics import ask
@@ -529,6 +576,7 @@ def main():
 
     check_hover(pacecrest, check, screen)
     check_search(pacecrest, check, shoot)
+    check_documents(pacecrest, check, shoot)
     check_online(pacecrest)
     before = windows.foreground()
     began = time.perf_counter()
@@ -604,6 +652,11 @@ def main():
     check_launch(pacecrest, check, shoot)
     program = Path("dist/Pacecrest/Pacecrest.exe")
     if program.exists():
+        report = OUT / "self-check.txt"
+        subprocess.run([str(program), "--self-check", str(report.resolve())], timeout=120)
+        said = report.read_text(encoding="utf-8") if report.exists() else "no answer"
+        print("packaged self-check:", said)
+        check("the packaged app has every part", said == "ok")
         run = subprocess.Popen([str(program)])
         notch.hide()
         QTest.qWait(9000)

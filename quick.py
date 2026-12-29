@@ -35,6 +35,9 @@ def quick_actions(panel):
                "Add a task": panel.tasks.add, "Open reports": panel.tasks.reports.open,
                "Start or pause clipboard capture": panel.capture.toggle,
                "Show the lyrics": lead_to("Lyrics"), "Translate text": lead_to("Translate"),
+               "Convert a file to PDF": lambda: (panel.open_page("Documents"), panel.documents.to_pdf.choose()),
+               "Convert a PDF to Word": lambda: (panel.open_page("Documents"), panel.documents.to_word.choose()),
+               "Edit, merge or split a PDF": lambda: (panel.open_page("Documents"), panel.documents.change.choose()),
                "Open settings": lead_to("Settings"),
                "Count words and characters in copied text": count,
                "Start current project queue": panel.projects.start}

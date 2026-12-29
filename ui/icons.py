@@ -8,6 +8,8 @@ from PySide6.QtSvg import QSvgRenderer
 STROKE = 'fill="none" stroke="C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
 CLOUD = "M7 18a4 4 0 0 1-.500-8 6 6 0 0 1 11.500 1.500A3.300 3.300 0 0 1 17.500 18z"
 SHAPES = {
+    "pencil": f'<path d="M4 20l1-4.500L16.500 4a2 2 0 0 1 3 0l.500.500a2 2 0 0 1 0 3L8.500 19z" {STROKE}/>',
+    "trash": f'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" {STROKE}/>',
     "search": f'<circle cx="10.500" cy="10.500" r="6.500" {STROKE}/><path d="M15.500 15.500L21 21" {STROKE}/>',
     "ask": f'<path d="M4 5h16v11H11l-5 4v-4H4z" {STROKE}/>',
     "lines": f'<path d="M5 3h14v18H5zM8.500 8h7M8.500 12h7M8.500 16h4" {STROKE}/>',

@@ -530,7 +530,7 @@ class Notch(QWidget):
             event.setDropAction(Qt.CopyAction)
             event.accept()
             if not self.is_open:
-                self.panel.open_page("Shelf")
+                self.panel.open_page(self.panel.page_for([u.toLocalFile() for u in event.mimeData().urls()]))
                 self.expand(focus=False)
 
     def dragMoveEvent(self, event):

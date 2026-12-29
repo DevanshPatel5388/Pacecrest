@@ -2,11 +2,12 @@
 import math
 
 from PySide6.QtCore import QEvent, QFileInfo, QObject, QPoint, QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen, QPixmap, QTransform
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (QAbstractScrollArea, QCheckBox, QComboBox, QFileIconProvider,
                                QPushButton, QStyle,
                                QStyledItemDelegate, QWidget)
 
+from history import color_of
 from ui.icons import icon
 from ui.material import tile
 from ui.physics import FADE, PRESS, SLIDE, Value, clock, friction, rubber
@@ -423,6 +424,102 @@ class Glide(QObject):
         return inside if inside != QPoint() else QPoint(edge, edge)
 
 
+class Filters(QWidget):
+    """A row of names with counts, of which one is chosen. Empty kinds stay hidden."""
+    currentIndexChanged = Signal(int)
+
+    def __init__(self, names):
+        super().__init__()
+        self.names, self.counts, self.at = names, {}, 0
+        self.lit = Value(self, 0, SLIDE)
+        self.wide = Value(self, 0, SLIDE)
+        self.over = -1
+        self.setFixedHeight(28)
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.TabFocus)
+        self.setCursor(Qt.PointingHandCursor)
+        self.show_counts({})
+
+    def currentText(self):
+        return self.names[self.at]
+
+    def setCurrentText(self, name):
+        if name in self.names and self.names.index(name) != self.at:
+            self.at = self.names.index(name)
+            self.settle()
+            self.currentIndexChanged.emit(self.at)
+
+    def show_counts(self, counts):
+        self.counts = counts
+        self.settle()
+
+    def boxes(self):
+        """@return [(index, rectangle)] of the names in view."""
+        found, x = [], 0.0
+        metrics = QFontMetrics(font(12, QFont.DemiBold))
+        for i, name in enumerate(self.names):
+            if i and i != self.at and not self.counts.get(name):
+                continue
+            wide = metrics.horizontalAdvance(self.label(i)) + 24
+            found.append((i, QRectF(x, 1, wide, 26)))
+            x += wide + 5
+        return found
+
+    def label(self, i):
+        count = self.counts.get(self.names[i], 0)
+        return f"{self.names[i]}  {count}" if count else self.names[i]
+
+    def settle(self):
+        box = dict(self.boxes())[self.at]
+        move = Value.to if self.isVisible() else Value.jump
+        move(self.lit, box.x())
+        move(self.wide, box.width())
+        self.setAccessibleName(f"Show {self.label(self.at)}")
+        self.update()
+
+    def on_frame(self):
+        self.update()
+
+    def keyPressEvent(self, event):
+        shown = [i for i, _ in self.boxes()]
+        way = {Qt.Key_Right: 1, Qt.Key_Left: -1}.get(event.key())
+        if way:
+            self.setCurrentText(self.names[shown[(shown.index(self.at) + way) % len(shown)]])
+        else:
+            super().keyPressEvent(event)
+
+    def hit(self, event):
+        return next((i for i, box in self.boxes() if box.contains(event.position())), -1)
+
+    def mousePressEvent(self, event):
+        event.accept()
+
+    def mouseReleaseEvent(self, event):
+        i = self.hit(event)
+        if i >= 0:
+            self.setCurrentText(self.names[i])
+
+    def mouseMoveEvent(self, event):
+        self.over = self.hit(event)
+        self.update()
+
+    def leaveEvent(self, event):
+        self.over = -1
+        self.update()
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
+        tile(p, QRectF(self.lit.value, 1, self.wide.value, 26), 13, 1)
+        if self.hasFocus():
+            p.setPen(QColor(255, 255, 255, 150))
+            p.drawRoundedRect(QRectF(self.lit.value, 1, self.wide.value, 26), 13, 13)
+        p.setFont(font(12, QFont.DemiBold))
+        for i, box in self.boxes():
+            p.setPen(QColor(WHITE if i in (self.at, self.over) else QUIET))
+            p.drawText(box, Qt.AlignCenter, self.label(i))
+
+
 class ClipCard(QStyledItemDelegate):
     """Draws one clipboard entry as a glass card."""
     SIZE = QSize(196, 118)
@@ -432,6 +529,8 @@ class ClipCard(QStyledItemDelegate):
         super().__init__(view)
         self.clip_at, self.state_of = clip_at, state_of
         self.on_circle = False      # whether the last press was on the selection circle
+        self.on_mark = ""           # "pin" or "drop" when it was on one of the small buttons
+        self.picking = False        # whether the keyboard is choosing a card
 
     def sizeHint(self, option, index):
         return self.SIZE
@@ -441,9 +540,16 @@ class ClipCard(QStyledItemDelegate):
         """The selection circle of a card. @param rect the whole item."""
         return QRectF(rect.right() - 33, rect.top() + 11, 20, 20)
 
+    @staticmethod
+    def marks(rect):
+        """The small buttons at the bottom of a card."""
+        return {name: QRectF(rect.right() - away, rect.bottom() - 30, 18, 18) for name, away in (("pin", 58), ("drop", 34))}
+
     def editorEvent(self, event, model, option, index):
         if event.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick):
             self.on_circle = self.circle(option.rect).adjusted(-8, -8, 8, 8).contains(event.position())
+            self.on_mark = next((name for name, box in self.marks(option.rect).items()
+                                 if box.adjusted(-3, -4, 3, 4).contains(event.position())), "")
         return super().editorEvent(event, model, option, index)
 
     def paint(self, p, option, index):
@@ -453,12 +559,22 @@ class ClipCard(QStyledItemDelegate):
         order, pinned = self.state_of(clip)
         r = QRectF(option.rect).adjusted(4, 4, -6, -4)
         p.save()
-        tile(p, r, 16, 1.0 if option.state & QStyle.State_MouseOver else 0.0)
+        over = bool(option.state & QStyle.State_MouseOver)
+        tile(p, r, 16, 1.0 if over else 0.0)
+        if self.picking and index.row() == option.widget.currentRow():
+            p.setPen(QPen(QColor(WHITE), 1.8))
+            p.setBrush(Qt.NoBrush)
+            p.drawRoundedRect(r.adjusted(1, 1, -1, -1), 15, 15)
         thumb = getattr(clip, "thumbnail", None)
+        shade = color_of(clip.value) if isinstance(clip.value, str) else ""
         inside = r.adjusted(13, 11, -13, -30)
         if thumb:
             thumb.paint(p, inside.toAlignedRect(), Qt.AlignCenter)
         else:
+            if shade:
+                p.setPen(QPen(QColor(255, 255, 255, 90), 1))
+                p.setBrush(QColor(shade))
+                p.drawRoundedRect(QRectF(inside.x(), inside.y() + 26, inside.width(), 34), 9, 9)
             p.setPen(QColor(WHITE))
             p.setFont(font(13))
             words = " ".join(clip.label.split())[:160]
@@ -469,9 +585,11 @@ class ClipCard(QStyledItemDelegate):
         p.setFont(font(11))
         p.setPen(QColor(QUIET))
         p.drawText(r.adjusted(13, 0, -13, -9), Qt.AlignLeft | Qt.AlignBottom, clip.about())
-        if pinned:
-            p.setPen(QColor("#ffd60a"))
-            p.drawText(r.adjusted(13, 0, -13, -9), Qt.AlignRight | Qt.AlignBottom, "★ Pinned")
+        spots = self.marks(option.rect)
+        if pinned or over:
+            p.drawPixmap(spots["pin"].topLeft() + QPointF(2, 2), icon("pin", 14, "#ffd60a" if pinned else WHITE, 3.0))
+        if over:
+            p.drawPixmap(spots["drop"].topLeft() + QPointF(2, 2), icon("trash", 14, WHITE, 3.0))
         spot = self.circle(option.rect)
         if not order and option.state & QStyle.State_MouseOver:
             p.setPen(QPen(QColor(WHITE), 1.5))

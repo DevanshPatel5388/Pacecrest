@@ -28,6 +28,8 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 
 ## Behaviour worth knowing
 
+- Conversion with Microsoft Office needs a PC that has it. The build server checks LibreOffice only, so try Word, Excel, PowerPoint and PDF to Word by hand.
+- To convert a PDF, Word is told for that moment not to ask first (`DisableConvertPdfWarning`). The old setting is put back.
 - Clipboard history drops the oldest unpinned entries beyond 24 items or an estimated 64 MiB.
 - Windows does not always tell which program owns the clipboard, so the list of skipped programs is a help, not a guarantee.
 - *Live glass* keeps the backdrop moving. Windows then leaves the open notch out of screenshots and screen sharing.
@@ -54,6 +56,8 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `services/lyrics.py`, `ui/lyrics.py` | Finds synced lyrics and follows the song |
 | `services/places.py`, `ui/today.py` | Weather and world clocks, and the Today page |
 | `services/assistant.py`, `ui/ask.py` | The AI connection, and the Ask and Translate pages. A new service needs one entry in `SERVICES` |
+| `services/convert.py`, `convert.ps1`, `ui/documents.py` | Conversion with Office or LibreOffice, and the Documents page |
+| `services/pdfedit.py`, `services/pdfview.py`, `ui/pdfeditor.py` | The PDF editor: the plan of pages, drawing them, and the window |
 | `services/maths.py` | Works out a typed sum without running code |
 | `services/former.py` | Brings over what was saved under the old name |
 | `bundle.py` | Combines several clips into one paste |

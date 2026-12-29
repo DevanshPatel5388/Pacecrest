@@ -21,11 +21,12 @@ A glass notch for Windows 11 that keeps your music, tasks, clipboard and daily t
 
 ## Demo
 
+
 <div align="center">
 
 <a href="docs/pacecrest-demo.mp4"><img src="docs/demo-poster.jpg" alt="Play the Pacecrest demo video" width="860"></a>
 
-**[Watch the full demo](docs/pacecrest-demo.mp4)** (3 minutes 23 seconds)
+**[Watch the full demo]https://github.com/user-attachments/assets/1f50daf4-97cc-4ee4-a57c-3570f492c317** (3 minutes 23 seconds)
 
 </div>
 

@@ -32,10 +32,16 @@ class Tab(Element, QPushButton):
         self.setFocusPolicy(Qt.TabFocus)
         self.setAccessibleName(text)
 
-    def measure(self, icons, pad):
-        """@param icons whether there is room for them. More always keeps its arrow. @param pad space on each side."""
-        self.pad = pad
+    def measure(self, icons, pad, words):
+        """@param icons whether there is room for them. More always keeps its arrow.
+        @param pad space on each side. @param words False leaves only the icons.
+        """
+        self.pad, self.words = pad, words
         self.pictured = icons or self.text() == "More"
+        self.setToolTip("" if words else self.text())
+        if not words:
+            self.setFixedSize(GLYPH + 2 * pad, 28)
+            return
         wide = QFontMetrics(font(13, QFont.DemiBold)).horizontalAdvance(self.text())
         self.setFixedSize(wide + 2 * pad + (GLYPH + 6 if self.pictured else 0), 28)
 
@@ -80,7 +86,8 @@ class Tab(Element, QPushButton):
             x += GLYPH + 6
         p.setFont(font(13, QFont.DemiBold))
         p.setPen(shade)
-        p.drawText(QRectF(x, 0, self.width() - x, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())
+        if self.words:
+            p.drawText(QRectF(x, 0, self.width() - x, self.height()), Qt.AlignVCenter | Qt.AlignLeft, self.text())
         if after:
             p.drawPixmap(QPointF(self.width() - self.pad - GLYPH + 2, 8), icon("down", 12, shade.name(), 3.0))
         if self.light:
@@ -113,7 +120,7 @@ class TabBar(QWidget):
     def movable(name):
         return name != "More"
 
-    def set_names(self, names, icons=True, pad=11):
+    def set_names(self, names, icons=True, pad=11, words=True):
         """Show these tabs in this order, followed by More."""
         names = [*names, "More"]
         picked = next((name for name, tab in self.tabs.items() if tab.isChecked()), "")
@@ -128,7 +135,7 @@ class TabBar(QWidget):
             tab.show()
         self.names, self.icons = names, icons
         for tab in self.tabs.values():
-            tab.measure(icons, pad)
+            tab.measure(icons, pad, words)
         self.line_up(fresh)
         self.select(picked if picked in self.tabs else "")
 

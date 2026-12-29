@@ -124,9 +124,11 @@ class LayoutTest(unittest.TestCase):
         from unittest.mock import patch
         import ui.tabs
         from ui.elements import font
-        with patch.object(ui.tabs, "font", lambda size, weight=400: font(round(size * 1.12), weight)):
-            self.v.set_tabs(["Snippets", "Projects", "Tools", "Reports"])
-        self.assertLessEqual(self.v.bar.width() + self.v.door.width() + 46, 812)
+        for scale in (1.12, 1.6, 2.5):
+            with patch.object(ui.tabs, "font", lambda size, weight=400: font(round(size * scale), weight)):
+                self.v.set_tabs(["Snippets", "Projects", "Tools", "Reports"])
+                self.assertFalse(self.v.bar.grab().isNull())
+            self.assertLessEqual(self.v.bar.width() + self.v.door.width() + 46, 812, scale)
 
     def test_short_messages(self):
         v = self.v

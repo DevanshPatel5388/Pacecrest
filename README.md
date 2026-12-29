@@ -38,6 +38,19 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 | **Shelf** for files, PDFs and pictures | **Snippets** and **Projects** |
 | **Tools** and **Actions** for clipboard text and images | **Tray menu** and display settings |
 
+### Home
+
+<img src="docs/home.png" alt="The Home page, with the player on the left, the calendar in the middle, quick tools on the right and sites below" width="860">
+
+Click the notch, pull it down, or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>. Home shows:
+
+- **Player:** cover art, title and artist, previous, play or pause and next, a position slider with the time, and a volume slider.
+- **Calendar:** the month and a strip of days. Click a day or scroll to move. Below it is the next event of that day; click it to see the others. Without a calendar, it takes you to Settings to add one.
+- **Quick tools:** **Read text**, **Snip** and **Mirror**.
+- **Quick launch:** your sites in a row. The last tile adds, removes or reorders them.
+
+Every page has tabs across the top, the date and time, and buttons for clipboard capture, snip and settings. Messages appear at the bottom.
+
 ### A notch that shows what matters
 
 <img src="docs/notch.png" alt="The closed notch at rest, with music, with music and a timer, and with a timer" width="860">

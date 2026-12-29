@@ -50,6 +50,7 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `services/launch.py`, `ui/launch.py` | Quick launch sites |
 | `services/lyrics.py`, `ui/lyrics.py` | Finds synced lyrics and follows the song |
 | `services/places.py`, `ui/today.py` | Weather and world clocks, and the Today page |
+| `services/assistant.py`, `ui/ask.py` | The AI connection, and the Ask and Translate pages. A new service needs one entry in `SERVICES` |
 | `services/maths.py` | Works out a typed sum without running code |
 | `services/former.py` | Brings over what was saved under the old name |
 | `bundle.py` | Combines several clips into one paste |

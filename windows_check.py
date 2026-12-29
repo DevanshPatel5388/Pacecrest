@@ -132,6 +132,12 @@ def check_online(pacecrest):
         pacecrest.places.changed.emit()
     except Exception as error:
         print("online weather failed:", repr(error))
+    from services.assistant import Trouble, models
+    for kind in ("gemini", "openai", "ollama"):
+        try:
+            print("online AI:", kind, models(kind, "not-a-real-key"))
+        except Trouble as error:  # A refused key proves that the address and the reply are understood.
+            print("online AI:", kind, "says:", error)
 
 
 def check_todo(pacecrest, wall, check, shoot, screen):

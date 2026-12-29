@@ -79,7 +79,8 @@ class Desktop:
         self.display.currentIndexChanged.connect(panel.place)
         self.anchor.currentIndexChanged.connect(panel.place)
         if self.settings:
-            for key, box in [('theme', themes), ('position', self.anchor), ('screen', self.display)]:
+            for key, box in [('theme', themes), ('position', self.anchor), ('screen', self.display),
+                             ('translate', panel.translate.language)]:
                 index = box.findText(self.settings.value(key, ''))
                 if index >= 0:
                     box.setCurrentIndex(index)

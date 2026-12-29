@@ -16,6 +16,7 @@ from project_store import protect
 from projects import Projects
 from quick import quick_actions
 from services.agenda import Agenda
+from services.assistant import Assistant
 from services.camera import Camera
 from services.former import bring_all, data_folder
 from services.lastplayed import LastPlayed
@@ -24,6 +25,7 @@ from services.lyrics import Lyricist
 from services.media import MediaWorker
 from services.places import Places
 from tasks import Tasks
+from ui.ask import AskPage, TranslatePage
 from ui.clipboard import ClipboardPage
 from ui.elements import GREEN, WHITE, Button, Glide, IconButton, TabBar
 from ui.home import HomePage
@@ -40,8 +42,10 @@ from windows import PasteKey, excluded
 
 HEADER, FOOTER, SIDE = 46, 30, 24
 HEIGHTS = {"Home": 304, "Clipboard": 292, "Shelf": 372, "Snippets": 372, "Projects": 440,
-           "Tools": 412, "Actions": 372, "Settings": 468, "Lyrics": 324, "Today": 326}
-TABS = ("Home", "Today", "Clipboard", "Shelf", "Snippets", "Projects", "Tools", "Actions")
+           "Tools": 412, "Actions": 372, "Settings": 468, "Lyrics": 324, "Today": 326,
+           "Ask": 432, "Translate": 372}
+TABS = ("Home", "Today", "Ask", "Clipboard", "Shelf", "Snippets", "Projects", "Tools", "Actions")
+INSIDE = {"Lyrics": "Home", "Translate": "Ask"}   # pages without a tab, and the tab they belong to
 SWIPE = 120                 # wheel units sideways that count as one page
 
 
@@ -95,10 +99,17 @@ class Pacecrest(QWidget):
         self.places.changed.connect(lambda: self.status.setText(""))
         self.today.said.connect(self.status.setText)
         self.today.tasks.add.clicked.connect(self.tasks.add)
+        self.assistant = Assistant(folder / "assistant.dat" if self.windows else None, protect, self)
+        self.assistant.failed.connect(self.status.setText)
+        self.ask, self.translate = AskPage(self.assistant), TranslatePage(self.assistant)
+        for page, name in ((self.ask, "Ask"), (self.translate, "Translate")):
+            self.tabs.addTab(page, name)
+            page.go.connect(self.open_page)
+            page.copy.connect(self.copy_text)
         self.build_settings()
         for name in TABS:
             self.bar.add(name)
-        self.tabs.order = ["Home", "Lyrics", *TABS[1:], "Settings"]
+        self.tabs.order = ["Home", "Lyrics", "Today", "Ask", "Translate", *TABS[3:], "Settings"]
         self.swiped = self.swiped_at = 0
         for keys, way in (("Ctrl+Tab", 1), ("Ctrl+Shift+Tab", -1)):
             QShortcut(QKeySequence(keys), self, lambda w=way: self.tabs.step(w), context=Qt.WindowShortcut)
@@ -282,11 +293,23 @@ class Pacecrest(QWidget):
         else:
             self.status.setText("Windows could not open your default browser")
 
+    def copy_text(self, text):
+        """Copy an answer and stay open, so the conversation can go on."""
+        if text:
+            self.cb.setText(text)
+            self.status.setText("Copied")
+
+    def ask_about(self, text):
+        """Open the Ask page with a question."""
+        self.open_page("Ask")
+        if self.assistant.ready and not self.ask.number:
+            self.ask.put(text)
+
     def open_page(self, name):
         self.tabs.open(name)
 
     def page_changed(self, name):
-        self.bar.select("Home" if name == "Lyrics" else name)
+        self.bar.select(INSIDE.get(name, name))
         self.home.rest()
         self.notch.grow()
 

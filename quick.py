@@ -49,12 +49,18 @@ def quick_actions(panel):
                 b.click()
             actions[button.text()] = tool
 
+    asked = []      # the offer to send the words to the AI, always last
+
     def search():
         results.clear()
+        asked.clear()
         result = answer(query.text())
         if result:
             results.addItem(f"= {result}")
+        if query.text().strip() and not result and panel.assistant.ready:
+            asked.append(f"Ask AI: {query.text().strip()}")
         results.addItems([name for name in actions if query.text().casefold() in name.casefold()])
+        results.addItems(asked)
         results.setCurrentRow(0)
 
     def run():
@@ -62,6 +68,10 @@ def quick_actions(panel):
         if result and results.currentRow() == 0:
             if panel.write(result):
                 panel.status.setText(f"{result} copied")
+        elif asked and results.currentItem() and results.currentRow() == results.count() - 1:
+            text = query.text().strip()
+            query.clear()
+            panel.ask_about(text)
         elif results.currentItem():
             actions[results.currentItem().text()]()
 

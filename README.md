@@ -48,6 +48,7 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 | **Shelf** for files, PDFs and pictures | **Snippets** and **Projects** |
 | **Tools** and **Actions** for clipboard text and images | **Tray menu** and display settings |
 | **Synced lyrics** on the notch and on their own page | **Today:** weather, world clocks and your progress |
+| **Ask** an AI you choose, with your own key or on your PC | **Translate** between 29 languages |
 
 ### Home
 
@@ -88,6 +89,21 @@ Swipe sideways on a touchpad, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, to slide 
 - **Weather:** now and the next five days for a city you choose.
 - **World clock:** the time in up to four cities.
 - **To-do today:** how much of your plan is done, and what comes next.
+
+### Ask an AI
+
+<img src="docs/ask.png" alt="The Ask page with a short conversation and buttons to summarize or fix copied text" width="860">
+
+- Ask a question and watch the answer appear. **Actions** can send a question too.
+- Copy text anywhere, then choose **Summarize**, **Fix writing**, **Draft a reply** or **Explain**.
+- You choose who answers: Google Gemini, which has a free tier, OpenAI, or Ollama, which runs on your own PC. Pacecrest has no AI of its own, so Gemini and OpenAI need your own key.
+- AI can be wrong. It cannot see your screen or change anything on your PC.
+
+### Translate
+
+<img src="docs/translate.png" alt="The Translate page with French on the left and English on the right" width="860">
+
+Type or paste up to 5,000 characters and press <kbd>Enter</kbd>. It finds the language by itself. **Swap** translates the result back. Translate uses the AI you connected on the Ask page.
 
 ### A to-do list on your desktop
 
@@ -213,9 +229,10 @@ Pacecrest has no account, no ads and no tracking.
 - Your tasks, reports, snippets, shelf file lists, sites and calendar link are saved only on your computer, encrypted for your Windows account. Files you export are not encrypted.
 - Clipboard capture is off until you turn it on. The history is never written to disk, and it is gone when you exit. Pause capture before you copy passwords.
 - During focus mode, Pacecrest reads the address bar of your browser, never the page. It keeps only the sites that you add.
-- Pacecrest uses the internet only for what you add or turn on: your calendar link, the icon of a site when you add it to quick launch, lyrics and weather.
+- Pacecrest uses the internet only for what you add or turn on: your calendar link, the icon of a site when you add it to quick launch, lyrics, weather and AI.
 - **Lyrics** are off until you turn them on. Then the title and artist of what you play, videos under 15 minutes included, go to lrclib.net.
 - **Weather and world clock** send the name of a city you add, and later its coordinates, to open-meteo.com. Pacecrest does not read your location.
+- **Ask and Translate** do nothing until you connect a service. Then what you ask or translate, and the earlier messages of that chat, go straight to that service under its own terms. Google may use what you send on its free tier to improve its products. With Ollama, nothing leaves your PC. Your key is saved encrypted, and conversations are not saved.
 - If the player was closed, the play button opens Spotify, when installed, and resumes it. Without the app, a song from Spotify's web player reopens the web player, where you press play. Other tracks open a search.
 
 ## Questions

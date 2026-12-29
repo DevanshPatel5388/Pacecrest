@@ -11,8 +11,9 @@ from ui.ink import PAPER, veil
 
 ICONS = {"Home": "home", "Today": "sun", "Ask": "ask", "Clipboard": "clipboard", "Shelf": "shelf",
          "Snippets": "lines", "Projects": "folder", "Tools": "wrench", "Reports": "chart", "Documents": "file",
-         "Notes": "pencil", "More": "down"}
+         "Notes": "pencil", "Phone": "phone", "More": "down"}
 MORE = {"Notes": ("Write it down before you forget", "#8a6a10"),
+        "Phone": ("Send files to and from your phone", "#2c6e9e"),
         "Documents": ("Convert, scan, edit and shrink files", "#1d5fb0"),
         "Snippets": ("Texts you type often", "#6a43a8"),
         "Projects": ("Clips, notes and files by topic", "#a85a18"),
@@ -271,11 +272,11 @@ class PageCard(Element, QPushButton):
         self.what, self.color = MORE[name]
         self.setAccessibleName(f"{name}. {self.what}")
         self.setCursor(Qt.PointingHandCursor)
-        self.setFixedHeight(82)
+        self.setFixedHeight(66)
         self.pin = PinButton(name, self)
 
     def sizeHint(self):
-        return QSize(380, 82)
+        return QSize(380, 66)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -290,10 +291,10 @@ class PageCard(Element, QPushButton):
             p.drawRoundedRect(box, 18, 18)
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(self.color))
-        p.drawRoundedRect(QRectF(16, 21, 40, 40), 13, 13)
-        p.drawPixmap(QPointF(26, 31), icon(ICONS[self.name], 20, PAPER, 3.0))
+        p.drawRoundedRect(QRectF(15, 14, 38, 38), 12, 12)
+        p.drawPixmap(QPointF(24, 23), icon(ICONS[self.name], 20, PAPER, 3.0))
         room = self.width() - 70 - self.pin.width() - 24
-        for text, y, size, shade, weight in ((self.name, 20, 15, WHITE, QFont.Bold), (self.what, 42, 12, QUIET, QFont.Normal)):
+        for text, y, size, shade, weight in ((self.name, 13, 15, WHITE, QFont.Bold), (self.what, 34, 12, QUIET, QFont.Normal)):
             p.setFont(font(size, weight))
             p.setPen(QColor(shade))
             p.drawText(QRectF(70, y, room, 20), Qt.AlignVCenter | Qt.AlignLeft,
@@ -309,9 +310,9 @@ class MorePage(QWidget):
         super().__init__()
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 6, 0, 0)
-        column.setSpacing(12)
+        column.setSpacing(10)
         grid = QGridLayout()
-        grid.setSpacing(10)
+        grid.setSpacing(9)
         self.cards = {}
         for i, name in enumerate(MORE):
             card = self.cards[name] = PageCard(name)

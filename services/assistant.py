@@ -1,21 +1,29 @@
-"""Talks to the AI service the person connected, with their own key or on their own PC.
+"""Talks to the AI services the person connected, with their own keys or on their own PC.
 
 Every service here understands the same chat format. Nothing is sent before the person
-connects one, and then only what they ask, translate or choose to send. The key is stored
+connects one, and then only what they ask, translate or choose to send. When the first
+service is overloaded or out of free use, the next one in the list answers. Keys are stored
 encrypted for this Windows user. Conversations stay in memory.
 """
 import json
 import re
 import threading
-from dataclasses import dataclass
+import time
+from dataclasses import asdict, dataclass, field, replace
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from PySide6.QtCore import QIODevice, QObject, QSaveFile, Signal
 
 LONGEST = 200_000       # characters kept of one answer
+AGAIN = 1.2             # seconds before an overloaded model is asked once more
+REST = 60               # seconds a service rests after its limit, when it does not say how long
+MOST_REST = 3600
 OTHER_USES = re.compile(r"image|audio|tts|live|realtime|transcri|embed|search|instruct|codex|cyber|robot|native|"
                         r"computer|moderation|aqa|veo|imagen|lyria|translate", re.I)
+NO_CHAT = re.compile(r"embed|whisper|tts|audio|image|video|guard|moderation|ocr|transcri|orpheus|rerank|realtime|voxtral|imagine",
+                     re.I)
 
 
 @dataclass(frozen=True)
@@ -25,6 +33,7 @@ class Service:
     base: str
     keys: str           # page that hands out keys, or empty when none is needed
     note: str
+    first: str = ""     # pattern of the model to suggest
 
 
 SERVICES = {
@@ -32,11 +41,56 @@ SERVICES = {
                       "https://aistudio.google.com/apikey",
                       "Has a free tier. Google may use what you send on the free tier to improve its products, "
                       "so leave out private text."),
+    "groq": Service("Groq", "https://api.groq.com/openai/v1", "https://console.groq.com/keys",
+                    "Has a free tier with daily limits. Fast answers from open models.",
+                    r"openai/gpt-oss-120b|llama-3\.3-70b-versatile"),
+    "openrouter": Service("OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/settings/keys",
+                          "One key for many models. Names that end in :free cost nothing but have daily limits, and "
+                          "their makers may keep what you send.", r"openrouter/free|.*:free"),
+    "mistral": Service("Mistral", "https://api.mistral.ai/v1", "https://console.mistral.ai/api-keys",
+                       "Has a free mode with limits. In it, Mistral may use what you send to improve its models.",
+                       r"mistral-small-latest|mistral-medium-latest"),
+    "cerebras": Service("Cerebras", "https://api.cerebras.ai/v1", "https://cloud.cerebras.ai",
+                        "Has a free tier with daily limits. Very fast answers from open models.", r"gpt-oss-120b"),
     "openai": Service("OpenAI", "https://api.openai.com/v1", "https://platform.openai.com/api-keys",
                       "Paid by use, billed by OpenAI. A ChatGPT subscription is separate from this."),
+    "anthropic": Service("Claude", "https://api.anthropic.com/v1", "https://platform.claude.com/settings/keys",
+                         "Paid by use, billed by Anthropic. A Claude subscription is separate from this.",
+                         r"claude-sonnet.*"),
+    "deepseek": Service("DeepSeek", "https://api.deepseek.com/v1", "https://platform.deepseek.com/api_keys",
+                        "Paid by use, at low prices. What you send is stored in China.", r"deepseek-chat"),
+    "xai": Service("xAI Grok", "https://api.x.ai/v1", "https://console.x.ai",
+                   "Paid by use, billed by xAI."),
     "ollama": Service("Ollama on this PC", "http://127.0.0.1:11434/v1", "",
                       "Free and private: nothing leaves your computer. Install Ollama and download a model first."),
+    "lmstudio": Service("LM Studio on this PC", "http://127.0.0.1:1234/v1", "",
+                        "Free and private: nothing leaves your computer. Load a model in LM Studio and start its "
+                        "server first."),
+    "own": Service("Another service", "", "own",
+                   "Any service that speaks the OpenAI chat format. Paste its address, such as "
+                   "https://api.example.com/v1, and its key."),
 }
+PER_MODEL = ("gemini", "groq")              # each model has a limit of its own
+FREE = (*PER_MODEL, "openrouter", "mistral", "cerebras")   # changing the model here costs nothing
+
+
+@dataclass
+class Link:
+    """One connected service. The first in the list is asked first."""
+    kind: str
+    key: str
+    model: str
+    models: list = field(default_factory=list)
+    base: str = ""      # only for a service with an address of its own
+
+    @property
+    def service(self):
+        about = SERVICES[self.kind]
+        return replace(about, name=urlsplit(self.base).hostname or about.name, base=self.base) if self.base else about
+
+    @property
+    def id(self):
+        return self.kind, self.base
 
 
 class Stay(HTTPRedirectHandler):
@@ -47,42 +101,73 @@ class Stay(HTTPRedirectHandler):
 
 
 class Trouble(Exception):
-    """Something to tell the person, in their words."""
+    """Something to tell the person, in their words.
+
+    why is busy, limit, key, model or other, and says whether another try makes sense.
+    """
+
+    def __init__(self, text, why="other", wait=0):
+        super().__init__(text)
+        self.why, self.wait = why, wait
+
+
+def local(address):
+    return urlsplit(address).hostname in ("127.0.0.1", "localhost", "::1")
+
+
+def own_address(text):
+    """@return a tidy address of an own service, or "" when it is not safe to send a key to."""
+    text = re.sub(r"/(chat/completions|models)/?$", "", text.strip()).rstrip("/")
+    try:
+        parts = urlsplit(text)
+        good = parts.hostname and not parts.username and not parts.query and parts.port != 0
+    except ValueError:
+        return ""
+    return text if good and (parts.scheme == "https" or parts.scheme == "http" and local(text)) else ""
 
 
 def call(service, path, key, body=None, timeout=60):
     """Open a request. @param body sent as JSON, or None to only read."""
     headers = {"Content-Type": "application/json", "User-Agent": "Pacecrest"}
-    if key:
+    if key and "api.anthropic.com" in service.base and body is None:
+        headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
+    elif key:
         headers["Authorization"] = f"Bearer {key}"
     data = json.dumps(body).encode() if body is not None else None
-    local = [ProxyHandler({})] if not service.keys else []
+    here = local(service.base)
     try:
-        return build_opener(Stay, *local).open(Request(service.base + path, data, headers), timeout=timeout)
+        return build_opener(Stay, *([ProxyHandler({})] if here else [])).open(
+            Request(service.base + path, data, headers), timeout=timeout)
     except HTTPError as error:
-        raise Trouble(explain(service, error)) from None
+        raise explain(service, error) from None
     except (URLError, OSError):
-        raise Trouble("Ollama is not running on this PC" if not service.keys
-                      else f"{service.name} did not answer. Check your internet connection.") from None
+        raise Trouble(f"{service.name.removesuffix(' on this PC')} is not running on this PC" if here
+                      else f"{service.name} did not answer. Check your internet connection.", "busy") from None
 
 
 def explain(service, error):
-    """Turn an HTTP error into a sentence. The reply itself may be technical or repeat the key."""
+    """Turn an HTTP error into a Trouble. The reply itself may be technical or repeat the key."""
     try:
-        reply = error.read(4000).decode("utf-8", "replace").lower()
+        reply = error.read(20000).decode("utf-8", "replace").lower()
     except OSError:
         reply = ""
     finally:
         error.close()
-    if error.code in (401, 403) or (error.code == 400 and "api key" in reply):
-        return f"{service.name} did not accept the key"
+    if error.code in (401, 403) or (error.code == 400 and re.search(r"api[ _-]?key", reply)):
+        return Trouble(f"{service.name} did not accept the key", "key")
+    if error.code == 402:
+        return Trouble(f"{service.name} says there is no credit left on your account", "limit", MOST_REST)
     if error.code == 429:
-        return f"{service.name} says your limit is reached. Wait a little, or choose another model."
+        wait = error.headers.get("Retry-After", "") if error.headers else ""
+        told = re.search(r'"retrydelay":\s*"(\d+)', reply)
+        daily = "perday" in reply or "per day" in reply or "insufficient_quota" in reply or "credits" in reply
+        seconds = MOST_REST if daily else int(wait) if wait.isdigit() else int(told[1]) + 1 if told else REST
+        return Trouble(f"{service.name} says your limit is reached", "limit", min(MOST_REST, seconds))
     if error.code == 404:
-        return "This model is not available. Choose another one."
+        return Trouble(f"{service.name} no longer has this model", "model")
     if error.code >= 500:
-        return f"{service.name} is busy. Try again in a moment."
-    return f"{service.name} refused the request ({error.code}). Another model may work."
+        return Trouble(f"{service.name} is overloaded right now. Your key is fine", "busy")
+    return Trouble(f"{service.name} refused the request ({error.code})", "other")
 
 
 def version(name):
@@ -93,8 +178,15 @@ def version(name):
 def usable(kind, names):
     """Models that chat, the suggested one first."""
     names = [name.removeprefix("models/") for name in names]
-    if kind == "ollama":
-        return [name for name in names if "embed" not in name]
+    if kind not in ("gemini", "openai"):
+        names = [name for name in dict.fromkeys(names) if not NO_CHAT.search(name)]
+        if kind == "openrouter":
+            names.sort(key=lambda n: (n != "openrouter/free", not n.endswith(":free"), n))
+        for pattern in (SERVICES[kind].first.split("|") if SERVICES[kind].first else ()):
+            good = next((name for name in names if re.fullmatch(pattern, name)), None)
+            if good:
+                return [good] + [name for name in names if name != good]
+        return names
     start = ("gemini", "gemma") if kind == "gemini" else ("gpt", "chat")
     names = sorted({n for n in names if n.startswith(start) and not OTHER_USES.search(n)}, key=lambda n: (version(n), n),
                    reverse=True)
@@ -105,15 +197,35 @@ def usable(kind, names):
     return good[:1] + [n for n in names if n not in good[:1]]
 
 
-def models(kind, key):
+def spares(link):
+    """Other free models of the same service that can step in, at most two."""
+    if link.kind not in FREE:
+        return []
+    others = [name for name in link.models if name != link.model]
+    if link.kind == "gemini":
+        others = [name for name in others if re.fullmatch(r"gemini-[\d.]+-flash(-lite)?", name)]
+        others.sort(key=version, reverse=True)
+        others.sort(key=lambda name: name.endswith("lite"))
+        light = [name for name in others if name.endswith("lite")]
+        return (others[:1] + light[:1] if light and others[0] != light[0] else others[:2])
+    if link.kind == "openrouter":
+        others = [name for name in others if name.endswith(":free")] if link.model.endswith((":free", "/free")) else []
+    return others[:2]
+
+
+def models(service, key, kind="own"):
     """Ask which models this key may use. This also proves that the key works."""
-    with call(SERVICES[kind], "/models", key, timeout=20) as reply:
-        rows = json.loads(reply.read(4 * 1024**2)).get("data") or []
-    found = usable(kind, [str(row["id"]) for row in rows if isinstance(row, dict) and row.get("id")])
+    if kind == "openrouter":        # Its list of models is open to everybody, so ask about the key first.
+        call(service, "/key", key, timeout=20).close()
+    with call(service, "/models", key, timeout=20) as reply:
+        rows = json.loads(reply.read(12 * 1024**2)).get("data") or []
+    rows = [row for row in rows if isinstance(row, dict) and row.get("id")
+            and (row.get("capabilities") or {}).get("completion_chat", True)]
+    found = usable(kind, [str(row["id"]) for row in rows])
     if not found:
-        raise Trouble("No models yet. Download one in Ollama first." if kind == "ollama"
+        raise Trouble("No models yet. Download or load one first." if local(service.base)
                       else "This key has no model that can chat")
-    return found
+    return found[:400]
 
 
 def pieces(lines):
@@ -129,95 +241,161 @@ def pieces(lines):
             row = json.loads(data)
         except ValueError:
             continue
+        if isinstance(row, list):
+            row = row[0] if row else {}
+        if not isinstance(row, dict):
+            continue
+        if row.get("error"):            # Some services start well and then report that they are overloaded.
+            raise Trouble("The model stopped with an error", "busy")
         for choice in row.get("choices") or []:
             text = (choice.get("delta") or {}).get("content")
+            if isinstance(text, list):  # Reasoning models may send parts. Only the answer counts.
+                text = "".join(part.get("text", "") for part in text
+                               if isinstance(part, dict) and part.get("type") == "text")
             if text:
                 yield text
 
 
 class Assistant(QObject):
-    """The connection, the chosen model, and requests in the background."""
-    changed = Signal()                  # connected, disconnected or another model
-    checked = Signal(str, str, object, str)     # service, key, models, trouble
+    """The connections, the chosen models, and requests in the background."""
+    changed = Signal()                  # another connection, order or model
+    checked = Signal(object, str)       # the Link that was tried, trouble or ""
     part = Signal(int, str)             # request, more text
+    answered = Signal(int, str)         # request, why another AI than the first one answers
     ended = Signal(int, str)            # request, trouble or ""
     failed = Signal(str)
+    tested = Signal(object, str, bool)  # id of a link, how it went, whether it is good
+    renewed = Signal(object, object)    # id of a link, its models of today
 
     def __init__(self, path=None, protect=None, parent=None):
         super().__init__(parent)
         self.path, self.protect = path, protect
-        self.kind, self.key, self.model, self.models = "", "", "", []
+        self.links = []
+        self.pass_on = True             # Let the next AI answer when one cannot.
+        self.resting = {}               # (link id, model): time until which it is asked last
         self.checking = False
         self.count = 0
         self.stopped = set()
         self.checked.connect(self.take)
+        self.renewed.connect(self.renew)
         if path and path.exists():
             try:
                 data = json.loads(protect(path.read_bytes(), True))
-                if data["kind"] in SERVICES:
-                    self.kind, self.key, self.model = data["kind"], data["key"], data["model"]
-                    self.models = [str(name) for name in data["models"]]
-            except (OSError, ValueError, TypeError, KeyError):
-                self.kind = ""
+                rows = data["links"] if "links" in data else [data]     # One service until version 0.15.
+                for row in rows:
+                    link = Link(str(row["kind"]), str(row["key"]), str(row["model"]),
+                                [str(name) for name in row["models"]], str(row.get("base", "")))
+                    if link.kind in SERVICES and link.model and (link.base or link.kind != "own"):
+                        self.links.append(link)
+                self.pass_on = bool(data.get("pass_on", True))
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                self.links = []
 
     @property
     def ready(self):
-        return bool(self.kind and self.model)
+        return bool(self.links)
+
+    @property
+    def model(self):
+        return self.links[0].model if self.links else ""
+
+    @property
+    def models(self):
+        return self.links[0].models if self.links else []
 
     def save(self):
         self.changed.emit()
         if not self.path:
             return
         try:
-            if not self.kind:
+            if not self.links:
                 self.path.unlink(missing_ok=True)
                 return
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            raw = self.protect(json.dumps(dict(kind=self.kind, key=self.key, model=self.model,
-                                               models=self.models)).encode())
+            raw = self.protect(json.dumps(dict(links=[asdict(link) for link in self.links],
+                                               pass_on=self.pass_on)).encode())
             out = QSaveFile(str(self.path))
             if not out.open(QIODevice.WriteOnly) or out.write(raw) != len(raw) or not out.commit():
                 raise OSError("disk error")
         except OSError as error:
             self.failed.emit(f"AI settings not saved: {error}")
 
-    def connect_to(self, kind, key):
-        """Try a service. The answer comes with checked."""
-        key = key.strip()
+    def connect_to(self, kind, key, base=""):
+        """Try a service. The answer comes with checked. @param base address of an own service."""
         if self.checking:
             return
-        if SERVICES[kind].keys and not re.fullmatch(r"[\x21-\x7e]{8,400}", key):
-            self.checked.emit(kind, "", None, "Paste your key first")
+        link = Link(kind, key.strip(), "", [], own_address(base) if kind == "own" else "")
+        if kind == "own" and not link.base:
+            self.checked.emit(link, "Paste an address that starts with https://")
+            return
+        needed = SERVICES[kind].keys and not (link.base and local(link.base))
+        if (needed or link.key) and not re.fullmatch(r"[\x21-\x7e]{8,400}", link.key):
+            self.checked.emit(link, "Paste your key first")
             return
         self.checking = True
 
         def run():
             try:
-                found, trouble = models(kind, key), ""
+                link.models, trouble = models(link.service, link.key, kind), ""
+                link.model = link.models[0]
             except Trouble as error:
-                found, trouble = None, str(error)
+                trouble = str(error)
             except Exception:           # Replies come from outside.
-                found, trouble = None, "The reply could not be read. Try again."
-            self.tell(self.checked, kind, key, found, trouble)
+                trouble = "The reply could not be read. Try again."
+            self.tell(self.checked, link, trouble)
         threading.Thread(target=run, daemon=True).start()
 
-    def take(self, kind, key, found, trouble):
+    def take(self, link, trouble):
+        """Keep a link that works. A new key for a known service takes the place of the old one."""
         self.checking = False
-        if found:
-            self.kind, self.key, self.models, self.model = kind, key, found, found[0]
-            self.save()
-
-    def choose(self, model):
-        if model in self.models and model != self.model:
-            self.model = model
-            self.save()
-
-    def disconnect_service(self):
-        """Forget the key."""
-        self.stopped.update(range(1, self.count + 1))
-        self.kind = self.key = self.model = ""
-        self.models = []
+        if trouble or not link.model:
+            return
+        self.wake(link.id)
+        at = next((i for i, other in enumerate(self.links) if other.id == link.id), None)
+        if at is None:
+            self.links.append(link)
+        else:
+            if self.links[at].model in link.models:
+                link.model = self.links[at].model
+            self.links[at] = link
         self.save()
+
+    def wake(self, key):
+        self.resting = {name: until for name, until in self.resting.items() if name[0] != key}
+
+    def renew(self, key, found):
+        for link in self.links:
+            if link.id == key and found != link.models:
+                link.models = list(found)
+                link.model = link.model if link.model in found else found[0]
+                self.save()
+
+    def choose(self, model, at=0):
+        if at < len(self.links) and model in self.links[at].models and model != self.links[at].model:
+            self.links[at].model = model
+            self.save()
+
+    def raise_link(self, at):
+        """Ask this one a place earlier."""
+        if 0 < at < len(self.links):
+            self.links[at - 1], self.links[at] = self.links[at], self.links[at - 1]
+            self.save()
+
+    def remove(self, at):
+        """Forget a key."""
+        if at < len(self.links):
+            self.stopped.update(range(1, self.count + 1))
+            self.wake(self.links.pop(at).id)
+            self.save()
+
+    def set_pass_on(self, on):
+        if on != self.pass_on:
+            self.pass_on = on
+            self.save()
+
+    def rests(self, link):
+        """@return the seconds until a link may answer again, 0 when it can now."""
+        return max(0, round(self.resting.get((link.id, link.model), 0) - time.time()))
 
     @staticmethod
     def tell(signal, *values):
@@ -226,30 +404,119 @@ class Assistant(QObject):
         except RuntimeError:
             pass                        # Pacecrest is closing.
 
+    def test(self):
+        """Send a word to every AI in the list, one after another. Each answer comes with tested."""
+        links = [replace(link) for link in self.links]
+
+        def run():
+            for link in links:
+                try:
+                    with call(link.service, "/chat/completions", link.key, dict(
+                            model=link.model, messages=[dict(role="user", content="Reply with OK.")], stream=True), 45) as reply:
+                        good = any(True for _ in pieces(reply))
+                    say = "Works" if good else "Gave no answer"
+                except Trouble as error:
+                    good, say = False, str(error)
+                except Exception:
+                    good, say = False, "The connection broke off"
+                self.tell(self.tested, link.id, say, good)
+        threading.Thread(target=run, daemon=True).start()
+
+    def plan(self):
+        """@return the (link, model) pairs to ask, in order. Those that rest come last."""
+        links = [replace(link) for link in (self.links if self.pass_on else self.links[:1])]
+        pairs = [(link, model) for link in links for model in [link.model, *spares(link)]]
+        now = time.time()
+        return sorted(pairs, key=lambda pair: self.resting.get((pair[0].id, pair[1]), 0) > now)
+
     def ask(self, messages):
         """Send a conversation. @return the number that part and ended carry."""
         self.count += 1
-        number, kind, key = self.count, self.kind, self.key
-        body = dict(model=self.model, messages=messages, stream=True)
+        number = self.count
+        plan = self.plan()
+        first = (self.links[0].id, self.links[0].model) if self.links else None
 
         def run():
-            trouble, long = "", 0
-            try:
-                with call(SERVICES[kind], "/chat/completions", key, body, 120) as reply:
-                    for text in pieces(reply):
-                        if number in self.stopped or long > LONGEST:
-                            break
-                        long += len(text)
-                        self.tell(self.part, number, text)
-                if not long and number not in self.stopped:
-                    trouble = "The model gave no answer. Try other words or another model."
-            except Trouble as error:
-                trouble = str(error)
-            except Exception:
-                trouble = "The connection broke off. Try again."
-            self.tell(self.ended, number, "" if number in self.stopped else trouble)
+            tried, out, waiting = [], {}, list(plan)      # out: links that are not asked any more
+            while waiting and number not in self.stopped:
+                link, model = waiting.pop(0)
+                if link.id in out:
+                    continue
+                for again in (True, False):
+                    try:
+                        why = "" if (link.id, model) == first else self.why(link, model, tried)
+                        self.stream(number, link, model, messages, why)
+                        self.tell(self.ended, number, "")
+                        return
+                    except Trouble as error:
+                        trouble = error
+                    if trouble.why != "busy" or not again or number in self.stopped:
+                        break
+                    time.sleep(AGAIN)
+                tried.append((link, trouble))
+                if trouble.why == "broken":     # Half an answer is on the screen: do not start another.
+                    break
+                if trouble.why == "limit":
+                    self.resting[(link.id, model)] = time.time() + (trouble.wait or REST)
+                    if link.kind not in PER_MODEL:
+                        out[link.id] = trouble
+                elif trouble.why == "key":
+                    out[link.id] = trouble
+                elif trouble.why == "model":
+                    try:
+                        found = models(link.service, link.key, link.kind)
+                        self.tell(self.renewed, link.id, found)
+                        if found[0] != model:
+                            waiting.insert(0, (link, found[0]))
+                    except Exception:
+                        out[link.id] = trouble
+            self.tell(self.ended, number, "" if number in self.stopped else self.sum_up(tried))
         threading.Thread(target=run, daemon=True).start()
         return number
+
+    def stream(self, number, link, model, messages, why):
+        """Get one answer. @param why shown when it begins, empty for the AI that was asked for."""
+        long = 0
+        try:
+            with call(link.service, "/chat/completions", link.key,
+                      dict(model=model, messages=messages, stream=True), 90) as reply:
+                for text in pieces(reply):
+                    if number in self.stopped or long > LONGEST:
+                        break
+                    if not long and why:
+                        self.tell(self.answered, number, why)
+                    long += len(text)
+                    self.tell(self.part, number, text)
+        except Trouble as error:
+            if long:
+                raise Trouble("The answer broke off. Ask again for the rest.", "broken") from None
+            raise error
+        except Exception:
+            raise Trouble("The connection broke off. Try again.", "broken" if long else "busy") from None
+        if not long and number not in self.stopped:
+            raise Trouble(f"{link.service.name} gave no answer. Try other words or another model.", "other")
+
+    @staticmethod
+    def why(link, model, tried):
+        """Why this AI answers and not the first one."""
+        reason = str(tried[0][1]).split(". ")[0] if tried else "The first AI is resting after its limit"
+        return f"Answered by {link.service.name} ({model}). {reason}."
+
+    def sum_up(self, tried):
+        """One message about everything that went wrong."""
+        last = {}
+        for link, trouble in tried:
+            last[link.service.name] = trouble
+        if not last:
+            return "No AI is connected"
+        if len(last) == 1:
+            trouble = next(iter(last.values()))
+            text = str(trouble).rstrip(".") + "."
+            if trouble.why in ("busy", "limit") and len(self.links) == 1:
+                text += " Add another AI under Connections, and it answers when this one cannot."
+            return text
+        return "None of your AIs could answer. " + " ".join(str(trouble).split(". ")[0].rstrip(".") + "."
+                                                             for trouble in last.values())
 
     def stop(self, number):
         """Keep what has arrived and ignore the rest."""

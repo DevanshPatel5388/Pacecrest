@@ -243,6 +243,42 @@ def check_scan(bot, folder, trouble, check):
     trouble.clear()
 
 
+def check_phone(pacecrest, check, shoot):
+    """Start the link on the real network address and send a file as a phone would."""
+    from urllib.request import ProxyHandler, Request, build_opener
+    from services.phone import addresses
+    print("addresses:", addresses())
+    pacecrest.open_page("Phone")
+    pacecrest.notch.expand()
+    if not pacecrest.phone.start():
+        print("no network for the phone link")
+        return
+    print("phone link:", pacecrest.phone.url.rsplit("/", 2)[0])
+    QTest.qWait(700)
+    shoot("2-phone-waiting")
+    web = build_opener(ProxyHandler({}))
+    head = {"User-Agent": "Mozilla/5.0 (iPhone)"}
+    page = web.open(Request(pacecrest.phone.url, headers=head), timeout=10).read()
+    check("the phone gets its page", b"Photos and videos" in page)
+    web.open(Request(pacecrest.phone.url + "upload?name=Beach.exe", b"MZ" * 5000, head), timeout=10).read()
+    QTest.qWait(1300)
+    made = pacecrest.phone.folder / "Beach.exe"
+    check("a file from the phone is saved", made.exists() and made.stat().st_size == 10000)
+    check("Windows knows a program came from elsewhere", "ZoneId=3" in open(f"{made}:Zone.Identifier").read())
+    web.open(Request(pacecrest.phone.url + "text", b"from the phone", head), timeout=10).read()
+    QTest.qWait(500)
+    check("text from the phone is on the clipboard", QApplication.clipboard().text() == "from the phone")
+    pacecrest.phone_page.offer([str(Path(__file__).with_name("README.md"))])
+    QTest.qWait(500)
+    shoot("2-phone")
+    made.unlink()
+    pacecrest.phone.stop()
+    pacecrest.phone_page.came.clear()
+    pacecrest.phone_page.results.clear()
+    pacecrest.notch.collapse()
+    QTest.qWait(700)
+
+
 def check_documents(pacecrest, check, shoot):
     """Convert real files, and edit the result in the real window."""
     import tempfile
@@ -312,10 +348,12 @@ def check_online(pacecrest):
         pacecrest.places.changed.emit()
     except Exception as error:
         print("online weather failed:", repr(error))
-    from services.assistant import Trouble, models
-    for kind in ("gemini", "openai", "ollama"):
+    from services.assistant import SERVICES, Trouble, models
+    for kind, service in SERVICES.items():
+        if kind == "own":
+            continue
         try:
-            print("online AI:", kind, models(kind, "not-a-real-key"))
+            print("online AI:", kind, models(service, "not-a-real-key", kind))
         except Trouble as error:  # A refused key proves that the address and the reply are understood.
             print("online AI:", kind, "says:", error)
 
@@ -710,6 +748,7 @@ def main():
     check_hover(pacecrest, check, screen)
     check_search(pacecrest, check, shoot)
     check_daily(pacecrest, check, shoot)
+    check_phone(pacecrest, check, shoot)
     check_documents(pacecrest, check, shoot)
     check_online(pacecrest)
     before = windows.foreground()

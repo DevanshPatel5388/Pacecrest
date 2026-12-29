@@ -54,6 +54,7 @@ class Look(QObject):
 
     def wear(self, widget):
         widget.setStyleSheet(self.dressed[widget].replace("{ink}", WHITE.name()).replace("{quiet}", QUIET.name())
+                             .replace("{green}", GREEN.name()).replace("{red}", RED.name())
                              .replace("{orange}", ORANGE.name())
                              .replace("{sheet}", "#f3f4f9" if self.light else "#10172e"))
 

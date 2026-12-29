@@ -26,6 +26,7 @@ The Qt Multimedia module includes FFmpeg libraries under the GNU Lesser General 
 | icalendar | BSD-2-Clause | https://pypi.org/project/icalendar/7.3.3/ |
 | python-dateutil | BSD-3-Clause | https://pypi.org/project/python-dateutil/ |
 | pypdf | BSD-3-Clause | https://pypi.org/project/pypdf/6.21.4/ |
+| segno | BSD-3-Clause | https://pypi.org/project/segno/1.6.6/ |
 | pypdfium2, with PDFium | BSD-3-Clause and Apache-2.0, and the licenses of the parts PDFium includes | https://pypi.org/project/pypdfium2/5.16.1/ |
 | cryptography, with OpenSSL | Apache-2.0 or BSD-3-Clause | https://pypi.org/project/cryptography/51.0.1/ |
 | cffi | MIT-0 | https://pypi.org/project/cffi/ |

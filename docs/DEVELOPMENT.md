@@ -13,7 +13,7 @@ To see errors, run `.venv\Scripts\python.exe pacecrest.py`.
 - `windows_check.py` walks through the app on a real Windows desktop: notch, clipboard, to-do list, focus mode in Edge, Chrome and Firefox, and quick launch. It changes the clipboard, minimizes windows and closes browsers, so use it only on a build server.
 - `installer_check.ps1` installs the new setup over an old Vela. It is for the build server too.
 
-Check by hand: real players, the camera, sleep and lock, several displays, scaling above 100%, and pasting images into Word and mail, battery messages on a laptop, and Bluetooth headphones that connect and leave.
+Check by hand: real players, the camera, sleep and lock, several displays, scaling above 100%, and pasting images into Word and mail, battery messages on a laptop, Bluetooth headphones that connect and leave, answers with real AI keys, and the phone link with a real iPhone and Android phone, including the firewall question of Windows.
 
 ## Build the installer
 
@@ -58,7 +58,8 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `services/launch.py`, `ui/launch.py` | Quick launch sites |
 | `services/lyrics.py`, `ui/lyrics.py` | Finds synced lyrics and follows the song |
 | `services/places.py`, `ui/today.py` | Weather and world clocks, and the Today page |
-| `services/assistant.py`, `ui/ask.py` | The AI connection, and the Ask and Translate pages. A new service needs one entry in `SERVICES` |
+| `services/assistant.py`, `ui/ask.py` | The AI connections, who takes over from whom, and the Ask and Translate pages. A new service needs one entry in `SERVICES` |
+| `services/phone.py`, `ui/phone.py`, `ui/qr.py`, `assets/phone.html` | The link with a phone: the server, its page on the PC, and the page the phone sees |
 | `services/convert.py`, `convert.ps1`, `ui/documents.py` | Conversion with Office or LibreOffice, and the Documents page |
 | `services/scans.py`, `ocr.ps1` | Searchable scans, pictures to PDF and smaller PDFs |
 | `services/pdfedit.py`, `services/pdfview.py`, `ui/pdfeditor.py` | The PDF editor: the plan of pages, drawing them, and the window |

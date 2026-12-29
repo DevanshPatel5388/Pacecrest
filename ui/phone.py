@@ -1,0 +1,220 @@
+"""The Phone page: a code to scan, files for the phone, and what came from it."""
+
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QStackedLayout, QVBoxLayout, QWidget)
+
+from services.phone import addresses
+from ui.documents import Results
+from ui.elements import Button, Choice
+from ui.ink import dress
+from ui.qr import QrCode
+from utilities import Shelf
+
+HELP = ("Phone cannot open the page? Check that both use the same Wi-Fi, not a guest one. When Windows asks, allow "
+        "Pacecrest in the firewall. No shared Wi-Fi? Connect this PC to the hotspot of your phone.")
+
+
+class Offers(Shelf):
+    """Files for the phone. Drop more here."""
+    given = Signal(list)
+
+    def __init__(self):
+        super().__init__()
+        self.setAccessibleName("Files for your phone")
+
+    def collect(self, data):
+        self.given.emit([url.toLocalFile() for url in data.urls() if url.isLocalFile()] if data else [])
+
+
+class PhonePage(QWidget):
+    """Shows the link and passes files on. PhoneLink does the work."""
+    said = Signal(str)
+
+    def __init__(self, link):
+        super().__init__()
+        self.link = link
+        self.came = []              # files that arrived since Pacecrest started
+        self.stack = QStackedLayout(self)
+        self.stack.addWidget(self.intro())
+        self.stack.addWidget(self.live())
+        link.changed.connect(self.refresh)
+        link.file_came.connect(self.take)
+        self.refresh()
+
+    def head(self, text, size=15):
+        label = QLabel(text)
+        label.setStyleSheet(f"font-size:{size}px;font-weight:700;")
+        return label
+
+    def hint(self, text):
+        label = QLabel(text)
+        label.setObjectName("hint")
+        label.setWordWrap(True)
+        return label
+
+    def intro(self):
+        page = QWidget()
+        column = QVBoxLayout(page)
+        column.setContentsMargins(12, 0, 120, 10)
+        column.setSpacing(10)
+        column.addStretch()
+        column.addWidget(self.head("Send files between your phone and this PC", 21))
+        text = QLabel("Works with iPhone and Android, without an app. Start the link, scan the code with the camera of your "
+                      "phone, and send photos, files, text or links both ways.")
+        text.setWordWrap(True)
+        column.addWidget(text)
+        column.addWidget(self.hint("Both must use the same Wi-Fi, and files go straight from one to the other, not over the "
+                                   "internet. The link is not encrypted, so use a Wi-Fi you trust, not one in a caf\u00e9. "
+                                   "It works for one device, and ends when you stop it or after 15 minutes without use."))
+        line = QHBoxLayout()
+        line.setSpacing(8)
+        self.begin = Button("Start the link")
+        self.begin.setObjectName("primary")
+        self.begin.clicked.connect(self.start)
+        line.addWidget(self.begin)
+        show = Button("Open received files")
+        show.clicked.connect(self.open_folder)
+        line.addWidget(show)
+        line.addStretch()
+        column.addLayout(line)
+        column.addStretch()
+        return page
+
+    def live(self):
+        page = QWidget()
+        both = QHBoxLayout(page)
+        both.setContentsMargins(0, 4, 0, 0)
+        both.setSpacing(22)
+        left = QVBoxLayout()
+        left.setSpacing(7)
+        both.addLayout(left)
+        self.code = QrCode(214)
+        left.addWidget(self.code)
+        self.state = QLabel()
+        self.state.setWordWrap(True)
+        self.state.setFixedWidth(214)
+        left.addWidget(self.state)
+        self.nets = Choice()
+        self.nets.setFixedWidth(214)
+        self.nets.setAccessibleName("Network address of this PC")
+        self.nets.setToolTip("This PC has several networks. Choose the one your phone is in.")
+        self.nets.activated.connect(lambda i: self.start(self.nets.itemText(i)))
+        left.addWidget(self.nets)
+        left.addStretch()
+        line = QHBoxLayout()
+        line.setSpacing(7)
+        stop, address = Button("Stop"), Button("Copy address")
+        stop.clicked.connect(self.link.stop)
+        address.setToolTip("For a phone that cannot scan the code")
+        address.clicked.connect(lambda: (QApplication.clipboard().setText(self.link.url), self.said.emit("Address copied")))
+        line.addWidget(stop)
+        line.addWidget(address)
+        line.addStretch()
+        left.addLayout(line)
+
+        right = QVBoxLayout()
+        right.setSpacing(6)
+        both.addLayout(right, 1)
+        self.offers, self.results = Offers(), Results()
+        self.results.setAccessibleName("Files from your phone")
+        self.offers.given.connect(self.offer)
+        files, text, drop = Button("Add files\u2026"), Button("Send copied text"), Button("Remove")
+        files.clicked.connect(self.choose)
+        text.clicked.connect(self.send_text)
+        drop.setToolTip("Takes the selected files out of the list. Your files stay where they are.")
+        drop.clicked.connect(self.withdraw)
+        show = Button("Open folder")
+        show.clicked.connect(self.open_folder)
+        for name, buttons, things, empty in (("To your phone", (files, text, drop), self.offers, "Drop files here"),
+                                             ("From your phone", (show,), self.results, "Nothing yet")):
+            line = QHBoxLayout()
+            line.setSpacing(6)
+            line.addWidget(self.head(name), 1)
+            for button in buttons:
+                button.setFixedHeight(27)
+                line.addWidget(button)
+            right.addLayout(line)
+            right.addWidget(things, 1)
+            things.note = QLabel(empty, things)
+            things.note.setObjectName("hint")
+            things.note.setAlignment(Qt.AlignCenter)
+            things.note.setWordWrap(True)
+            things.note.setContentsMargins(24, 0, 24, 0)
+            things.note.setAttribute(Qt.WA_TransparentForMouseEvents)
+        return page
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.fit()
+
+    def fit(self):
+        for things in (self.offers, self.results):
+            things.note.setGeometry(0, 0, things.width(), things.height())
+
+    def start(self, address=""):
+        if self.link.start(address if isinstance(address, str) else ""):
+            return
+        self.said.emit("This PC is not in a network. Connect it to your Wi-Fi first.")
+
+    def refresh(self):
+        link = self.link
+        self.stack.setCurrentIndex(int(link.on))
+        self.code.show_text(link.url)
+        if link.on:
+            there = addresses()
+            self.nets.setVisible(len(there) > 1 and not link.guest)
+            self.nets.clear()
+            self.nets.addItems(there)
+            self.nets.setCurrentText(link.address)
+            if link.here:
+                self.state.setText(f"{link.device} is connected")
+            elif link.guest:
+                self.state.setText(f"{link.device} is away. Open the page on it again.")
+            else:
+                self.state.setText("Scan this with the camera of your phone, then open the link.")
+            dress(self.state, "font-weight:600;color:%s;" % ("{green}" if link.here else "{ink}"))
+        rows = [str(path) for path in link.files.values()]
+        if rows != [self.offers.item(i).text() for i in range(self.offers.count())]:
+            self.offers.clear()
+            self.offers.addItems(rows)
+        self.offers.note.setText("Text is waiting on your phone" if link.text and not rows else "Drop files here")
+        self.offers.note.setVisible(not rows)
+        self.results.note.setText("Nothing yet" if link.guest else HELP)
+        self.results.note.setVisible(not self.came)
+
+    def offer(self, paths):
+        count = self.link.offer(paths)
+        self.said.emit(f"{count} {'file is' if count == 1 else 'files are'} ready on your phone" if count
+                       else "Only files can be sent, not folders" if paths else "Copy or choose files first")
+
+    def choose(self):
+        paths, _ = QFileDialog.getOpenFileNames(self, "Files for your phone")
+        if paths:
+            self.offer(paths)
+
+    def send_text(self):
+        text = QApplication.clipboard().text()
+        if text.strip():
+            self.link.offer_text(text)
+            self.said.emit("The text is ready on your phone")
+        else:
+            self.said.emit("Copy some text first")
+
+    def withdraw(self):
+        for path in self.offers.paths():
+            self.link.withdraw(path)
+
+    def take(self, path):
+        self.came.insert(0, path)
+        self.results.insertItem(0, path)
+        self.refresh()
+
+    def open_folder(self):
+        folder = self.link.where()
+        folder.mkdir(parents=True, exist_ok=True)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))

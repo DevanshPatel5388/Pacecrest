@@ -9,7 +9,7 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QIODevice, QMimeData, QPoint, QSaveFile, QSettings, Qt, QUrl
+from PySide6.QtCore import QIODevice, QMimeData, QPoint, QSaveFile, QSettings, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon, QImage, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QFileDialog, QHBoxLayout, QListWidget, QListWidgetItem,
                                QPlainTextEdit, QWidget)
@@ -34,6 +34,7 @@ from services.lyrics import Lyricist
 from services.maths import answer
 from services.media import MediaWorker
 from services.notes import Notes
+from services.phone import PhoneLink
 from services.places import Places
 from services.power import Power
 from services.updates import PAGE, Updates
@@ -51,6 +52,7 @@ from ui.notch import OPEN_WIDTH, Notch
 from ui.notes import NotesPage
 from ui.pages import Pages
 from ui.pdfeditor import PdfEditor
+from ui.phone import PhonePage
 from ui.physics import clock
 from ui.search import SearchPage
 from ui.settings import LOOKS, SIZES, SettingsPage
@@ -64,7 +66,7 @@ from windows import Hotkeys, excluded, keep_clipboard, zoom
 
 HEADER, FOOTER, SIDE = 46, 30, 24
 HEIGHTS = {"Home": 304, "Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 440,
-           "Tools": 412, "More": 392, "Settings": 392, "Notes": 372, "Welcome": 356, "Lyrics": 324, "Today": 326,
+           "Tools": 412, "More": 408, "Phone": 432, "Settings": 392, "Notes": 372, "Welcome": 356, "Lyrics": 324, "Today": 326,
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
 SEARCH_WIDTH = 640
@@ -146,6 +148,18 @@ class Pacecrest(QWidget):
         self.documents.edit.connect(self.edit_pdf)
         self.converter.finished.connect(self.converted)
         self.editor.saved.connect(self.converter.remember)
+        self.phone = PhoneLink(self)
+        self.phone_page = PhonePage(self.phone)
+        self.tabs.addTab(self.phone_page, "Phone")
+        self.phone_page.said.connect(self.status.setText)
+        self.phone.changed.connect(self.phone_moved)
+        self.phone.file_came.connect(self.phone_file)
+        self.phone.text_came.connect(self.phone_text)
+        self.phone_here, self.arrived = False, 0
+        self.settled = QTimer(self)     # Several files arrive as one message.
+        self.settled.setSingleShot(True)
+        self.settled.setInterval(900)
+        self.settled.timeout.connect(self.tell_arrived)
         self.more = MorePage()
         self.more.opened.connect(self.open_page)
         self.more.pinned.connect(self.set_pin)
@@ -323,6 +337,27 @@ class Pacecrest(QWidget):
         else:
             self.notch.say("Document ready")
 
+    # Phone
+
+    def phone_moved(self):
+        """The phone came or left."""
+        if self.phone.here and not self.phone_here:
+            self.tell(f"{self.phone.device} connected", "phone", 0)
+        self.phone_here = self.phone.here
+
+    def phone_file(self, _):
+        self.arrived += 1
+        self.settled.start()
+
+    def tell_arrived(self):
+        count, self.arrived = self.arrived, 0
+        self.tell("File received" if count == 1 else f"{count} files received", "phone", 0)
+
+    def phone_text(self, text):
+        """Text that was sent from the phone goes where it can be pasted."""
+        self.cb.setText(text)
+        self.tell("Text copied \u2022 Ctrl+V", "phone", 0)
+
     # Notch hooks
 
     @property
@@ -364,9 +399,14 @@ class Pacecrest(QWidget):
 
     def page_for(self, paths):
         """@return the page that suits files which are being dragged to the notch."""
+        if self.phone.here and paths:
+            return "Phone"
         return "Documents" if paths and all(fits(path, OFFICE | PDF) for path in paths) else "Shelf"
 
     def dropped(self, data):
+        if self.tabs.name == "Phone" and self.phone.on:
+            self.phone_page.offers.collect(data)
+            return
         shelf = self.shelf
         shelf.collect(data)
         self.open_page("Shelf")
@@ -498,6 +538,7 @@ class Pacecrest(QWidget):
         """What the bottom line says while there is no message."""
         on = self.capture.isChecked()
         self.status.set_rest({
+            "Phone": "Files from your phone go to Downloads \u2192 From phone",
             "Documents": "Drop files on a tile. Anywhere else keeps them on the Shelf.",
             "Clipboard": "Capturing new text and images \u2022 pause before copying secrets" if on
             else "Capture off \u2022 enable to collect new copies until exit",
@@ -785,6 +826,7 @@ class Pacecrest(QWidget):
     def shut_down(self):
         self.power.timer.stop()
         self.updates.timer.stop()
+        self.phone.stop()
         self.notes.stop()
         self.converter.stop()
         self.editor.close()
@@ -1068,6 +1110,8 @@ def self_check(report):
         from cryptography.hazmat.primitives.ciphers import Cipher  # noqa: F401  Fails with the real reason.
         from services.convert import SCRIPT, text_to_pdf
         from services.pdfedit import Note, PdfPlan
+        from services.phone import PAGE as phone_page
+        import segno
         from services.pdfview import PdfView
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             text, plain, locked = (Path(folder) / name for name in ("a.txt", "a.pdf", "b.pdf"))
@@ -1085,7 +1129,7 @@ def self_check(report):
             (home / "notes.dat").write_bytes(same_user(b"[]"))
             backup.save(Path(folder) / "all.pacecrest", "a password", home, same_user, None)
             kept = backup.read(Path(folder) / "all.pacecrest", "a password")["files"] == {"notes.dat": "W10="}
-        Path(report).write_text("ok" if drawn and kept and SCRIPT.is_file() else "a part is missing", encoding="utf-8")
+        Path(report).write_text("ok" if drawn and kept and segno.make("a").matrix and phone_page.is_file() and SCRIPT.is_file() else "a part is missing", encoding="utf-8")
     except Exception as error:
         Path(report).write_text(repr(error), encoding="utf-8")
 

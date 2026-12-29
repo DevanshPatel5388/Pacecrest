@@ -52,6 +52,7 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 | **One search box** to find, run, work out or ask | **Tools** for clipboard text and images |
 | **Synced lyrics** on the notch and on their own page | **Today:** weather, world clocks and your progress |
 | **Ask** an AI you choose, with your own key or on your PC | **Translate** between 29 languages |
+| **Phone link:** files, photos and text, both ways, no app | **Several AIs** that take over from each other |
 | **Quick notes** with one shortcut | **Battery and Bluetooth** at a glance |
 | **Dark or light glass** that takes the colours of the album cover | **Backup** with a password, to move to another PC |
 
@@ -68,9 +69,9 @@ Rest the pointer on the notch, click it, or pull it down. Home shows:
 
 Swipe sideways on a touchpad, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, to slide to the next page. Messages appear at the bottom for a moment. Beside them is the charge of your laptop, and of connected headphones that report it.
 
-**Tabs:** Home, Today, Ask, Clipboard and Shelf are always there. **More** holds Notes, Documents, Snippets, Projects, Tools and Reports. Pin one to give it a tab, and drag tabs to change their order.
+**Tabs:** Home, Today, Ask, Clipboard and Shelf are always there. **More** holds Notes, Phone, Documents, Snippets, Projects, Tools and Reports. Pin one to give it a tab, and drag tabs to change their order.
 
-<img src="docs/more.png" alt="The More page with six cards, each with a Pin button" width="860">
+<img src="docs/more.png" alt="The More page with seven cards, each with a Pin button" width="860">
 
 ### Search
 
@@ -133,7 +134,12 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 
 - Ask a question and watch the answer appear. The search can send a question too.
 - Copy text anywhere, then choose **Summarize**, **Fix writing**, **Draft a reply** or **Explain**.
-- You choose who answers: Google Gemini, which has a free tier, OpenAI, or Ollama, which runs on your own PC. Pacecrest has no AI of its own, so Gemini and OpenAI need your own key.
+- **Many AIs, your choice:** Google Gemini, Groq, OpenRouter, Mistral, Cerebras, OpenAI, Claude, DeepSeek, xAI Grok, any other service that speaks the OpenAI chat format, or Ollama and LM Studio on your own PC. The first five can be used for free, within daily limits. Pacecrest has no AI of its own, so online services need your own key.
+- **It keeps going:** add several AIs and put them in order. When one is overloaded, has reached its limit or refuses its key, the next one answers, and a line tells you which. You can turn this off.
+- **Test all** shows which of your keys work now.
+
+<img src="docs/connections.png" alt="The Connections page with three AIs in order on the left and the form that adds one on the right" width="860">
+
 - AI can be wrong. It cannot see your screen or change anything on your PC.
 
 ### Translate
@@ -192,6 +198,20 @@ Drag documents to the notch and drop them on a tile, or click a tile to choose f
 <img src="docs/pdf-editor.png" alt="The PDF editor with small pages on the left and a page with added text on the right" width="860">
 
 **Edit PDF** opens a window where you drag pages into order, rotate or delete them, add another PDF, put text on a page, save only some pages, or lock the new file with a password (AES-256). Form fields and digital signatures may not work in the new file.
+
+### Your phone
+
+<img src="docs/phone.png" alt="The Phone page with a QR code, two files for the phone and one from it" width="860">
+
+Move photos, videos, files, text and links between your PC and an iPhone or Android phone. The phone needs no app.
+
+1. Open **More > Phone** and choose **Start the link**.
+2. Scan the code with the camera of your phone and open the page.
+3. Send photos or files from the phone, or drop files on the notch and save them on the phone. Text from the phone lands on your clipboard.
+
+- Both need the same Wi-Fi. Files go straight from one to the other, not over the internet. Files from the phone go to **Downloads > From phone**.
+- The first time, Windows may ask whether Pacecrest may use the network. Allow it.
+- The link is not encrypted, so use a Wi-Fi that you trust. Its address holds a random key, only one device can use it, and it ends when you stop it or after 15 minutes without use.
 
 ### Clipboard with bulk paste
 
@@ -301,7 +321,8 @@ Pacecrest has no account, no ads and no tracking.
 - Pacecrest uses the internet for what you add or turn on: your calendar link, the icon of a site when you add it to quick launch, lyrics, weather and AI. Besides that, it asks GitHub once a day whether there is a newer version. Turn that off in **Settings > Privacy and backup**.
 - **Lyrics** are off until you turn them on. Then the title and artist of what you play, videos under 15 minutes included, go to lrclib.net.
 - **Weather and world clock** send the name of a city you add, and later its coordinates, to open-meteo.com. Pacecrest does not read your location.
-- **Ask and Translate** do nothing until you connect a service. Then what you ask or translate, and the earlier messages of that chat, go straight to that service under its own terms. Google may use what you send on its free tier to improve its products. With Ollama, nothing leaves your PC. Your key is saved encrypted, and conversations are not saved.
+- **Ask and Translate** do nothing until you connect a service. Then what you ask or translate, and the earlier messages of that chat, go straight to that service under its own terms. Google may use what you send on its free tier to improve its products. If you connect several, the next one gets the conversation when one cannot answer. Each has its own rules about what it keeps. With Ollama or LM Studio, nothing leaves your PC. Your keys are saved encrypted, and conversations are not saved.
+- **Phone:** the link is off until you start it. Your PC then serves one page inside your own network, to one device. Only the files and text that you add to it can be opened. Nothing goes over the internet.
 - If the player was closed, the play button opens Spotify, when installed, and resumes it. Without the app, a song from Spotify's web player reopens the web player, where you press play. Other tracks open a search.
 
 ## Questions

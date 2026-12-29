@@ -3,14 +3,15 @@ import html
 import re
 from datetime import date
 
-from PySide6.QtCore import Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QTextDocument
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QStackedLayout,
+from PySide6.QtCore import QRectF, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QPainter, QTextDocument
+from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QScrollArea, QStackedLayout,
                                QTextBrowser, QVBoxLayout, QWidget)
 
 from services.assistant import SERVICES
-from ui.elements import Button, Choice
-from ui.ink import LINK, QUIET, RED, look
+from ui.elements import Button, Choice, IconButton, Switch
+from ui.ink import LINK, QUIET, RED, dress, look
+from ui.material import tile
 
 KEPT = 12               # messages of a conversation that are sent along
 LONGEST = 12000         # characters of copied text that are sent
@@ -79,62 +80,147 @@ def switcher(chosen, go):
     return line
 
 
+class LinkRow(QWidget):
+    """One connected AI: its place, name, model and how it is doing."""
+
+    def __init__(self, form, at, link):
+        super().__init__()
+        self.id = link.id
+        assistant = form.assistant
+        whole = QVBoxLayout(self)
+        whole.setContentsMargins(12, 7, 8, 7)
+        whole.setSpacing(4)
+        line = QHBoxLayout()
+        line.setSpacing(4)
+        name = QLabel(f"{at + 1}.  {link.service.name}")
+        name.setStyleSheet("font-size:13px;font-weight:600;")
+        line.addWidget(name, 1)
+        if at:
+            up = IconButton("up", f"Ask {link.service.name} earlier", 26, 13)
+            up.clicked.connect(lambda: assistant.raise_link(at))
+            line.addWidget(up)
+        drop = IconButton("trash", f"Remove {link.service.name} and forget its key", 26, 13)
+        drop.clicked.connect(lambda: assistant.remove(at))
+        line.addWidget(drop)
+        whole.addLayout(line)
+        line = QHBoxLayout()
+        line.setSpacing(8)
+        self.model = Choice()
+        self.model.setFixedHeight(28)
+        self.model.setMaximumWidth(200)
+        self.model.setAccessibleName(f"Model of {link.service.name}")
+        self.model.addItems(link.models)
+        self.model.setCurrentText(link.model)
+        self.model.activated.connect(lambda i: assistant.choose(self.model.itemText(i), at))
+        line.addWidget(self.model)
+        self.state = QLabel()
+        self.state.setObjectName("hint")
+        self.state.setWordWrap(True)
+        line.addWidget(self.state, 1)
+        whole.addLayout(line)
+        rest = assistant.rests(link)
+        self.tell(*form.heard_of.get(link.id, (f"Rests for {max(1, rest // 60)} min" if rest else
+                                              "Asked first" if not at else "Steps in" if assistant.pass_on else "Waits", None)))
+
+    def tell(self, text, good=None):
+        """@param good True, False or None for plain news."""
+        self.state.setText(text)
+        self.state.setToolTip(text)
+        dress(self.state, "color:%s;font-size:12px;" % ("{quiet}" if good is None else "{green}" if good else "{red}"))
+
+    def paintEvent(self, event):
+        tile(QPainter(self), QRectF(self.rect()).adjusted(1, 1, -1, -1), 13)
+
+
 class ConnectForm(QWidget):
-    """Chooses a service and takes the key."""
+    """The list of connected AIs on the left, and a form that adds one on the right."""
     done = Signal()
 
     def __init__(self, assistant):
         super().__init__()
         self.assistant = assistant
-        column = QVBoxLayout(self)
-        column.setContentsMargins(0, 4, 0, 0)
+        self.heard_of = {}              # id of a link: (how its test went, good)
+        both = QHBoxLayout(self)
+        both.setContentsMargins(0, 4, 0, 0)
+        both.setSpacing(24)
+        left, column = QVBoxLayout(), QVBoxLayout()
+        left.setSpacing(8)
         column.setSpacing(9)
-        head = QLabel("Connect an AI of your choice")
+        both.addLayout(left, 1)
+        both.addLayout(column, 1)
+
+        head = QLabel("Your AIs")
+        head.setStyleSheet("font-size:19px;font-weight:700;")
+        left.addWidget(head)
+        self.rows = QWidget()
+        self.room = QVBoxLayout(self.rows)
+        self.room.setContentsMargins(0, 0, 4, 0)
+        self.room.setSpacing(7)
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QScrollArea.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        area.setWidget(self.rows)
+        left.addWidget(area, 1)
+        self.next = Switch("Let the next one answer when one cannot")
+        self.next.setToolTip("For example when one is overloaded or its free use for today is over. "
+                             "The next AI then gets the conversation too.")
+        self.next.toggled.connect(assistant.set_pass_on)
+        left.addWidget(self.next)
+        line = QHBoxLayout()
+        line.setSpacing(7)
+        self.back, self.test = Button("Back"), Button("Test all")
+        self.back.clicked.connect(self.done)
+        self.test.setToolTip("Sends one short word to each AI")
+        self.test.clicked.connect(self.try_all)
+        line.addWidget(self.back)
+        line.addWidget(self.test)
+        line.addStretch()
+        left.addLayout(line)
+
+        head = QLabel("Add an AI")
         head.setStyleSheet("font-size:19px;font-weight:700;")
         column.addWidget(head)
         self.service = Choice()
         for kind, service in SERVICES.items():
             self.service.addItem(service.name, kind)
         self.service.currentIndexChanged.connect(self.explain)
-        self.note = QLabel()
-        self.note.setWordWrap(True)
-        self.note.setObjectName("hint")
-        self.key = QLineEdit()
-        self.key.setEchoMode(QLineEdit.Password)
-        self.key.setAccessibleName("Key of the AI service")
-        self.key.returnPressed.connect(self.join)
         self.get = Button("Get a key")
         self.get.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(self.chosen().keys)))
         row = QHBoxLayout()
         row.setSpacing(7)
-        row.addWidget(self.service)
-        row.addWidget(self.key, 1)
+        row.addWidget(self.service, 1)
         row.addWidget(self.get)
         column.addLayout(row)
-        column.addWidget(self.note)
+        self.base = QLineEdit()
+        self.base.setPlaceholderText("https://api.example.com/v1")
+        self.base.setAccessibleName("Address of the service")
+        self.key = QLineEdit()
+        self.key.setEchoMode(QLineEdit.Password)
+        self.key.setAccessibleName("Key of the AI service")
+        for box in (self.base, self.key):
+            box.returnPressed.connect(self.join)
+            column.addWidget(box)
         row = QHBoxLayout()
-        row.setSpacing(7)
+        row.setSpacing(9)
         self.go = Button("Connect")
         self.go.setObjectName("primary")
         self.go.clicked.connect(self.join)
-        self.back = Button("Back")
-        self.back.clicked.connect(self.done)
-        self.leave = Button("Disconnect")
-        self.leave.setToolTip("Forget the key")
-        self.leave.clicked.connect(assistant.disconnect_service)
         self.say = QLabel()
         self.say.setWordWrap(True)
-        for part in (self.go, self.back, self.leave):
-            row.addWidget(part)
+        row.addWidget(self.go)
         row.addWidget(self.say, 1)
         column.addLayout(row)
-        safe = QLabel("Pacecrest sends only what you ask or translate, straight to the service you choose. Your key is "
+        self.note = QLabel()
+        safe = QLabel("Pacecrest sends only what you ask or translate, straight to the service that answers. Your keys are "
                       "saved encrypted on this PC. Conversations are not saved.")
-        safe.setWordWrap(True)
-        safe.setObjectName("hint")
-        column.addWidget(safe)
+        for label in (self.note, safe):
+            label.setWordWrap(True)
+            label.setObjectName("hint")
+            column.addWidget(label)
         column.addStretch()
         assistant.checked.connect(self.heard)
+        assistant.tested.connect(self.result)
         assistant.changed.connect(self.refresh)
         self.explain()
         self.refresh()
@@ -143,27 +229,69 @@ class ConnectForm(QWidget):
         return SERVICES[self.service.currentData()]
 
     def explain(self):
-        service = self.chosen()
+        service, own = self.chosen(), self.service.currentData() == "own"
         self.note.setText(service.note)
+        self.base.setVisible(own)
         self.key.setVisible(bool(service.keys))
-        self.get.setVisible(bool(service.keys))
-        self.key.setPlaceholderText(f"Paste your {service.name} key")
+        self.get.setVisible(bool(service.keys) and not own)
+        self.key.setPlaceholderText("Paste its key" if own else f"Paste your {service.name} key")
         self.key.clear()
         self.say.clear()
 
     def refresh(self):
-        for part in (self.back, self.leave):
+        while self.room.count():
+            thing = self.room.takeAt(0).widget()
+            if thing:
+                thing.hide()
+                thing.deleteLater()
+        for i, link in enumerate(self.assistant.links):
+            self.room.addWidget(LinkRow(self, i, link))
+        if not self.assistant.links:
+            hint = QLabel("None yet. Add one on the right.\n\nGoogle Gemini, Groq, OpenRouter, Mistral and Cerebras can be used "
+                          "for free. Add two or more, and the next one answers when one is busy or has reached its limit.")
+            hint.setWordWrap(True)
+            hint.setObjectName("hint")
+            self.room.addWidget(hint)
+        self.room.addStretch()
+        for part in (self.back, self.test, self.next):
             part.setVisible(self.assistant.ready)
+        self.next.setChecked(self.assistant.pass_on)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.heard_of.clear()
+        self.refresh()
 
     def join(self):
-        self.say.setText("Checking\u2026")
-        self.assistant.connect_to(self.service.currentData(), self.key.text())
+        if not self.assistant.checking:
+            self.say.setText("Checking\u2026")
+            self.assistant.connect_to(self.service.currentData(), self.key.text(), self.base.text())
 
-    def heard(self, kind, key, found, trouble):
+    def heard(self, link, trouble):
         self.say.setText(trouble)
-        if found:
+        if link.model and not trouble:
             self.key.clear()
-            self.done.emit()
+            self.say.setText(f"{link.service.name} is connected")
+            if len(self.assistant.links) == 1:
+                self.done.emit()
+
+    def try_all(self):
+        self.test.setEnabled(False)
+        self.waiting = len(self.assistant.links)
+        self.heard_of = {link.id: ("Testing\u2026", None) for link in self.assistant.links}
+        self.show_news()
+        self.assistant.test()
+
+    def result(self, key, text, good):
+        self.heard_of[key] = (text, good)
+        self.waiting -= 1
+        self.test.setEnabled(self.waiting <= 0)
+        self.show_news()
+
+    def show_news(self):
+        for row in self.rows.findChildren(LinkRow):
+            if row.id in self.heard_of:
+                row.tell(*self.heard_of[row.id])
 
 
 class AskPage(QWidget):
@@ -177,6 +305,7 @@ class AskPage(QWidget):
         self.talk = []          # {"role", "content"}, plus "shown" for shortened questions
         self.number = 0         # the running request
         self.trouble = ""
+        self.news = ""          # why another AI answered
         self.stack = QStackedLayout(self)
         work = QWidget()
         column = QVBoxLayout(work)
@@ -189,7 +318,7 @@ class AskPage(QWidget):
         self.model.activated.connect(lambda i: assistant.choose(self.model.itemText(i)))
         self.fresh = Button("New chat")
         self.fresh.clicked.connect(self.clear)
-        setup = Button("Connection")
+        setup = Button("Connections")
         setup.clicked.connect(lambda: self.stack.setCurrentIndex(1))
         for part in (self.model, self.fresh, setup):
             top.addWidget(part)
@@ -236,6 +365,7 @@ class AskPage(QWidget):
         self.redraw.setInterval(70)
         self.redraw.timeout.connect(self.draw)
         assistant.part.connect(self.hear)
+        assistant.answered.connect(self.tell)
         assistant.ended.connect(self.end)
         assistant.changed.connect(self.refresh)
         look.changed.connect(self.draw)
@@ -282,7 +412,7 @@ class AskPage(QWidget):
 
     def put(self, text, shown=""):
         """Add a question and ask it."""
-        self.trouble = ""
+        self.trouble = self.news = ""
         self.talk.append(dict(role="user", content=text, shown=shown or text))
         recent = [dict(role=m["role"], content=m["content"]) for m in self.talk[-KEPT:]]
         self.talk.append(dict(role="assistant", content=""))
@@ -295,6 +425,10 @@ class AskPage(QWidget):
             self.talk[-1]["content"] += text
             if not self.redraw.isActive():
                 self.redraw.start()
+
+    def tell(self, number, news):
+        if number == self.number:
+            self.news = news
 
     def end(self, number, trouble):
         if number != self.number:
@@ -315,7 +449,7 @@ class AskPage(QWidget):
 
     def clear(self):
         self.halt()
-        self.talk, self.trouble = [], ""
+        self.talk, self.trouble, self.news = [], "", ""
         self.draw()
 
     def answer(self):
@@ -335,6 +469,8 @@ class AskPage(QWidget):
                 parts.append(f'<p style="color:{LINK.name()};font-weight:600;margin-top:12px;margin-bottom:2px;">{text}</p>')
             else:
                 parts.append(as_html(m["content"]) if m["content"] else f'<p style="color:{QUIET.name()};">Thinking\u2026</p>')
+        if self.news:
+            parts.append(f'<p style="color:{QUIET.name()};font-size:12px;">{html.escape(self.news)}</p>')
         if self.trouble:
             parts.append(f'<p style="color:{RED.name()};margin-top:10px;">{html.escape(self.trouble)}</p>')
         if not parts:
@@ -414,7 +550,9 @@ class TranslatePage(QWidget):
         self.source.entered.connect(self.send)
         self.source.textChanged.connect(self.show_count)
         assistant.part.connect(self.hear)
+        assistant.answered.connect(self.tell)
         assistant.ended.connect(self.end)
+        self.news = ""
         self.show_count()
 
     def show_count(self):
@@ -454,7 +592,7 @@ class TranslatePage(QWidget):
         if len(text) > MOST:
             self.count.setText(f"Too long: {len(text)} characters. {MOST} is the most.")
             return
-        self.raw = ""
+        self.raw = self.news = ""
         self.result.setPlainText("")
         self.result.setPlaceholderText("Translating\u2026")
         self.act.setText("Stop")
@@ -465,6 +603,10 @@ class TranslatePage(QWidget):
         if number == self.number:
             self.raw += text
             self.show_result(False)
+
+    def tell(self, number, news):
+        if number == self.number:
+            self.news = news
 
     def show_result(self, over):
         """The first line names the language, the rest is the translation."""
@@ -488,8 +630,9 @@ class TranslatePage(QWidget):
         if self.raw:
             self.show_result(True)
         self.show_count()
-        if trouble:
-            self.count.setText(trouble)
+        if trouble or self.news:
+            self.count.setText(trouble or self.news)
+            self.count.setToolTip(trouble or self.news)
 
     def halt(self):
         if self.number:

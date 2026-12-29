@@ -874,11 +874,12 @@ def self_check(report):
 
     @param report file that gets "ok" or what went wrong.
     """
-    import tempfile
-    from services.convert import SCRIPT, text_to_pdf
-    from services.pdfedit import Note, PdfPlan
-    from services.pdfview import PdfView
     try:
+        import tempfile
+        from cryptography.hazmat.primitives.ciphers import Cipher  # noqa: F401  Fails with the real reason.
+        from services.convert import SCRIPT, text_to_pdf
+        from services.pdfedit import Note, PdfPlan
+        from services.pdfview import PdfView
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             text, plain, locked = (Path(folder) / name for name in ("a.txt", "a.pdf", "b.pdf"))
             text.write_text("Pacecrest", encoding="utf-8")

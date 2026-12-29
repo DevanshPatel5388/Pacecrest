@@ -17,7 +17,7 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 
 ## Build the installer
 
-`Build-Pacecrest.cmd` needs Inno Setup 6 in its default folder. It creates a separate `.build` environment, runs the tests and writes `dist\Pacecrest-Setup.exe`. The installer is for the current user and is not signed.
+`Build-Pacecrest.cmd` needs Inno Setup 6 in its default folder. It creates a separate `.build` environment, runs the tests, lets the built program check that it has every part (`finish_build.py`) and writes `dist\Pacecrest-Setup.exe`. The installer is for the current user and is not signed.
 
 ## Make a release
 

@@ -34,13 +34,16 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 | **Music controls** on the closed notch | **Daily to-do list** with timers, on your desktop |
 | **Focus mode** for each task | **Reports** for the week and the month |
 | **Clipboard history** with bulk paste | **Quick launch** for your favourite sites |
-| **Screen snips**, text from pictures, file tools | **Calendar** events at a glance |
+| **Screen snips** with redaction, and text from pictures | **Calendar** events at a glance |
+| **Shelf** for files, PDFs and pictures | **Snippets** and **Projects** |
+| **Tools** and **Actions** for clipboard text and images | **Tray menu** and display settings |
 
 ### A notch that shows what matters
 
 <img src="docs/notch.png" alt="The closed notch at rest, with music, with music and a timer, and with a timer" width="860">
 
 - Control YouTube, Spotify and other players without opening them: cover art, previous, pause, next and volume. Scroll over the notch to change the volume.
+- Open the notch for a position slider and a volume slider.
 - Nothing playing? The notch keeps your last track, ready to resume.
 - When a window reaches under the notch, it shrinks to a thin line that lets every click through. Rest the pointer on the line to bring it back.
 
@@ -84,16 +87,70 @@ See your week or month: planned and spent time, tasks done on time, late, partia
 - Or queue them, and paste one after another.
 - Search, filter and pin what you use often.
 
-### And more
+### Quick launch, calendar and mirror
 
-- **Quick launch:** up to 8 sites on Home. One click opens them in your default browser.
-- **Snip:** capture part of the screen, then redact, highlight, or add arrows and boxes.
-- **Read text:** copy the text out of any part of the screen. It works on your computer, without the internet.
-- **Shelf:** drop files on the notch to keep them at hand, merge or split PDFs, and convert images to PNG.
-- **Projects and Snippets:** collect clips, notes and files for a topic, and keep texts you reuse. See [Projects and Actions](PROJECTS.md).
+- **Quick launch:** up to 8 sites on Home. One click opens them in your default browser. Add, name, reorder or remove them.
+- **Calendar:** show events from an .ics file or a private iCal link, and move between days. Pacecrest cannot change your calendar.
 - **Mirror:** a quick look in your camera before a call. No picture is saved.
-- **Calendar:** show events from an .ics file or a private iCal link. Pacecrest cannot change your calendar.
-- **Your style:** three colour palettes, glass strength, position, display and reduced motion.
+
+### Snip and read text
+
+<img src="docs/snip.png" alt="A screen capture with a hidden booking code, a highlight, a box and an arrow" width="860">
+
+- Drag to capture part of the screen, then redact, highlight, or add arrows and boxes. **Copy** puts the result on your clipboard.
+- Press <kbd>1</kbd> to <kbd>4</kbd> to pick a tool, <kbd>Ctrl</kbd>+<kbd>Z</kbd> or <kbd>Backspace</kbd> to undo, <kbd>Space</kbd> to hide the toolbar, <kbd>Enter</kbd> to copy and <kbd>Esc</kbd> to cancel.
+- **Read text** copies the words out of any part of the screen. It works on your computer, without the internet.
+
+### Shelf
+
+<img src="docs/shelf.png" alt="The Shelf page with five files, two of them selected, and buttons to copy, merge, split and convert" width="860">
+
+- Drop files on the notch to keep them at hand, or add files you have copied.
+- Sort them into named collections.
+- Drag files back out, or copy the files or their paths.
+- Merge PDFs, split a PDF into pages, or convert many pictures to PNG.
+
+### Tools
+
+<img src="docs/tools.png" alt="The Tools page with text read from a picture, ready to review" width="860">
+
+- Copy formatted text as plain text.
+- Join selected text cards from the clipboard into one, on separate lines.
+- Shrink a copied picture to fit within 1200 x 1200.
+- Read the text in a copied picture, check it, and copy it.
+- Save a copied picture as PNG, JPEG or WebP.
+
+### Actions
+
+<img src="docs/actions.png" alt="The Actions page with a search field and a list of actions" width="860">
+
+Type a few letters and press <kbd>Enter</kbd>. Format JSON, trim lines, remove duplicate lines, count words and characters, snip the screen, start a project queue, or run one of the tools.
+
+### Snippets
+
+<img src="docs/snippets.png" alt="The Snippets page with three saved texts" width="860">
+
+Save the texts you type often and copy them with two clicks. Snippets stay after a restart.
+
+### Projects
+
+<img src="docs/projects.png" alt="A project named Trip planning with two notes and a file" width="860">
+
+- Collect clips, notes, links and files for one topic, and put them in order.
+- Start a queue and paste the items one after another.
+- Save a project to open it later on the same Windows account, or export it as a folder of readable notes and pictures. The export is not encrypted.
+
+More detail: [Projects and Actions](PROJECTS.md).
+
+### Settings and tray menu
+
+<img src="docs/settings.png" alt="The Settings page with glass, position, calendar, to-do, media and clipboard options" width="860">
+
+- **Glass:** three colour palettes, opacity, see-through, live glass (leaves the open notch out of screenshots) and reduced motion.
+- **Position:** choose the display and the top centre, left or right. Tuck the notch away under windows, and hide it in full screen.
+- **Start with Windows:** start Pacecrest when you sign in.
+- **Skip apps:** clipboard capture and shortcut paste ignore the programs you list. Common password managers are listed already.
+- **Tray icon:** open Pacecrest, hide or show the notch, add a task, open reports, pause capture, clear the history or exit.
 
 ## Shortcuts
 
@@ -108,7 +165,7 @@ See your week or month: planned and spent time, tasks done on time, late, partia
 
 Pacecrest has no account, no ads and no tracking.
 
-- Your tasks, reports, snippets, sites and calendar link are saved only on your computer, encrypted for your Windows account. Files you export are not encrypted.
+- Your tasks, reports, snippets, shelf file lists, sites and calendar link are saved only on your computer, encrypted for your Windows account. Files you export are not encrypted.
 - Clipboard capture is off until you turn it on. The history is never written to disk, and it is gone when you exit. Pause capture before you copy passwords.
 - During focus mode, Pacecrest reads the address bar of your browser, never the page. It keeps only the sites that you add.
 - Pacecrest uses the internet for two things only: your calendar link, if you add one, and the icon of a site when you add it to quick launch. Playing a track whose player was closed opens a search for it in Spotify or your browser.

@@ -61,7 +61,7 @@ from utilities import Shelf
 from windows import Hotkeys, excluded, keep_clipboard, zoom
 
 HEADER, FOOTER, SIDE = 46, 30, 24
-HEIGHTS = {"Home": 304, "Clipboard": 324, "Documents": 392, "Shelf": 372, "Snippets": 372, "Projects": 440,
+HEIGHTS = {"Home": 304, "Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 440,
            "Tools": 412, "More": 392, "Settings": 392, "Notes": 372, "Lyrics": 324, "Today": 326,
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.

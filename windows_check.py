@@ -207,6 +207,42 @@ def check_daily(pacecrest, check, shoot):
     settings.remove("size")
 
 
+def check_scan(bot, folder, trouble, check):
+    """Photograph text, let Windows read it, and look for the words in the new files."""
+    from PySide6.QtGui import QFont, QPainter
+    from services import convert
+    paper = QImage(1700, 2200, QImage.Format_RGB32)
+    paper.fill(QColor("#ffffff"))
+    p = QPainter(paper)
+    letters = QFont("Segoe UI")
+    letters.setPixelSize(56)
+    p.setFont(letters)
+    p.setPen(QColor("#111111"))
+    p.drawText(200, 300, "Garden meeting on Tuesday")
+    p.drawText(200, 420, "Bring seven chairs")
+    p.end()
+    paper.save(str(folder / "Letter.png"))
+
+    def work(paths, kind):
+        bot.add(paths, kind)
+        end = time.monotonic() + 120
+        while bot.busy and time.monotonic() < end:
+            QTest.qWait(100)
+        print(kind, "trouble:", trouble)
+    work([folder / "Letter.png"], "pictures")
+    check("a picture becomes a PDF", (folder / "Letter.pdf").exists())
+    began = time.perf_counter()
+    work([folder / "Letter.pdf"], "scan")
+    print("read in", round(time.perf_counter() - began, 1), "s")
+    made = folder / "Letter (searchable).pdf"
+    words = " ".join(sum(convert.pdf_text(made), [])) if made.exists() else ""
+    print("words:", words)
+    check("Windows reads the scan", "Tuesday" in words and "seven chairs" in words)
+    work([folder / "Letter.pdf"], "convert")
+    check("a scan becomes a Word file", (folder / "Letter.docx").exists() and not trouble)
+    trouble.clear()
+
+
 def check_documents(pacecrest, check, shoot):
     """Convert real files, and edit the result in the real window."""
     import tempfile
@@ -231,6 +267,7 @@ def check_documents(pacecrest, check, shoot):
     print("made:", sorted(path.name for path in folder.iterdir()), "trouble:", trouble)
     check("documents become PDFs", all(path.with_suffix(".pdf").exists() for path in files) and not trouble)
     check("a text PDF holds its words", convert.pdf_text(folder / "Notes.pdf") == [["Call the printer"]])
+    check_scan(bot, folder, trouble, check)
     if convert.helper():
         bot.add([folder / "Plan & notes.pdf"])
         while bot.busy and time.monotonic() < end + 200:

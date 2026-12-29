@@ -60,6 +60,7 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `services/places.py`, `ui/today.py` | Weather and world clocks, and the Today page |
 | `services/assistant.py`, `ui/ask.py` | The AI connection, and the Ask and Translate pages. A new service needs one entry in `SERVICES` |
 | `services/convert.py`, `convert.ps1`, `ui/documents.py` | Conversion with Office or LibreOffice, and the Documents page |
+| `services/scans.py`, `ocr.ps1` | Searchable scans, pictures to PDF and smaller PDFs |
 | `services/pdfedit.py`, `services/pdfview.py`, `ui/pdfeditor.py` | The PDF editor: the plan of pages, drawing them, and the window |
 | `services/notes.py`, `ui/notes.py` | Quick notes |
 | `services/shortcuts.py`, `Hotkeys` in `windows.py` | The keys that work everywhere |

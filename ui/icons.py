@@ -51,6 +51,8 @@ SHAPES = {
     "shield": f'<path d="M12 3l8 3v6c0 4.500-3.300 7.800-8 9-4.700-1.200-8-4.500-8-9V6z" {STROKE}/><path d="M12 8v4.500M12 16v.1" {STROKE}/>',
     "record": f'<circle cx="12" cy="12" r="8" {STROKE}/><circle cx="12" cy="12" r="3.500" fill="C"/>',
     "file": f'<path d="M6 2.500h8l5 5v14H6zM14 2.500v5h5" {STROKE}/>',
+    "picture": f'<rect x="3" y="4.500" width="18" height="15" rx="2.500" {STROKE}/><path d="M4 17l5-5 4 4 3-3 4.500 4.500" {STROKE}/><circle cx="15.500" cy="9" r="1.500" fill="C"/>',
+    "shrink": f'<path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7" {STROKE}/>',
     "keys": f'<rect x="2.500" y="6" width="19" height="13" rx="2.500" {STROKE}/><path d="M6.500 10v.1M10.200 10v.1M13.800 10v.1M17.500 10v.1M8 15h8" {STROKE}/>',
     "undo": f'<path d="M8.500 4L4 8.500 8.500 13M4 8.500h10a5.500 5.500 0 0 1 0 11H9" {STROKE}/>',
     "headphones": f'<path d="M4 15v-2.500a8 8 0 0 1 16 0V15" {STROKE}/><rect x="3" y="14" width="4.500" height="7" rx="2" fill="C"/><rect x="16.500" y="14" width="4.500" height="7" rx="2" fill="C"/>',

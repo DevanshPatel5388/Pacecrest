@@ -1,12 +1,13 @@
-"""The Documents page: three places to drop files, and the results ready to drag out."""
+"""The Documents page: places to drop files, and the results ready to drag out."""
 import webbrowser
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QPen
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from services.convert import OFFICE, PDF, fits, helper
+from services.scans import PICTURES
 from ui.elements import BLUE, QUIET, WHITE, Button, Element, font
 from ui.icons import icon
 from ui.material import tile
@@ -29,15 +30,15 @@ class DropTile(Element, QPushButton):
         self.glow = Value(self, 0, SLIDE)
         self.setAcceptDrops(True)
         self.setCursor(Qt.PointingHandCursor)
-        self.setFixedHeight(112)
+        self.setFixedHeight(72)
         self.setAccessibleName(f"{head}. {note}")
         self.clicked.connect(self.choose)
 
     def sizeHint(self):
-        return QSize(250, 112)
+        return QSize(250, 72)
 
     def choose(self):
-        paths, _ = QFileDialog.getOpenFileNames(self, self.head, "", f"Documents ({names(self.kinds)})")
+        paths, _ = QFileDialog.getOpenFileNames(self, self.head, "", f"Files ({names(self.kinds)})")
         if paths:
             self.given.emit(paths)
 
@@ -76,12 +77,12 @@ class DropTile(Element, QPushButton):
             p.setPen(QPen(shade, 2))
             p.setBrush(Qt.NoBrush)
             p.drawRoundedRect(box.adjusted(1, 1, -1, -1), 17, 17)
-        p.drawPixmap(QPointF(self.width() / 2 - 13, 16 - 3 * glow), icon(self.mark, 26, WHITE, 3.0))
-        for text, y, size, color, weight in ((self.head, 50, 15, WHITE, QFont.Bold), (self.note, 73, 12, QUIET, QFont.Normal)):
+        p.drawPixmap(QPointF(18, 24 - 2 * glow), icon(self.mark, 24, WHITE, 3.0))
+        for text, y, size, color, weight in ((self.head, 16, 14, WHITE, QFont.Bold), (self.note, 37, 12, QUIET, QFont.Normal)):
             p.setFont(font(size, weight))
             p.setPen(QColor(color))
-            p.drawText(QRectF(10, y, self.width() - 20, 20), Qt.AlignCenter,
-                       p.fontMetrics().elidedText(text, Qt.ElideRight, self.width() - 20))
+            p.drawText(QRectF(56, y, self.width() - 66, 19), Qt.AlignVCenter | Qt.AlignLeft,
+                       p.fontMetrics().elidedText(text, Qt.ElideRight, self.width() - 66))
 
 
 class Results(Shelf):
@@ -105,17 +106,22 @@ class DocumentsPage(QWidget):
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 4, 0, 0)
         column.setSpacing(8)
-        self.to_pdf = DropTile("file", "To PDF", "Word, Excel, PowerPoint or text", OFFICE)
-        self.to_word = DropTile("lines", "To Word", "A PDF becomes a file you can edit", PDF)
-        self.change = DropTile("pencil", "Edit PDF", "Order, rotate, merge, split, add text, lock", PDF)
-        row = QHBoxLayout()
-        row.setSpacing(10)
-        for part in (self.to_pdf, self.to_word, self.change):
-            row.addWidget(part, 1)
-        column.addLayout(row)
-        self.to_pdf.given.connect(converter.add)
-        self.to_word.given.connect(converter.add)
+        self.to_pdf = DropTile("file", "To PDF", "Word, Excel, slides or text", OFFICE)
+        self.to_word = DropTile("lines", "To Word", "A PDF becomes editable", PDF)
+        self.change = DropTile("pencil", "Edit PDF", "Order, merge, split, add text", PDF)
+        self.scan = DropTile("text", "Read a scan", "Makes its text searchable", PDF | PICTURES)
+        self.pictures = DropTile("picture", "Pictures to PDF", "Each picture gets a page", PICTURES)
+        self.small = DropTile("shrink", "Smaller PDF", "For mail and uploads", PDF)
+        grid = QGridLayout()
+        grid.setSpacing(8)
+        for i, part in enumerate((self.to_pdf, self.to_word, self.change, self.scan, self.pictures, self.small)):
+            grid.addWidget(part, i // 3, i % 3)
+            grid.setColumnStretch(i % 3, 1)
+        column.addLayout(grid)
         self.change.given.connect(self.edit)
+        for part, kind in ((self.to_pdf, "convert"), (self.to_word, "convert"), (self.scan, "scan"),
+                           (self.pictures, "pictures"), (self.small, "small")):
+            part.given.connect(lambda paths, k=kind: converter.add(paths, k))
         line = QHBoxLayout()
         line.setSpacing(7)
         self.note = QLabel()
@@ -153,7 +159,7 @@ class DocumentsPage(QWidget):
         self.get.setVisible(not self.helper and not busy)
         self.clear.setVisible(bool(self.converter.recent) and not busy)
         many = f" {min(self.converter.done + 1, self.converter.total)} of {self.converter.total}" if self.converter.total > 1 else ""
-        self.note.setText(f"Converting{many}\u2026" if busy else
+        self.note.setText(f"Working{many}\u2026" if busy else
                           f"{self.helper} \u2022 files stay on this PC \u2022 new files go next to the original" if self.helper else
                           "Word, Excel and PowerPoint files need Microsoft Office or LibreOffice")
         there = [path for path in self.converter.recent if Path(path).exists()]

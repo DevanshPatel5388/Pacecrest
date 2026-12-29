@@ -44,7 +44,7 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 | **Music controls** on the closed notch | **Daily to-do list** with timers, on your desktop |
 | **Focus mode** for each task | **Reports** for the week and the month |
 | **Clipboard history** sorted by kind, with bulk paste | **Quick launch** for your favourite sites |
-| **Documents:** convert to PDF or Word | **PDF editor:** order, rotate, merge, split, add text, lock |
+| **Documents:** convert, read scans, make PDFs smaller | **PDF editor:** order, rotate, merge, split, add text, lock |
 | **Screen snips** with redaction, and text from pictures | **Calendar** events at a glance |
 | **Shelf** for files, PDFs and pictures | **Snippets** and **Projects** |
 | **One search box** to find, run, work out or ask | **Tools** for clipboard text and images |
@@ -175,13 +175,16 @@ See your week or month: planned and spent time, tasks done on time, late, partia
 
 ### Documents
 
-<img src="docs/documents.png" alt="The Documents page with three tiles, To PDF, To Word and Edit PDF, and two finished files" width="860">
+<img src="docs/documents.png" alt="The Documents page with six tiles, from To PDF to Smaller PDF, and two finished files" width="860">
 
 Drag documents to the notch and drop them on a tile, or click a tile to choose files.
 
 - **To PDF:** Word, Excel, PowerPoint, OpenDocument, CSV and text files.
-- **To Word:** a PDF becomes a file you can edit. Simple layouts come out best. A scanned PDF holds only pictures, so it cannot be converted.
-- Pacecrest uses the Microsoft Office on your PC. Without it, install the free [LibreOffice](https://www.libreoffice.org). Text files need neither, and a PDF still gives you its text.
+- **To Word:** a PDF becomes a file you can edit. Simple layouts come out best. A scan gives you its text only.
+- **Read a scan:** a scanned PDF or a photo of a page becomes a PDF whose text you can search and copy. It looks the same. Windows reads the text on your PC, so check important words and numbers.
+- **Pictures to PDF:** choose several pictures and each gets its own page.
+- **Smaller PDF:** shrinks the pictures inside, for mail and uploads. Text stays sharp. A digital signature does not survive.
+- For To PDF and To Word, Pacecrest uses the Microsoft Office on your PC. Without it, install the free [LibreOffice](https://www.libreoffice.org). Text files need neither, and a PDF still gives you its text.
 - New files go next to the original, which is never changed. Drag them from the list to where you need them.
 
 <img src="docs/pdf-editor.png" alt="The PDF editor with small pages on the left and a page with added text on the right" width="860">

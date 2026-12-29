@@ -13,7 +13,7 @@ ICONS = {"Home": "home", "Today": "sun", "Ask": "ask", "Clipboard": "clipboard",
          "Snippets": "lines", "Projects": "folder", "Tools": "wrench", "Reports": "chart", "Documents": "file",
          "Notes": "pencil", "More": "down"}
 MORE = {"Notes": ("Write it down before you forget", "#8a6a10"),
-        "Documents": ("Convert to PDF or Word, edit PDFs", "#1d5fb0"),
+        "Documents": ("Convert, scan, edit and shrink files", "#1d5fb0"),
         "Snippets": ("Texts you type often", "#6a43a8"),
         "Projects": ("Clips, notes and files by topic", "#a85a18"),
         "Tools": ("Tidy copied text and pictures", "#1f7f7a"),

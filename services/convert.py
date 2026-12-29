@@ -18,6 +18,8 @@ from xml.sax.saxutils import escape
 from PySide6.QtCore import QIODevice, QMarginsF, QObject, QSaveFile, QSizeF, Signal
 from PySide6.QtGui import QFont, QPageLayout, QPageSize, QPdfWriter, QTextDocument
 
+from services.scans import pictures, scan_words, searchable, smaller
+
 WORD = {".docx", ".doc", ".odt", ".rtf", ".txt"}
 EXCEL = {".xlsx", ".xls", ".ods", ".csv"}
 SLIDES = {".pptx", ".ppt", ".odp"}
@@ -35,6 +37,10 @@ class Trouble(Exception):
 
 def fits(path, kinds):
     return Path(path).suffix.lower() in kinds and Path(path).is_file()
+
+
+class Scan(Trouble):
+    """The PDF holds only pictures of text."""
 
 
 def free_name(folder, stem, suffix):
@@ -202,8 +208,43 @@ def pdf_text(source):
         raise Trouble("This PDF has a password. Open it with Edit PDF and save it without one first.")
     pages = [[" ".join(line.split()) for line in (page.extract_text() or "").splitlines()] for page in reader.pages]
     if not any(line.strip() for page in pages for line in page):
-        raise Trouble("This PDF holds only pictures of text, so there are no words to convert")
+        raise Scan("This PDF holds only pictures of text")
     return pages
+
+
+def make(path, suffix, work, extra=""):
+    """Let work write a file, then put it next to the original under a new name.
+
+    @param work gets the path to write to and returns a note. @return (new file, note).
+    """
+    with tempfile.TemporaryDirectory(prefix="pacecrest-", ignore_cleanup_errors=True) as folder:
+        made = Path(folder) / f"{path.stem}{suffix}"
+        note = work(made)
+        return deliver(made, path, suffix, extra), note
+
+
+def deliver(made, path, suffix, extra=""):
+    """Copy a finished file next to the original. @return its new place."""
+    try:
+        target = free_name(path.parent, path.stem + extra, suffix)
+        part = target.with_name(target.name + ".part")
+        shutil.copyfile(made, part)
+        part.rename(target)
+        return target
+    except OSError:
+        raise Trouble("The result could not be saved next to the original") from None
+
+
+def carry_out(kind, paths, job):
+    """Do one job. @param kind convert, scan, small or pictures. Only pictures takes several files at once."""
+    path = Path(paths[0])
+    if kind == "scan":
+        return make(path, ".pdf", lambda target: searchable(path, target, job), " (searchable)")
+    if kind == "small":
+        return make(path, ".pdf", lambda target: smaller(path, target, job), " (smaller)")
+    if kind == "pictures":
+        return make(path, ".pdf", lambda target: pictures(paths, target))
+    return convert(path, job)
 
 
 def convert(path, job=None):
@@ -214,6 +255,9 @@ def convert(path, job=None):
     if back:
         try:
             pages = pdf_text(path)
+        except Scan:
+            return make(path, ".docx", lambda target: write_docx(target, scan_words(path, job))
+                        or "Read from a scan, so check the words")
         except Trouble:
             raise
         except Exception:       # A damaged file can fail anywhere in the reader.
@@ -245,13 +289,7 @@ def convert(path, job=None):
                 text_to_pdf(source, made)
             else:
                 raise trouble or Trouble("This file could not be converted. It may be damaged or have a password.")
-        try:
-            target = free_name(path.parent, path.stem, suffix)
-            part = target.with_name(target.name + ".part")
-            shutil.copyfile(made, part)
-            part.rename(target)
-        except OSError:
-            raise Trouble("The result could not be saved next to the original") from None
+        target = deliver(made, path, suffix)
     return target, note
 
 
@@ -279,9 +317,12 @@ class Converter(QObject):
     def busy(self):
         return self.job is not None
 
-    def add(self, paths):
-        self.waiting += [str(path) for path in paths]
-        self.total += len(paths)
+    def add(self, paths, kind="convert"):
+        """@param kind see carry_out()."""
+        paths = [str(path) for path in paths]
+        jobs = [(kind, paths)] if kind == "pictures" else [(kind, [path]) for path in paths]
+        self.waiting += jobs
+        self.total += len(jobs)
         if not self.busy:
             self.start()
         self.changed.emit()
@@ -291,17 +332,17 @@ class Converter(QObject):
             self.job, self.done, self.total = None, 0, 0
             return
         self.job = Job()
-        path, job = self.waiting.pop(0), self.job
+        (kind, paths), job = self.waiting.pop(0), self.job
 
         def run():
             try:
-                (made, note), trouble = convert(path, job), ""
+                (made, note), trouble = carry_out(kind, paths, job), ""
             except Trouble as error:
                 made, note, trouble = None, "", str(error)
             except Exception:
-                made, note, trouble = None, "", "This file could not be converted"
+                made, note, trouble = None, "", "This file could not be used"
             try:
-                self.step.emit(made, note, f"{Path(path).name}: {trouble}" if trouble and not job.stopped else "")
+                self.step.emit(made, note, f"{Path(paths[0]).name}: {trouble}" if trouble and not job.stopped else "")
             except RuntimeError:
                 pass                    # Pacecrest is closing.
         threading.Thread(target=run, daemon=True).start()

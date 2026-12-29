@@ -336,7 +336,8 @@ class Notch(QWidget):
 
     def open_again(self, track):
         """Play in Spotify where possible; otherwise search for the song."""
-        if use_spotify(track, windows.has_protocol("spotify")):
+        installed = windows.has_protocol("spotify")
+        if installed and use_spotify(track, installed):
             if QDesktopServices.openUrl(QUrl("spotify:")):
                 self.send("resume")
                 return

@@ -6,7 +6,7 @@ recorded or sent over the network.
 import asyncio
 import queue
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
 from PySide6.QtCore import QThread, Signal
@@ -35,6 +35,7 @@ class Track:
     position: float = 0.0
     duration: float = 0.0
     live: bool = True  # False when this is the remembered last track.
+    site: str = ""        # "spotify" once a browser has shown it was Spotify's web player
 
 
 def timeline(session, playing):
@@ -51,6 +52,11 @@ def timeline(session, playing):
         return float(int(max(0.0, min(position, duration)))), float(int(duration))
     except (AttributeError, OSError, TypeError):
         return 0.0, 0.0
+
+
+def from_spotify_web(title, window_titles):
+    """Spotify's web player titles its tab "Song \u2022 Artist" while a song plays."""
+    return any(name.startswith(f"{title} \u2022 ") for name in window_titles)
 
 
 def pick(sessions, current, last):
@@ -196,6 +202,7 @@ class MediaWorker(QThread):
             GlobalSystemMediaTransportControlsSessionManager as Manager)
         reader = Reader(await wait(Manager.request_async()))
         shown = None
+        web_song = None   # the song last seen in Spotify's web player
         opened = None   # when a player was opened for resuming
         while True:
             if opened is not None:
@@ -210,6 +217,11 @@ class MediaWorker(QThread):
                 track = await reader.snapshot()
             except (OSError, asyncio.TimeoutError):
                 track = None  # The player closed while it was being read.
+            if track and track.playing and PLAYER not in track.app.lower():
+                if from_spotify_web(track.title, windows.window_titles()):
+                    web_song = (track.title, track.artist)
+            if track and (track.title, track.artist) == web_song:
+                track = replace(track, site=PLAYER)
             if track != shown:
                 shown = track
                 self.changed.emit(track)

@@ -87,6 +87,24 @@ def has_protocol(scheme):
     return c.windll.shlwapi.AssocQueryStringW(0x1000, 4, scheme, None, name, c.byref(size)) == 0
 
 
+def window_titles():
+    """Titles of the visible windows."""
+    if not WINDOWS:
+        return []
+    found = []
+
+    @c.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def look(hwnd, _):
+        size = user.GetWindowTextLengthW(w.HWND(hwnd))
+        if size and user.IsWindowVisible(w.HWND(hwnd)):
+            text = c.create_unicode_buffer(size + 1)
+            user.GetWindowTextW(w.HWND(hwnd), text, size + 1)
+            found.append(text.value)
+        return True
+    user.EnumWindows(look, 0)
+    return found
+
+
 def press_play(program_name):
     """Send the play key to one program only, so no other player reacts.
 

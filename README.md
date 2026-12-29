@@ -191,7 +191,7 @@ Pacecrest has no account, no ads and no tracking.
 - Your tasks, reports, snippets, shelf file lists, sites and calendar link are saved only on your computer, encrypted for your Windows account. Files you export are not encrypted.
 - Clipboard capture is off until you turn it on. The history is never written to disk, and it is gone when you exit. Pause capture before you copy passwords.
 - During focus mode, Pacecrest reads the address bar of your browser, never the page. It keeps only the sites that you add.
-- Pacecrest uses the internet for two things only: your calendar link, if you add one, and the icon of a site when you add it to quick launch. If the player was closed, the play button opens Spotify, when installed, and resumes it. For videos, or without Spotify, it opens a search.
+- Pacecrest uses the internet for two things only: your calendar link, if you add one, and the icon of a site when you add it to quick launch. If the player was closed, the play button opens Spotify, when installed, and resumes it. Without the app, a song from Spotify's web player reopens the web player, where you press play. Other tracks open a search.
 
 ## Questions
 

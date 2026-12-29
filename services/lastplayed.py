@@ -37,7 +37,7 @@ class LastPlayed:
         if track:
             self.track = replace(track, playing=False, can_previous=False, can_next=False, live=False)
             # While a song runs, the position is written every tenth second.
-            mark = (track.title, track.artist, track.playing, len(track.art), int(track.position) // 10)
+            mark = (track.title, track.artist, track.site, track.playing, len(track.art), int(track.position) // 10)
             if mark == self.saved:
                 return
             self.saved = mark
@@ -48,7 +48,7 @@ class LastPlayed:
         if not track:
             return
         data = dict(app=track.app, title=track.title, artist=track.artist,
-                    position=track.position, duration=track.duration,
+                    position=track.position, duration=track.duration, site=track.site,
                     art=base64.b64encode(track.art).decode("ascii"))
         try:
             payload = self.protect(json.dumps(data).encode())
@@ -70,7 +70,7 @@ def use_spotify(track, installed):
     A browser does not say which site played, so Spotify's web player looks like any other.
     Anything longer than a song is taken to be a video.
     """
-    if "spotify" in track.app.lower():
+    if track.site == "spotify" or "spotify" in track.app.lower():
         return True
     return installed and bool(track.artist) and 0 < track.duration <= SONG_LIMIT
 
@@ -80,4 +80,6 @@ def search_link(track):
     words = f"{track.title} {track.artist}".strip()
     if "spotify" in track.app.lower():
         return "spotify:search:" + quote(words)
+    if track.site == "spotify":
+        return "https://open.spotify.com/"   # the web player keeps the last song ready
     return "https://www.youtube.com/results?search_query=" + quote_plus(words)

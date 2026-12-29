@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace as Fake
 
 from services.lastplayed import LastPlayed, search_link, use_spotify
-from services.media import PLAYING, SETTLE, Reader, Track, pick
+from services.media import PLAYING, SETTLE, Reader, Track, from_spotify_web, pick
 
 PAUSED = 5
 
@@ -69,6 +69,12 @@ class MediaTest(unittest.TestCase):
         self.assertFalse(use_spotify(song, False))
         self.assertFalse(use_spotify(replace(song, duration=3600.0), True))
         self.assertTrue(use_spotify(replace(song, app="Spotify.exe"), False))
+
+    def test_spotify_web_player_is_recognised(self):
+        self.assertTrue(from_spotify_web("Stay", ["Stay \u2022 Justin Bieber - Google Chrome"]))
+        self.assertFalse(from_spotify_web("Stay", ["Stay - YouTube - Google Chrome"]))
+        song = Track("chrome", "Stay", "Justin Bieber", False, False, False, b"", 1.0, 141.0, False, "spotify")
+        self.assertEqual(search_link(song), "https://open.spotify.com/")
 
     def test_resume_starts_spotify_only(self):
         spotify, other = session("Spotify.exe", "A", PAUSED), session("chrome", "B", PAUSED)

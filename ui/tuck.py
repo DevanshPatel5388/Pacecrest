@@ -27,6 +27,8 @@ class Tuck(QObject):
         self.peeking = False       # shown for a moment although a window is there
         self.since = None          # when the pointer came to the line, or left the notch
         self.looked = 0.0
+        self.now = time.monotonic()
+        self.until = 0.0           # a message is shown until then although a window is there
         self.spot = None
         self.timer = QTimer(self)
         self.timer.setInterval(60)
@@ -54,6 +56,11 @@ class Tuck(QObject):
         if QGuiApplication.platformName() == "windows":
             self.timer.start()
 
+    def call(self, seconds):
+        """Bring a tucked notch back for a message. Clicks still go to the window below."""
+        self.until = self.now + seconds
+        self.notch.set_tucked(False, through=True)
+
     def set_enabled(self, on):
         self.enabled = on
         self.looked = 0.0
@@ -62,7 +69,7 @@ class Tuck(QObject):
             self.notch.set_tucked(False)
 
     def tick(self, now=None):
-        now = time.monotonic() if now is None else now
+        now = self.now = time.monotonic() if now is None else now
         notch = self.notch
         if not self.enabled or not notch.isVisible():
             return
@@ -76,6 +83,8 @@ class Tuck(QObject):
         if not self.covering:
             self.peeking, self.since = False, None
             notch.set_tucked(False)
+            return
+        if now < self.until:
             return
         spot = self.pointer()
         shape = notch.shape_rect().translated(notch.pos().toPointF())

@@ -32,7 +32,9 @@ def quick_actions(panel):
         return lambda: panel.open_page(name)
 
     actions = {"Snip the screen": panel.snip, "Read text from the screen": panel.read_screen,
-               "New note": panel.open_note, "Send files to or from my phone": lead_to("Phone"), "Add a task": panel.tasks.add, "Open reports": panel.tasks.reports.open,
+               "New note": panel.open_note, "Send files to or from my phone": lead_to("Phone"), "Add a task": panel.tasks.add,
+               "Start a 10 minute timer": lambda: panel.start_timer(600, ""),
+               "Start a 25 minute timer": lambda: panel.start_timer(1500, ""), "Open reports": panel.tasks.reports.open,
                "Start or pause clipboard capture": panel.capture.toggle,
                "Show the lyrics": lead_to("Lyrics"), "Translate text": lead_to("Translate"),
                "Convert a file to PDF": lambda: (panel.open_page("Documents"), panel.documents.to_pdf.choose()),

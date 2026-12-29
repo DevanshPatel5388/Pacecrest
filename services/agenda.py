@@ -3,14 +3,18 @@
 The link is read over HTTPS every
 15 minutes while a link is set, and is stored encrypted because it opens the calendar.
 """
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
 LIMIT = 10 * 1024**2
+MEETINGS = ("zoom.us", "meet.google.com", "teams.microsoft.com", "teams.live.com", "webex.com", "whereby.com",
+            "meet.jit.si", "gotomeeting.com", "goto.com")
 
 
 @dataclass(frozen=True, order=True)
@@ -20,11 +24,26 @@ class Event:
     end: datetime
     title: str
     all_day: bool = False
+    link: str = field(default="", compare=False)    # page of the online meeting
 
     def when(self):
         if self.all_day:
             return "All day"
         return f"{clock_text(self.start)} \u2013 {clock_text(self.end)}"
+
+
+def meeting_link(row):
+    """Find the address of an online meeting in an event. Only known meeting services count."""
+    for name in ("X-GOOGLE-CONFERENCE", "X-MICROSOFT-SKYPETEAMSMEETINGURL", "URL", "LOCATION", "DESCRIPTION"):
+        for link in re.findall(r"https://[^\s<>\"'\\]+", str(row.get(name, ""))[:20000]):
+            link = link.rstrip(".,;)]>")
+            try:
+                host = (urlsplit(link).hostname or "").lower()
+            except ValueError:
+                continue
+            if any(host == place or host.endswith("." + place) for place in MEETINGS):
+                return link
+    return ""
 
 
 def clock_text(moment):
@@ -71,7 +90,7 @@ def parse(data, today):
         first = row["DTSTART"].dt
         last = row["DTEND"].dt if "DTEND" in row else first + row["DURATION"].dt if "DURATION" in row else first
         found.append(Event(local(first), local(last), str(row.get("SUMMARY", "Busy")),
-                           not isinstance(first, datetime)))
+                           not isinstance(first, datetime), meeting_link(row)))
     return sorted(found)
 
 

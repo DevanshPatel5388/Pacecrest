@@ -1,8 +1,13 @@
 """Connects the to-do record with its widget, editor, reports, alerts and the notch."""
-from PySide6.QtCore import QObject
+from datetime import datetime
+
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QApplication
 
 import windows
+from services.agenda import clock_text
+from services.countdown import Countdown
+from services.countdown import spell as length
 from services.focus import Focus
 from services.todo import Todo, spell
 from ui.editor import TaskEditor
@@ -13,6 +18,8 @@ from ui.todo import LARGE, SMALL, Alert, TodoWidget
 
 class Tasks(QObject):
     """Everything about daily tasks that the rest of Pacecrest needs to know."""
+    join = Signal(str)          # the page of an online meeting
+    later = Signal(object)      # an event to tell of again when it starts
 
     def __init__(self, path, protect, notch, status):
         """@param status shows a line of text to the person."""
@@ -24,6 +31,9 @@ class Tasks(QObject):
         self.editor = TaskEditor(glass)
         self.reports = Reports(self.todo, glass)
         self.alert = Alert(glass)
+        self.quick, self.bell = Countdown(self), Alert(glass)       # The bell serves quick timers and events.
+        self.quick.changed.connect(self.show_on_notch)
+        self.quick.finished.connect(self.quick_is_up)
         self.focus = Focus(self.todo, self)
         self.cover = Cover(glass)
         self.focus.asked.connect(self.ask)
@@ -82,6 +92,9 @@ class Tasks(QObject):
             self.editor.open(task, today=self.todo.day)
 
     def show_on_notch(self):
+        if self.quick.running:          # It ends sooner than most tasks, and only one fits.
+            self.notch.show_timer(self.quick.name, self.quick.left(), self.quick.share())
+            return
         entry = self.todo.entry(self.todo.current) if self.todo.running else None
         if entry:
             self.notch.show_timer(entry.name, entry.left(), entry.share())
@@ -120,6 +133,22 @@ class Tasks(QObject):
         self.alert.tell(f"{entry.name}: time is up", f"{spell(entry.spent)} done."
                         + (" Checked off for you." if entry.done else ""), True, actions, self.corner())
 
+    def quick_is_up(self, name, seconds):
+        QApplication.beep()
+        self.bell.tell("Time is up" if name == "Timer" else f"{name}: time is up", f"{length(seconds)} are over.", True,
+                       [("Close", lambda: None), ("5 more minutes", lambda: self.quick.start(300, name)),
+                        ("Start again", lambda: self.quick.start(seconds, name))], self.corner())
+
+    def event_soon(self, event):
+        """A calendar event starts in a few minutes, or right now."""
+        minutes = round((event.start - datetime.now()).total_seconds() / 60)
+        actions = [("Join the meeting", lambda: self.join.emit(event.link))] if event.link else []
+        if minutes > 0:
+            actions.append(("Remind me when it starts", lambda: self.later.emit(event)))
+        QApplication.beep()
+        self.bell.tell(event.title[:80] or "Calendar event", f"Starts in {minutes} min, at {clock_text(event.start)}."
+                       if minutes > 0 else "Starts now.", None, [*actions, ("Close", lambda: None)], self.corner())
+
     def welcome_back(self, key):
         todo, day = self.todo, self.todo.day
         entry = todo.entry(key)
@@ -153,5 +182,6 @@ class Tasks(QObject):
     def stop(self):
         self.focus.stop(wait=True)
         self.todo.stop()
-        for window in (self.cover, self.alert, self.editor, self.reports, self.widget):
+        self.quick.timer.stop()
+        for window in (self.cover, self.bell, self.alert, self.editor, self.reports, self.widget):
             window.close()

@@ -85,6 +85,8 @@ class Notch(QWidget):
         self.resting.setInterval(60)
         self.resting.timeout.connect(self.rest_on)
         self.tucked = False
+        self.ghost = False             # shown for a message, with clicks going through
+        self.talk_over = True          # messages may come out over a window
         self.tuck = Tuck(self)
         self.quiet = QTimer(self)      # ends a short message
         self.quiet.setSingleShot(True)
@@ -331,14 +333,22 @@ class Notch(QWidget):
             if live is self.panel and self.isActiveWindow():
                 self.panel.take_focus()
 
-    def set_tucked(self, on):
-        """Shrink to a thin line that lets clicks through, or come back."""
+    def set_tucked(self, on, through=False):
+        """Shrink to a thin line that lets clicks through, or come back.
+
+        @param through come back for a moment only, and keep letting clicks through.
+        """
+        if not on and not through and self.ghost:
+            self.ghost = False          # The window below is gone, so take clicks again.
+            if QApplication.platformName() == "windows":
+                windows.pass_clicks(int(self.winId()), False)
         if on == self.tucked or (on and self.is_open):
             return
+        self.ghost = through
         old = self.contents()
         self.tucked = on
         if QApplication.platformName() == "windows":
-            windows.pass_clicks(int(self.winId()), on)
+            windows.pass_clicks(int(self.winId()), on or through)
         if not self.is_open:
             self.reshape()
             self.swap(old, self.shown_face())
@@ -384,11 +394,14 @@ class Notch(QWidget):
         self.face.show_timer(name, left, share)
         self.follow_face(before)
 
-    def say(self, text, level=None, mark=None):
+    def say(self, text, level=None, mark=None, loud=False):
         """Show a short message on the closed notch for two seconds.
 
         @param level draws a volume bar. @param mark icon name and colour, a check mark if left out.
+        @param loud also show it when a window has tucked the notch away.
         """
+        if text and self.tucked and loud and self.talk_over:
+            self.tuck.call(2.4)
         if text and (self.is_open or self.tucked):
             return
         before = self.face.shape()

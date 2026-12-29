@@ -53,6 +53,7 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 | **Synced lyrics** on the notch and on their own page | **Today:** weather, world clocks and your progress |
 | **Ask** an AI you choose, with your own key or on your PC | **Translate** between 29 languages |
 | **Phone link:** files, photos and text, both ways, no app | **Several AIs** that take over from each other |
+| **Event reminders** with a button to join the meeting | **Quick timers:** type `10 min` in the search |
 | **Quick notes** with one shortcut | **Battery and Bluetooth** at a glance |
 | **Dark or light glass** that takes the colours of the album cover | **Backup** with a password, to move to another PC |
 
@@ -82,6 +83,7 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 - Find clips, notes, snippets, tasks, projects, shelf files, sites and pages. <kbd>Enter</kbd> copies, opens or starts the chosen one.
 - Run an action, such as snip the screen, add a task, format JSON or count words.
 - Type a sum such as `15% of 80`, and <kbd>Enter</kbd> copies the answer.
+- Type `10 min` or `tea 4 minutes` to start a quick timer. It counts down in the notch.
 - Or send your words to the AI you connected. Nothing you type is sent anywhere unless you choose **Ask AI**.
 
 ### A notch that shows what matters
@@ -89,7 +91,7 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 <img src="docs/notch.png" alt="The closed notch at rest, with music, with music and a timer, and with a timer" width="860">
 
 - Control YouTube, Spotify and other players without opening them: cover art, previous, pause, next and volume. Scroll over the notch to change the volume.
-- A short message shows when something was copied, a task is done, the volume changed, the charger was plugged in or out, the battery is low, or a Bluetooth device connected.
+- A short message shows when something was copied, a task is done, the volume changed, the charger was plugged in or out, the battery is low, or a Bluetooth device connected. The ones that matter come out over a window for two seconds, and your clicks still reach the window.
 - Open the notch for a position slider.
 - Nothing playing? The notch keeps your last track, ready to resume.
 - Rest the pointer on the notch to open it. It closes when you leave. Over a window it waits for a click, so it never gets in the way of your tabs.
@@ -227,7 +229,7 @@ Move photos, videos, files, text and links between your PC and an iPhone or Andr
 ### Quick launch, calendar and mirror
 
 - **Quick launch:** up to 8 sites on Home. One click opens them in your default browser. Add, name, reorder or remove them.
-- **Calendar:** show events from an .ics file or a private iCal link, and move between days. Pacecrest cannot change your calendar.
+- **Calendar:** show events from an .ics file or a private iCal link, and move between days. Five minutes before an event a card reminds you, with a button to join a Zoom, Google Meet, Teams or Webex meeting. Pacecrest cannot change your calendar.
 - **Mirror:** a quick look in your camera before a call. No picture is saved.
 
 ### Snip and read text

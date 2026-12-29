@@ -230,6 +230,8 @@ class SettingsPage(QWidget):
         self.tuck = self.switch(column, "Tuck the notch away when a window is under it", True)
         self.hover = self.switch(column, "Open when the pointer rests on the notch", True,
                                  "Over a window, the notch still waits for a click.")
+        self.over = self.switch(column, "Show messages over windows", True,
+                                "The notch comes out for two seconds. Your clicks still reach the window.")
         self.battery = self.switch(column, "Tell me about the battery", True,
                                    "When the charger is plugged in or out, and at 20% and 10%.")
         self.bluetooth = self.switch(column, "Tell me when Bluetooth devices connect", True)
@@ -250,6 +252,7 @@ class SettingsPage(QWidget):
         choose.clicked.connect(self.choose_calendar)
         self.use = Button("Use")
         self.line(column, self.calendar, choose, self.use)
+        self.remind = self.switch(column, "Remind me 5 minutes before an event", True)
         self.hint(column, "The link opens your calendar. Pacecrest stores it encrypted and only reads from it.")
 
     def build_keys(self, column):

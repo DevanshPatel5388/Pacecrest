@@ -606,7 +606,7 @@ class TodoWidget(GlassWindow):
 
 
 class Badge(QWidget):
-    """A large sign on an alert: a check mark, or a pause sign."""
+    """A large sign on an alert: a check mark, a pause sign, or a clock."""
 
     def __init__(self):
         super().__init__()
@@ -615,6 +615,7 @@ class Badge(QWidget):
         self.grown = Value(self, 1, SHAPE)
 
     def run(self, done):
+        """@param done True for a check mark, False for a pause sign, None for a clock."""
         self.done = done
         self.grown.jump(0)
         self.grown.to(1)
@@ -631,6 +632,8 @@ class Badge(QWidget):
         p.drawEllipse(QPointF(0, 0), 31, 31)
         if self.done:
             p.drawPolyline([QPointF(-13, 1), QPointF(-4, 10), QPointF(14, -10)])
+        elif self.done is None:
+            p.drawPolyline([QPointF(0, -15), QPointF(0, 1), QPointF(11, 8)])
         else:
             p.drawLine(QPointF(-7, -10), QPointF(-7, 10))
             p.drawLine(QPointF(7, -10), QPointF(7, 10))

@@ -26,6 +26,7 @@ from services.agenda import Agenda
 from services.assistant import Assistant
 from services.camera import Camera
 from services.convert import OFFICE, PDF, Converter, fits
+from services.countdown import asked, spell
 from services.finder import Row, find
 from services.former import bring_all, data_folder
 from services.lastplayed import LastPlayed
@@ -37,6 +38,7 @@ from services.notes import Notes
 from services.phone import PhoneLink
 from services.places import Places
 from services.power import Power
+from services.reminders import Reminders
 from services.updates import PAGE, Updates
 from tasks import Tasks
 from ui.ask import AskPage, TranslatePage
@@ -66,7 +68,7 @@ from windows import Hotkeys, excluded, keep_clipboard, zoom
 
 HEADER, FOOTER, SIDE = 46, 30, 24
 HEIGHTS = {"Home": 304, "Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 440,
-           "Tools": 412, "More": 408, "Phone": 432, "Settings": 392, "Notes": 372, "Welcome": 356, "Lyrics": 324, "Today": 326,
+           "Tools": 412, "More": 408, "Phone": 432, "Settings": 412, "Notes": 372, "Welcome": 356, "Lyrics": 324, "Today": 326,
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
 SEARCH_WIDTH = 640
@@ -94,6 +96,7 @@ class Pacecrest(QWidget):
         self.power = Power(self)
         self.memory = LastPlayed(folder / "lastplayed.dat", protect) if self.windows else None
         self.agenda = Agenda(folder / "agenda.dat" if self.windows else None, protect, self)
+        self.reminders = Reminders(self.agenda, self)
         self.camera = Camera(self)
         self.region = None
         self.browse = QDesktopServices.openUrl
@@ -126,6 +129,9 @@ class Pacecrest(QWidget):
         self.note_page.removed.connect(self.note_gone)
         self.tabs.addTab(self.note_page, "Notes")
         self.tasks = Tasks(folder / "todo.dat" if self.windows else None, protect, self.notch, self.status.setText)
+        self.reminders.due.connect(self.tasks.event_soon)
+        self.tasks.join.connect(self.open_site)
+        self.tasks.later.connect(self.reminders.at_start)
         self.places = Places(folder / "places.dat" if self.windows else None, protect, self)
         self.today = TodayPage(self.places, self.tasks.todo)
         self.tabs.addTab(self.today, "Today")
@@ -217,6 +223,7 @@ class Pacecrest(QWidget):
         if self.windows:
             self.notch.ear.start()
             self.power.start()
+            self.reminders.timer.start()
         self.tasks.set_shown(self.windows and self.todo.isChecked())
         self.todo.toggled.connect(self.tasks.set_shown)
 
@@ -303,6 +310,8 @@ class Pacecrest(QWidget):
         page.player.toggled.connect(self.set_player)
         page.tour.clicked.connect(self.show_tour)
         page.updates.toggled.connect(self.updates.set_enabled)
+        page.over.toggled.connect(lambda on: setattr(self.notch, "talk_over", on))
+        page.remind.toggled.connect(lambda on: setattr(self.reminders, "enabled", on))
         page.battery.toggled.connect(lambda on: setattr(self.power, "about_battery", on))
         page.bluetooth.toggled.connect(self.set_bluetooth)
         self.power.said.connect(self.tell)
@@ -335,7 +344,7 @@ class Pacecrest(QWidget):
         if self.is_open:
             self.status.setText(f"{name} is ready" + (f" \u2022 {note}" if note else " \u2022 drag it from the list"))
         else:
-            self.notch.say("Document ready")
+            self.notch.say("Document ready", loud=True)
 
     # Phone
 
@@ -492,7 +501,7 @@ class Pacecrest(QWidget):
         self.update_.setToolTip("Opens the download page in your browser")
         self.update_.setVisible(bool(version))
         if version:
-            self.notch.say("Update available")
+            self.notch.say("Update available", loud=True)
 
     def open_note(self):
         """Open an empty note, or close the notes when they are already there."""
@@ -513,7 +522,7 @@ class Pacecrest(QWidget):
         if self.is_open:
             self.status.setText(text)
         else:
-            self.notch.say(text, mark=(mark, (LEAF if mark == "charge" else PAPER, AMBER, "#ff7b72")[level]))
+            self.notch.say(text, mark=(mark, (LEAF if mark == "charge" else PAPER, AMBER, "#ff7b72")[level]), loud=True)
 
     def open_page(self, name):
         if name == "Reports":           # A window of its own.
@@ -636,6 +645,10 @@ class Pacecrest(QWidget):
         found += [Row("Actions", name, "Run", "bolt", "#4a5168", act) for name, act in self.actions.items()]
         return found
 
+    def start_timer(self, seconds, name):
+        self.tasks.quick.start(seconds, name)
+        self.notch.collapse()
+
     def look_up(self, text):
         """@return the rows for the search. Nothing typed gives a few suggestions."""
         rows = self.rows()
@@ -647,6 +660,12 @@ class Pacecrest(QWidget):
             named = [row for row in rows if row.name in ("Snip the screen", "Read text from the screen", "Add a task")]
             return [replace(row, head="Suggestions") for row in [*first.values(), *named]][:5]
         found = find(rows, text)
+        timer = asked(text)
+        if timer:
+            found.insert(0, Row("Timer", f"{spell(timer[0])}" + (f" \u2022 {timer[1]}" if timer[1] else ""), "Start", "timer",
+                                "#a85a18", lambda: self.start_timer(*timer)))
+        elif self.tasks.quick.running and "timer" in text.casefold():
+            found.insert(0, Row("Timer", f"Stop {self.tasks.quick.name}", "Stop", "timer", "#a85a18", self.tasks.quick.stop))
         total = answer(text)
         if total:
             found.insert(0, Row("Sum", total, "Copy the answer", "=", "#23774a", lambda: self.write(total)))
@@ -826,6 +845,7 @@ class Pacecrest(QWidget):
     def shut_down(self):
         self.power.timer.stop()
         self.updates.timer.stop()
+        self.reminders.timer.stop()
         self.phone.stop()
         clock.active.clear()
         self.notes.stop()

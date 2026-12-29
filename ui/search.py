@@ -8,6 +8,7 @@ from ui.elements import QUIET, WHITE, Element, font
 from ui.icons import SHAPES, icon
 from ui.material import tile
 from ui.physics import SLIDE, Value
+from ui.ink import PAPER
 
 FIELD, ROW, HEAD, TOP = 48, 40, 24, 10
 
@@ -102,13 +103,13 @@ class Results(Element, QWidget):
             p.setBrush(QColor(row.color))
             p.drawRoundedRect(QRectF(10, y + 6, 28, 28), 9, 9)
             if row.mark in SHAPES:
-                p.drawPixmap(QPointF(17, y + 13), icon(row.mark, 14, WHITE, 3.0))
+                p.drawPixmap(QPointF(17, y + 13), icon(row.mark, 14, PAPER, 3.0))
             else:
-                p.setPen(QColor(WHITE))
+                p.setPen(QColor(PAPER))
                 p.setFont(font(14, QFont.Bold))
                 p.drawText(QRectF(10, y + 6, 28, 28), Qt.AlignCenter, row.mark)
             p.setFont(font(12))
-            p.setPen(QColor("#dfe2ec"))
+            p.setPen(QColor(QUIET))
             wide = p.fontMetrics().horizontalAdvance(row.does)
             p.drawText(QRectF(self.width() - wide - 14, y, wide + 2, ROW), Qt.AlignVCenter, row.does)
             p.setFont(font(17 if row.head == "Sum" else 13, QFont.DemiBold))

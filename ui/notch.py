@@ -8,7 +8,8 @@ from PySide6.QtWidgets import QAbstractButton, QApplication, QWidget
 import windows
 from services import volume
 from services.lastplayed import search_link, use_spotify
-from ui.elements import GREEN, Crossfade
+from ui.elements import Crossfade
+from ui.ink import LEAF
 from ui.material import Glass
 from ui.pages import picture
 from ui.physics import FADE, SHAPE, Value, clock, rubber
@@ -192,7 +193,7 @@ class Notch(QWidget):
             self.paint_line(p, r)
         elif self.capturing and not self.is_open:
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor(GREEN))
+            p.setBrush(QColor(LEAF))
             p.drawEllipse(QRectF(r.right() - 13, 7, 6, 6))
 
     def paint_line(self, p, r):
@@ -380,12 +381,15 @@ class Notch(QWidget):
         self.face.show_timer(name, left, share)
         self.follow_face(before)
 
-    def say(self, text, level=None):
-        """Show a short message on the closed notch for two seconds."""
+    def say(self, text, level=None, mark=None):
+        """Show a short message on the closed notch for two seconds.
+
+        @param level draws a volume bar. @param mark icon name and colour, a check mark if left out.
+        """
         if text and (self.is_open or self.tucked):
             return
         before = self.face.shape()
-        self.face.say(text, level)
+        self.face.say(text, level, mark)
         self.quiet.start() if text else self.quiet.stop()
         self.follow_face(before)
 

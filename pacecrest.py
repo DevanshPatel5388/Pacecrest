@@ -1,24 +1,27 @@
 """Pacecrest: starts the app and connects the pages, the services and the notch."""
 import json
+import os
 import sys
 import time
 import uuid
 from collections import Counter
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QIODevice, QMimeData, QPoint, QSaveFile, Qt, QUrl
+from PySide6.QtCore import QIODevice, QMimeData, QPoint, QSaveFile, QSettings, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon, QImage, QKeySequence, QPixmap, QShortcut
-from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QHBoxLayout, QListWidget, QListWidgetItem, QPlainTextEdit,
-                               QWidget)
+from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QFileDialog, QHBoxLayout, QListWidget, QListWidgetItem,
+                               QPlainTextEdit, QWidget)
 
 from bundle import bundle
-from desktop import Desktop, app_icon
+from desktop import Desktop, app_icon, light_theme
 from extras import extras
 from history import Clip, History
 from project_store import decode, encode, protect
 from projects import Projects
 from quick import quick_actions
+from services import again, backup
 from services.agenda import Agenda
 from services.assistant import Assistant
 from services.camera import Camera
@@ -30,7 +33,9 @@ from services.launch import Launch
 from services.lyrics import Lyricist
 from services.maths import answer
 from services.media import MediaWorker
+from services.notes import Notes
 from services.places import Places
+from services.power import Power
 from tasks import Tasks
 from ui.ask import AskPage, TranslatePage
 from ui.clipboard import ClipboardPage
@@ -39,22 +44,25 @@ from ui.elements import BLUE, Button, Glide, IconButton
 from ui.home import HomePage
 from ui.launch import LaunchBar, LaunchEditor
 from ui.lyrics import LyricsPage
+from ui.ink import AMBER, LEAF, PAPER, look
+from ui.material import cover_colors
 from ui.notch import OPEN_WIDTH, Notch
+from ui.notes import NotesPage
 from ui.pages import Pages
 from ui.pdfeditor import PdfEditor
 from ui.physics import clock
 from ui.search import SearchPage
-from ui.settings import SettingsPage
-from ui.status import StatusLine
-from ui.style import STYLE
+from ui.settings import LOOKS, SIZES, SettingsPage
+from ui.status import Gauges, StatusLine
+from ui.style import style
 from ui.tabs import MORE, MorePage, SearchDoor, TabBar
 from ui.today import TodayPage
 from utilities import Shelf
-from windows import PasteKey, excluded, keep_clipboard
+from windows import Hotkeys, excluded, keep_clipboard, zoom
 
 HEADER, FOOTER, SIDE = 46, 30, 24
 HEIGHTS = {"Home": 304, "Clipboard": 324, "Documents": 392, "Shelf": 372, "Snippets": 372, "Projects": 440,
-           "Tools": 412, "More": 392, "Settings": 468, "Lyrics": 324, "Today": 326,
+           "Tools": 412, "More": 392, "Settings": 392, "Notes": 372, "Lyrics": 324, "Today": 326,
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
 SEARCH_WIDTH = 640
@@ -76,7 +84,9 @@ class Pacecrest(QWidget):
             bring_all()  # Before anything reads its file.
         folder = data_folder()
         QApplication.setWindowIcon(app_icon())
+        self.folder = folder
         self.media = None
+        self.power = Power(self)
         self.memory = LastPlayed(folder / "lastplayed.dat", protect) if self.windows else None
         self.agenda = Agenda(folder / "agenda.dat" if self.windows else None, protect, self)
         self.camera = Camera(self)
@@ -103,6 +113,12 @@ class Pacecrest(QWidget):
         extras(self.tabs, self.cb, self.write, self.history, self.status, self.offer_undo)
         self.projects = Projects(self)
         self.tabs.addTab(self.projects, "Projects")
+        self.notes = Notes(folder / "notes.dat" if self.windows else None, protect, self)
+        self.notes.failed.connect(self.status.setText)
+        self.note_page = NotesPage(self.notes)
+        self.note_page.copy.connect(self.copy_text)
+        self.note_page.removed.connect(self.note_gone)
+        self.tabs.addTab(self.note_page, "Notes")
         self.tasks = Tasks(folder / "todo.dat" if self.windows else None, protect, self.notch, self.status.setText)
         self.places = Places(folder / "places.dat" if self.windows else None, protect, self)
         self.today = TodayPage(self.places, self.tasks.todo)
@@ -171,14 +187,13 @@ class Pacecrest(QWidget):
         self.kept = []          # the pinned clips as they were saved last
         self.load_pins()
         self.mode(False)
-        self.key.register_open()
-        self.key.register_hide()
         self.place()
         app.primaryScreen().availableGeometryChanged.connect(self.place)
         self.notch.show()
         self.notch.tuck.start()
         if self.windows:
             self.notch.ear.start()
+            self.power.start()
         self.tasks.set_shown(self.windows and self.todo.isChecked())
         self.todo.toggled.connect(self.tasks.set_shown)
 
@@ -206,6 +221,7 @@ class Pacecrest(QWidget):
         line.setContentsMargins(0, 0, 0, 6)
         self.status = StatusLine()
         line.addWidget(self.status, 1)
+        line.addWidget(Gauges(self.power))
         self.undo = Button("Undo clear")
         self.undo.setFixedHeight(24)
         self.undo.hide()
@@ -233,16 +249,21 @@ class Pacecrest(QWidget):
             button.connect(action)
 
     def build_settings(self):
-        page = SettingsPage()
+        page = self.options = SettingsPage()
         self.tabs.addTab(page, "Settings")
         self.blur, self.reduce, self.player = page.blur, page.reduce, page.player
         self.todo, self.tuck = page.todo, page.tuck
         self.hover, self.find_lyrics, self.strip = page.hover, page.lyrics, page.strip
-        self.live, self.shortcut, self.exclusions = page.live, page.shortcut, page.exclusions
-        self.calendar = page.calendar
+        self.live, self.exclusions, self.calendar = page.live, page.exclusions, page.calendar
+        page.said.connect(self.status.setText)
         page.opacity.setValue(self.glass.alpha)
         page.themes.currentIndexChanged.connect(self.set_theme)
+        page.mode.currentIndexChanged.connect(self.wear_look)
+        page.strong.toggled.connect(self.wear_look)
+        page.scale.currentTextChanged.connect(lambda name: page.apply.setVisible(SIZES[name] != zoom()))
+        page.apply.clicked.connect(self.start_again)
         page.opacity.valueChanged.connect(self.set_alpha)
+        page.tint.toggled.connect(self.tint_glass)
         page.reduce.toggled.connect(lambda on: setattr(clock, "reduced", on))
         page.blur.toggled.connect(self.set_glass)
         page.live.toggled.connect(self.notch.set_live)
@@ -251,13 +272,23 @@ class Pacecrest(QWidget):
         page.lyrics.toggled.connect(self.lyricist.set_enabled)
         page.strip.toggled.connect(self.show_line)
         page.player.toggled.connect(self.set_player)
-        page.shortcut.clicked.connect(self.hotkey)
+        page.battery.toggled.connect(lambda on: setattr(self.power, "about_battery", on))
+        page.bluetooth.toggled.connect(self.set_bluetooth)
+        self.power.said.connect(self.tell)
         page.quit.clicked.connect(QApplication.quit)
         page.use.clicked.connect(self.use_calendar)
-        self.key = PasteKey(self)
+        page.backup.clicked.connect(self.save_backup)
+        page.restore.clicked.connect(self.choose_backup)
+        page.password.textEdited.connect(page.asking.hide)
+        page.sure.clicked.connect(self.bring_backup)
+        self.found = None       # a backup that was opened and waits for a yes
+        self.key = Hotkeys(self, {"search": self.open_search, "note": self.open_note,
+                                  "hide": lambda: self.desktop.hide_notch()})
+        for box in page.keys.values():
+            box.waiting.connect(self.key.pause)
         QApplication.instance().installNativeEventFilter(self.key)
-        self.desktop = Desktop(self, page.look, page.themes, page.opacity)
-        page.look.addStretch()
+        QApplication.instance().aboutToQuit.connect(self.key.stop)
+        self.desktop = Desktop(self, page)
 
     # Documents
 
@@ -300,10 +331,12 @@ class Pacecrest(QWidget):
     def woke(self):
         """The notch is opening."""
         self.home.wake()
+        self.note_page.refresh()    # Yesterday's notes no longer say Today.
 
     def take_focus(self):
         """The notch is open and has the keyboard. Give it to the box people came to type in."""
-        box = {"Search": self.finder.box, "Ask": self.ask.box, "Translate": self.translate.source}.get(self.tabs.name)
+        box = {"Search": self.finder.box, "Ask": self.ask.box, "Translate": self.translate.source,
+               "Notes": self.note_page.paper}.get(self.tabs.name)
         (box if box and box.isVisible() else self).setFocus()
 
     def rested(self):
@@ -322,7 +355,17 @@ class Pacecrest(QWidget):
         self.open_page("Shelf")
         self.status.setText(f"{shelf.count()} files in this shelf collection")
 
+    def tint_glass(self, *_):
+        """Light the glass with the colours of the cover that is shown, or with the theme."""
+        track = self.notch.track if self.options.tint.isChecked() else None
+        colors = cover_colors(track.art) if track else None
+        if colors != self.glass.colors:
+            self.glass.colors = colors
+            self.notch.update()
+            self.tasks.look_again()
+
     def show_track(self, track):
+        self.tint_glass()
         self.home.player.show_track(track)
         self.lyrics.show_track(track)
         self.lyricist.show_track(track)
@@ -369,6 +412,27 @@ class Pacecrest(QWidget):
             self.ask.put(text)
         else:
             self.ask.box.setText(text)
+
+    def open_note(self):
+        """Open an empty note, or close the notes when they are already there."""
+        self.desktop.hidden = False
+        if self.is_open and self.tabs.name == "Notes" and self.isActiveWindow():
+            self.notch.collapse()
+            return
+        self.open_page("Notes")
+        self.notch.expand()
+        self.note_page.start()
+
+    def note_gone(self, back):
+        self.status.setText("Note deleted")
+        self.offer_undo(back, "Undo delete")
+
+    def tell(self, text, mark, level):
+        """Something about the battery or a Bluetooth device. @param level 0 is news, 2 is urgent."""
+        if self.is_open:
+            self.status.setText(text)
+        else:
+            self.notch.say(text, mark=(mark, (LEAF if mark == "charge" else PAPER, AMBER, "#ff7b72")[level]))
 
     def open_page(self, name):
         if name == "Reports":           # A window of its own.
@@ -459,6 +523,10 @@ class Pacecrest(QWidget):
             self.projects.combo.setCurrentText(name)
             self.open_page("Projects")
 
+        def open_note(key):
+            self.open_page("Notes")
+            self.note_page.open(key)
+
         def begin(key):
             self.tasks.todo.start(key)
             self.notch.collapse()
@@ -469,6 +537,8 @@ class Pacecrest(QWidget):
                  for clip in self.history.items]
         found += [Row("Snippets", text, "Copy", "lines", "#6a43a8", lambda t=text: self.write(t))
                   for text in (snippets.item(i).text() for i in range(snippets.count()))]
+        found += [Row("Notes", note.title, "Open", "pencil", "#8a6a10", lambda k=note.id: open_note(k), note.text)
+                  for note in self.notes.rows]
         found += [Row("Tasks", entry.name, "Start the timer", "timer", "#a85a18", lambda k=key: begin(k))
                   for key, entry in self.tasks.todo.rows() if not entry.done]
         found += [Row("Projects", name, "Open", "folder", "#a85a18", lambda n=name: open_project(n),
@@ -542,6 +612,85 @@ class Pacecrest(QWidget):
         self.notch.update()
         self.tasks.look_again()
 
+    def wear_look(self, *_):
+        """Dress everything in the dark or the light look."""
+        mode = LOOKS[self.options.mode.currentIndex()]
+        desktop = getattr(self, "desktop", None)
+        light = mode == "Light" or (mode == LOOKS[2] and (desktop.light_windows if hasattr(desktop, "light_windows")
+                                                          else light_theme("AppsUseLightTheme")))
+        look.set(light, self.options.strong.isChecked())
+        app = QApplication.instance()
+        if app.styleSheet() and app.styleSheet() != style():
+            app.setStyleSheet(style())
+        for widget in app.allWidgets():
+            widget.update()
+        self.tasks.look_again()
+
+    def use_keys(self, name, text):
+        """Use these keys for an action and show them where people look for them."""
+        free = self.key.use(name, text)
+        self.options.keys[name].show_keys(text, free)
+        if name == "search":
+            self.door.show_keys(text)
+        if name == "hide":
+            self.tuck.setToolTip("Rest the pointer on the thin line to bring it back."
+                                 + (f" {text} hides it completely." if text else ""))
+        if not free:
+            self.status.setText(f"{text} is used by another app \u2022 choose other keys in Settings")
+
+    def set_bluetooth(self, on):
+        self.power.about_devices = on
+        self.power.devices = None       # The next look only takes stock.
+
+    def start_again(self):
+        self.notes.stop()
+        if not again.restart():
+            self.status.setText("Close Pacecrest and start it again to finish")
+
+    # Backup
+
+    def save_backup(self):
+        page, name = self.options, f"Pacecrest backup {date.today()}.pacecrest"
+        if len(page.password.text()) < backup.SHORTEST:
+            self.status.setText(f"Type a password of at least {backup.SHORTEST} characters first")
+            page.password.setFocus()
+            return
+        target, _ = QFileDialog.getSaveFileName(page, "Save a backup", str(Path.home() / "Documents" / name),
+                                                "Pacecrest backup (*.pacecrest)")
+        if target:
+            self.notes.stop()
+            try:
+                backup.save(target, page.password.text(), self.folder, protect, self.desktop.settings)
+                self.status.setText(f"{Path(target).name} is saved \u2022 keep the password safe")
+                page.password.clear()
+            except backup.Trouble as error:
+                self.status.setText(str(error))
+
+    def choose_backup(self):
+        """Open a backup and ask before it replaces anything."""
+        page = self.options
+        if not page.password.text():
+            self.status.setText("Type the password of the backup first")
+            page.password.setFocus()
+            return
+        source, _ = QFileDialog.getOpenFileName(page, "Choose a backup", "", "Pacecrest backup (*.pacecrest)")
+        if source:
+            try:
+                self.found = backup.read(Path(source), page.password.text())
+                page.question.setText(f"Replace what is here with the backup of {self.found['made'].replace('T', ' ')}?")
+                page.asking.show()
+            except backup.Trouble as error:
+                self.status.setText(str(error))
+
+    def bring_backup(self):
+        try:
+            backup.prepare(self.found, self.folder, protect)
+        except backup.Trouble as error:
+            self.status.setText(str(error))
+            return
+        self.options.password.clear()
+        self.start_again()
+
     def set_alpha(self, value):
         self.glass.alpha = value
         self.notch.update()
@@ -562,13 +711,6 @@ class Pacecrest(QWidget):
 
     def blocked(self):
         return {part.strip().casefold() for part in self.exclusions.text().split(",") if part.strip()}
-
-    def hotkey(self, on):
-        if on and not self.key.enable(True):
-            self.shortcut.setChecked(False)
-            self.status.setText("Shortcut unavailable")
-        elif not on:
-            self.key.enable(False)
 
     # Media
 
@@ -600,6 +742,8 @@ class Pacecrest(QWidget):
             self.media.start()
 
     def shut_down(self):
+        self.power.timer.stop()
+        self.notes.stop()
         self.converter.stop()
         self.editor.close()
         if self.windows and self.cb.ownsClipboard():
@@ -837,8 +981,10 @@ class Pacecrest(QWidget):
         self.refresh()
         return True
 
-    def offer_undo(self, restore):
+    def offer_undo(self, restore, words="Undo clear"):
         self.restore_clear = restore
+        self.undo.setText(words)
+        self.undo.updateGeometry()
         self.undo.show()
 
     def undo_clear(self):
@@ -846,7 +992,7 @@ class Pacecrest(QWidget):
         self.restore_clear = None
         self.undo.hide()
         restore()
-        self.status.setText("Clear undone")
+        self.status.setText("Brought back")
 
     def clear(self):
         h = self.history
@@ -876,6 +1022,7 @@ def self_check(report):
     """
     try:
         import tempfile
+        from project_store import protect as same_user
         from cryptography.hazmat.primitives.ciphers import Cipher  # noqa: F401  Fails with the real reason.
         from services.convert import SCRIPT, text_to_pdf
         from services.pdfedit import Note, PdfPlan
@@ -891,17 +1038,38 @@ def self_check(report):
             view = PdfView(locked.read_bytes(), "key")
             drawn = not view.draw(0, 200, 200).isNull()
             view.close()
-        Path(report).write_text("ok" if drawn and SCRIPT.is_file() else "a part is missing", encoding="utf-8")
+            home = Path(folder) / "home"
+            home.mkdir()
+            (home / "notes.dat").write_bytes(same_user(b"[]"))
+            backup.save(Path(folder) / "all.pacecrest", "a password", home, same_user, None)
+            kept = backup.read(Path(folder) / "all.pacecrest", "a password")["files"] == {"notes.dat": "W10="}
+        Path(report).write_text("ok" if drawn and kept and SCRIPT.is_file() else "a part is missing", encoding="utf-8")
     except Exception as error:
         Path(report).write_text(repr(error), encoding="utf-8")
 
 
+def begin():
+    """What must happen before Qt starts: bring back a backup and choose the size."""
+    settings = QSettings("Pacecrest", "Desktop")
+    if sys.platform == "win32":
+        backup.finish(data_folder(), protect, settings)
+    size = SIZES.get(settings.value("size", ""), 1.0)
+    if size == 1.0:
+        os.environ.pop("QT_SCALE_FACTOR", None)
+    else:
+        os.environ["QT_SCALE_FACTOR"] = str(size)
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == again.FLAG:
+        again.wait_for(sys.argv[2])
+    if "--self-check" not in sys.argv:
+        begin()
     app = QApplication([])
     if len(sys.argv) == 3 and sys.argv[1] == "--self-check":
         self_check(sys.argv[2])
         sys.exit()
     app.setQuitOnLastWindowClosed(False)
-    app.setStyleSheet(STYLE)
+    app.setStyleSheet(style())
     pacecrest = Pacecrest()
     app.exec()

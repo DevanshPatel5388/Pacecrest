@@ -3,9 +3,10 @@ from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedLayout, QVBoxLayout, QWidget
 
-from ui.elements import QUIET, WHITE, Button, Element, font
+from ui.elements import WHITE, Button, Element, font
 from ui.physics import FADE, Spring, Value
 from ui.player import MediaView
+from ui.ink import dress
 
 GLIDE = Spring.of(0.62, 0.06)   # the page moves calmly from line to line
 GAP = 13
@@ -217,10 +218,10 @@ class LyricsPage(QWidget):
         column.addStretch()
         self.head = QLabel()
         self.head.setFont(font(19, QFont.Bold))
-        self.head.setStyleSheet(f"color:{WHITE};font-size:19px;font-weight:700;")
+        dress(self.head, "color:{ink};font-size:19px;font-weight:700;")
         self.note = QLabel()
         self.note.setWordWrap(True)
-        self.note.setStyleSheet(f"color:{QUIET};font-size:13px;")
+        dress(self.note, "color:{quiet};font-size:13px;")
         self.act = Button("Turn on lyrics")
         self.act.setObjectName("primary")
         self.act.clicked.connect(self.press)

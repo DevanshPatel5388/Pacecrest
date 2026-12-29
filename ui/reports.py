@@ -13,6 +13,7 @@ from ui.elements import BLUE, GREEN, ORANGE, QUIET, RED, WHITE, Button, Glide, I
 from ui.material import tile
 from ui.physics import SLIDE, Value
 from ui.window import GlassWindow, centred
+from ui.ink import PAPER, veil
 
 DAY_COLORS = {ON_TIME: "#1f7a3a", LATE: "#8a5a0a", PARTIAL: "#8a5a0a", MISSED: "#8c2f2a", OPEN: "#4a4e60"}
 
@@ -137,9 +138,9 @@ class MonthGrid(Panel):
             at = first.weekday() + day.day - 1
             box = QRectF(left + at % 7 * step + 2, top + at // 7 * tall + 1.5, step - 4, tall - 3)
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor(DAY_COLORS[state]) if state else QColor(255, 255, 255, 14))
+            p.setBrush(QColor(DAY_COLORS[state]) if state else veil(14))
             p.drawRoundedRect(box, 6, 6)
-            p.setPen(QColor(WHITE if state else QUIET))
+            p.setPen(QColor(PAPER if state else QUIET))
             p.drawText(box, Qt.AlignCenter, str(day.day))
         x, y = left, self.height() - 17.0
         for color, text in ((DAY_COLORS[ON_TIME], "All on time"), (DAY_COLORS[LATE], "Late or partial"),
@@ -178,7 +179,7 @@ class Table(Panel):
         line(11, ("Task", "Planned", "Spent", "On time", "Streak"), QUIET, QFont.DemiBold)
         for i, t in enumerate(self.data):
             y = self.TOP + i * self.ROW
-            p.setPen(QColor(255, 255, 255, 26))
+            p.setPen(veil(26))
             p.drawLine(QPointF(18, y - 1), QPointF(18 + width, y - 1))
             streak = f"{t['streak']} day{'' if t['streak'] == 1 else 's'}"
             line(y + 3, (t["name"], spell(t["planned"]), spell(t["spent"]),

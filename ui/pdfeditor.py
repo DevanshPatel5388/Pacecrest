@@ -9,9 +9,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileDialog, QHB
 from services.convert import Trouble, free_name
 from services.pdfedit import Locked, Note, PdfPlan, draw_note
 from services.pdfview import PdfView
-from ui.elements import BLUE, QUIET, WHITE, Button, Choice, Glide, IconButton, font
+from ui.elements import BLUE, WHITE, Button, Choice, Glide, IconButton, font
 from ui.material import tile
 from ui.window import GlassWindow, centred
+from ui.ink import PAPER
 
 SIZES = {"Small": 10, "Normal": 14, "Large": 22, "Title": 36}
 KEPT = 160          # page pictures held in memory
@@ -40,7 +41,7 @@ class PageTile(QStyledItemDelegate):
             size = QSize(round(shot.width() / shot.devicePixelRatio()), round(shot.height() / shot.devicePixelRatio()))
             p.drawPixmap(QPointF(room.center().x() - size.width() / 2, room.center().y() - size.height() / 2), shot)
         p.setFont(font(11, QFont.DemiBold))
-        p.setPen(QColor(WHITE))
+        p.setPen(QColor(PAPER if chosen else WHITE))
         p.drawText(r.adjusted(0, 0, 0, -5), Qt.AlignHCenter | Qt.AlignBottom, str(index.row() + 1))
         p.restore()
 

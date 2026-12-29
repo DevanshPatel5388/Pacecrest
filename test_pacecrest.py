@@ -8,7 +8,7 @@ from PySide6.QtTest import QTest
 from bundle import RTF, bundle
 from history import History, Clip
 from ui.physics import clock
-from pacecrest import Pacecrest, STYLE
+from pacecrest import Pacecrest, style
 
 
 class Tests(unittest.TestCase):
@@ -38,7 +38,7 @@ class Tests(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "Avoid changing real Windows clipboard")
     def test_ui(self):
         app = QApplication.instance() or QApplication([])
-        app.setStyleSheet(STYLE)
+        app.setStyleSheet(style())
         v = Pacecrest()
         clock.reduced = True
         self.addCleanup(setattr, clock, "reduced", False)

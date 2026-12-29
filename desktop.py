@@ -3,11 +3,12 @@ import ctypes as c
 from ctypes import wintypes as w
 import json
 import sys
-from PySide6.QtCore import QSettings, QTimer, Qt
+from PySide6.QtCore import QSettings, QTimer
 from pathlib import Path
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QHBoxLayout, QVBoxLayout
 from services.former import bring_startup
+from services.shortcuts import ACTIONS
 from ui.elements import Choice, Switch
 
 
@@ -54,7 +55,8 @@ def app_icon():
 
 
 class Desktop:
-    def __init__(self, panel, form, themes, opacity):
+    def __init__(self, panel, form):
+        """@param form the Settings page."""
         self.panel = panel
         self.hidden = False    # hidden by the person until asked for again
         app = QApplication.instance()
@@ -65,12 +67,13 @@ class Desktop:
         row = QHBoxLayout()
         row.addWidget(self.display, 1)
         row.addWidget(self.anchor)
-        form.addLayout(row)
+        form.above.addLayout(row)
         self.auto = Switch("Hide notch in full screen")
         self.auto.setChecked(True)
         options = QVBoxLayout()
+        options.setSpacing(7)
         options.addWidget(self.auto)
-        form.addLayout(options)
+        form.above.addLayout(options)
         if sys.platform == "win32" and self.settings:
             self.startup(options)
         self.refresh()
@@ -80,7 +83,7 @@ class Desktop:
         self.display.currentIndexChanged.connect(panel.place)
         self.anchor.currentIndexChanged.connect(panel.place)
         if self.settings:
-            for key, box in [('theme', themes), ('position', self.anchor), ('screen', self.display),
+            for key, box in [('theme', form.themes), ('look', form.mode), ('size', form.scale), ('position', self.anchor), ('screen', self.display),
                              ('translate', panel.translate.language)]:
                 index = box.findText(self.settings.value(key, ''))
                 if index >= 0:
@@ -89,25 +92,34 @@ class Desktop:
             for key, box in [('acrylic', panel.blur), ('reduce', panel.reduce), ('fullscreen', self.auto),
                              ('player', panel.player), ('live', panel.live),
                              ('tuck', panel.tuck), ('todo', panel.todo), ('hover', panel.hover),
-                             ('lyrics', panel.find_lyrics), ('strip', panel.strip)]:
+                             ('lyrics', panel.find_lyrics), ('strip', panel.strip),
+                             ('tint', form.tint), ('contrast', form.strong), ('battery', form.battery),
+                             ('bluetooth', form.bluetooth)]:
                 box.setChecked(self.settings.value(key, box.isChecked(), type=bool))
                 box.toggled.connect(lambda value, k=key: self.settings.setValue(k, value))
             panel.tasks.restore(self.settings)
             if self.settings.contains("tabs"):
                 panel.restore_tabs(self.settings.value("tabs", type=str))
             panel.keep_tabs = lambda names: self.settings.setValue("tabs", json.dumps(names))
-            opacity.setValue(self.settings.value("opacity", opacity.value(), type=int))
-            opacity.valueChanged.connect(lambda v: self.settings.setValue("opacity", v))
+            form.opacity.setValue(self.settings.value("opacity", form.opacity.value(), type=int))
+            form.opacity.valueChanged.connect(lambda v: self.settings.setValue("opacity", v))
             panel.exclusions.setText(self.settings.value("excluded", panel.exclusions.text()))
             panel.exclusions.editingFinished.connect(lambda: self.settings.setValue("excluded", panel.exclusions.text()))
+        for name, (_, keys) in ACTIONS.items():
+            key = f"keys/{name}"
+            panel.use_keys(name, self.settings.value(key, keys, type=str) if self.settings else keys)
+            form.keys[name].chosen.connect(lambda text, n=name: self.choose_keys(n, text))
+        self.light_windows = light_theme("AppsUseLightTheme")
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray_light = None
             self.tray = QSystemTrayIcon(panel)
             self.match_theme()
             self.menu = QMenu(panel)
             self.menu.addAction("Open Pacecrest", panel.open_panel)
-            self.menu.addAction("Search or ask\tCtrl+Alt+Space", panel.open_search)
-            self.menu.addAction("Hide or show the notch\tCtrl+Alt+H", self.hide_notch)
+            self.entries = {"search": self.menu.addAction("Search or ask", panel.open_search),
+                            "note": self.menu.addAction("Quick note", panel.open_note),
+                            "hide": self.menu.addAction("Hide or show the notch", self.hide_notch)}
+            self.show_keys()
             self.menu.addSeparator()
             self.menu.addAction("Add a task", panel.tasks.add)
             self.menu.addAction("To-do reports", panel.tasks.reports.open)
@@ -124,6 +136,23 @@ class Desktop:
         self.timer.timeout.connect(self.tick)
         if sys.platform == "win32" and self.settings:
             self.timer.start(750)
+
+    def choose_keys(self, name, text):
+        """The person chose other keys for an action. The same keys never do two things."""
+        for other, keys in list(self.panel.key.keys.items()):
+            if text and other != name and keys == text:
+                self.choose_keys(other, "")
+                self.panel.status.setText(f"{ACTIONS[other][0]} has no shortcut now")
+        self.panel.use_keys(name, text)
+        if self.settings:
+            self.settings.setValue(f"keys/{name}", text)
+        self.show_keys()
+
+    def show_keys(self):
+        """Write the chosen keys into the tray menu."""
+        for name, entry in getattr(self, "entries", {}).items():
+            keys = self.panel.key.keys.get(name, "")
+            entry.setText(entry.text().split("\t")[0] + (f"\t{keys}" if keys else ""))
 
     def startup(self, options):
         """Configure sign-in launch for this user only."""
@@ -191,6 +220,10 @@ class Desktop:
             QApplication.setWindowIcon(app_icon())
 
     def tick(self):
+        light = light_theme("AppsUseLightTheme")
+        if light != self.light_windows:
+            self.light_windows = light
+            self.panel.wear_look()
         if hasattr(self, "tray"):
             self.match_theme()
         region = getattr(self.panel, "region", None)

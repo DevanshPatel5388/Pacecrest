@@ -13,6 +13,7 @@ from ui.home import QuickTool
 from ui.icons import icon
 from ui.material import tile
 from ui.window import GlassWindow, centred
+from ui.ink import PAPER, veil
 
 COLORS = ("#2f7fd0", "#c2453c", "#22875a", "#8d4bbb", "#b8651b", "#2a8c93")
 
@@ -48,11 +49,11 @@ class SiteTile(QuickTool):
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(self.color))
             p.drawRoundedRect(face.adjusted(6, 6, -6, -6), 8, 8)
-            p.setPen(QColor(WHITE))
+            p.setPen(QColor(PAPER))
             p.setFont(font(15, QFont.Bold))
             p.drawText(face, Qt.AlignCenter, self.caption[:1].upper())
         if self.hasFocus():
-            p.setPen(QPen(QColor(255, 255, 255, 170), 1.5))
+            p.setPen(QPen(veil(170), 1.5))
             p.drawRoundedRect(face, 12, 12)
         p.setPen(QColor(QUIET))
         p.setFont(font(11))
@@ -183,7 +184,7 @@ class LaunchEditor(GlassWindow):
     def say(self, wrong):
         count = len(self.launch.sites)
         self.hint.setText(wrong or f"{count} of {MOST} sites. They open in your default browser.")
-        self.hint.setStyleSheet(f"color:{RED};" if wrong else "")
+        self.hint.setStyleSheet(f"color:{RED.name()};" if wrong else "")
 
     def put(self):
         wrong = self.launch.add(self.site.text(), self.name.text())

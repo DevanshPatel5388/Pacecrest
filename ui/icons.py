@@ -2,7 +2,7 @@
 from functools import lru_cache
 
 from PySide6.QtCore import QByteArray, QRectF, Qt
-from PySide6.QtGui import QPainter, QPixmap
+from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
 STROKE = 'fill="none" stroke="C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
@@ -51,13 +51,23 @@ SHAPES = {
     "shield": f'<path d="M12 3l8 3v6c0 4.500-3.300 7.800-8 9-4.700-1.200-8-4.500-8-9V6z" {STROKE}/><path d="M12 8v4.500M12 16v.1" {STROKE}/>',
     "record": f'<circle cx="12" cy="12" r="8" {STROKE}/><circle cx="12" cy="12" r="3.500" fill="C"/>',
     "file": f'<path d="M6 2.500h8l5 5v14H6zM14 2.500v5h5" {STROKE}/>',
+    "keys": f'<rect x="2.500" y="6" width="19" height="13" rx="2.500" {STROKE}/><path d="M6.500 10v.1M10.200 10v.1M13.800 10v.1M17.500 10v.1M8 15h8" {STROKE}/>',
+    "undo": f'<path d="M8.500 4L4 8.500 8.500 13M4 8.500h10a5.500 5.500 0 0 1 0 11H9" {STROKE}/>',
+    "headphones": f'<path d="M4 15v-2.500a8 8 0 0 1 16 0V15" {STROKE}/><rect x="3" y="14" width="4.500" height="7" rx="2" fill="C"/><rect x="16.500" y="14" width="4.500" height="7" rx="2" fill="C"/>',
+    "bluetooth": f'<path d="M6.500 7.500l11 9L12 21V3l5.500 4.500-11 9" {STROKE}/>',
+    "charge": f'<rect x="2" y="7" width="17" height="10" rx="3" {STROKE}/><path d="M22 10.500v3" {STROKE}/><rect x="4.500" y="9.500" width="8" height="5" rx="1.200" fill="C"/>',
+    "low": f'<rect x="2" y="7" width="17" height="10" rx="3" {STROKE}/><path d="M22 10.500v3" {STROKE}/><rect x="4.500" y="9.500" width="2.600" height="5" rx="1" fill="C"/>',
     "note": '<path d="M9 18V5l11-2v13" fill="none" stroke="C" stroke-width="2"/><circle cx="6.500" cy="18" r="2.800" fill="C"/><circle cx="17.500" cy="16" r="2.800" fill="C"/>',
 }
 
 
-@lru_cache(maxsize=256)
 def icon(name, size, color="#ffffff", ratio=2.0):
-    """Return a sharp pixmap for one icon."""
+    """Return a sharp pixmap for one icon. @param color a name or a QColor."""
+    return drawn(name, size, QColor(color).name(), ratio)
+
+
+@lru_cache(maxsize=256)
+def drawn(name, size, color, ratio):
     pixels = round(size * ratio)
     pixmap = QPixmap(pixels, pixels)
     pixmap.fill(Qt.transparent)

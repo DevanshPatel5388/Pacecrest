@@ -15,6 +15,7 @@ from ui.physics import PRESS, SHAPE, SLIDE, Value, clock
 from ui.player import clock as digits
 from ui.player import words
 from ui.window import MARGIN, GlassWindow
+from ui.ink import PAPER, dress, veil
 
 LARGE, SMALL = "large", "small"
 WIDTH, SIDE = 372, 212          # large width, small width and height
@@ -56,7 +57,7 @@ class Check(Element, QPushButton):
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(GREEN))
             p.drawEllipse(middle, 12.5 * full, 12.5 * full)
-            p.setPen(QPen(QColor(WHITE), 2.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+            p.setPen(QPen(QColor(PAPER), 2.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
             p.setOpacity(min(1.0, full))
             p.drawPolyline([QPointF(14.5, 20.5), QPointF(18.5, 24.5), QPointF(26, 16)])
 
@@ -193,7 +194,7 @@ class ActiveRow(TaskRow):
         p.drawText(QRectF(16, 12, room, 24), Qt.AlignVCenter,
                    p.fontMetrics().elidedText(e.name, Qt.ElideRight, room))
         p.setFont(font(12))
-        p.setPen(QColor("#e9eaf2"))
+        p.setPen(QColor(WHITE))
         goal = f"{spell(e.goal)} goal" + (f" + {spell(e.extra)}" if e.extra else "")
         p.drawText(QRectF(16, 35, room, 18), Qt.AlignVCenter,
                    ("Focus on, " if self.focused() else "") + goal + (f", finish by {spell_time(e.deadline)}" if e.deadline else ""))
@@ -204,10 +205,10 @@ class ActiveRow(TaskRow):
         full, part = QPainterPath(), QPainterPath()
         full.addRoundedRect(bar, 3.5, 3.5)
         part.addRect(QRectF(bar.x(), bar.y(), bar.width() * e.share(), bar.height()))
-        p.fillPath(full, QColor(255, 255, 255, 46))
+        p.fillPath(full, veil(46))
         p.fillPath(full & part, QColor(e.color))
         p.setFont(font(12))
-        p.setPen(QColor("#e9eaf2"))
+        p.setPen(QColor(WHITE))
         state = "" if self.todo.running else "Paused, "
         p.drawText(QRectF(16, 122, self.width() - 32, 20), Qt.AlignVCenter,
                    f"{state}{spell(e.spent)} done".capitalize())
@@ -234,7 +235,7 @@ class Ring(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         r = QRectF(5, 5, 48, 48)
-        p.setPen(QPen(QColor(255, 255, 255, 44), 7))
+        p.setPen(QPen(veil(44), 7))
         p.drawEllipse(r)
         share = min(1.0, max(0.0, self.share.value))
         if share > .005:
@@ -377,7 +378,7 @@ class SmallFace(QWidget):
         p.drawText(QRectF(16, 56, room, 50), Qt.AlignVCenter, text)
         bar = QRectF(18, 122, room, 7)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(255, 255, 255, 50))
+        p.setBrush(veil(50))
         p.drawRoundedRect(bar, 3.5, 3.5)
         share = entry.share() if entry else float(bool(rows))
         if share > 0:
@@ -649,7 +650,7 @@ class Alert(GlassWindow):
         self.badge = Badge()
         self.title, self.text = QLabel(), QLabel()
         self.title.setStyleSheet("font-size:18px;font-weight:700;")
-        self.text.setStyleSheet(f"color:{QUIET};font-size:13px;")
+        dress(self.text, "color:{quiet};font-size:13px;")
         column.addWidget(self.badge, 0, Qt.AlignHCenter)
         for label in (self.title, self.text):
             label.setTextFormat(Qt.PlainText)

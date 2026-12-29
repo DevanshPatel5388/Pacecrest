@@ -164,7 +164,7 @@ class TaskEditor(GlassWindow):
     def mark(self, wrong):
         """Point out the field that stops a save."""
         for box, bad in ((self.name, wrong == "name"), (self.custom, wrong == "custom")):
-            box.setStyleSheet(f"border:1px solid {RED};" if bad else "")
+            box.setStyleSheet(f"border:1px solid {RED.name()};" if bad else "")
             if bad:
                 box.setFocus()
 

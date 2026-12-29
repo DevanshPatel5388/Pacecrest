@@ -1,10 +1,12 @@
 """Windows-only shortcuts and opt-in capture exclusions."""
 import ctypes as c
 from ctypes import wintypes as w
+import os
 import sys
 from functools import lru_cache
 from pathlib import PureWindowsPath
 from PySide6.QtCore import QAbstractNativeEventFilter, QTimer
+from services.shortcuts import ACTIONS, parse
 
 WINDOWS = sys.platform == 'win32'
 if WINDOWS:
@@ -29,6 +31,11 @@ def is_own(hwnd):
 def scale_of(hwnd):
     """Display scaling of a window: 1.0 is 100%."""
     return (user.GetDpiForWindow(w.HWND(hwnd)) or 96) / 96
+
+
+def zoom():
+    """How much larger than usual the person wants Pacecrest."""
+    return float(os.environ.get("QT_SCALE_FACTOR") or 1)
 
 
 def path_of(hwnd):
@@ -353,56 +360,74 @@ def wallpaper():
     return file, str(fit), colour, stamp
 
 
-class PasteKey(QAbstractNativeEventFilter):
-    def __init__(self, panel):
+class Hotkeys(QAbstractNativeEventFilter):
+    """The shortcuts that work in every program."""
+    FIRST = 1801
+
+    def __init__(self, panel, acts):
+        """@param acts {name in services.shortcuts.ACTIONS: function}. "paste" is handled here."""
         super().__init__()
         self.panel = panel
-        self.active = False
+        self.acts = acts
+        self.names = list(ACTIONS)
+        self.keys = {}          # name: text of the keys, also when another program holds them
+        self.held = set()       # names that Windows gave us
+        self.paused = False
 
-    def register_open(self):
+    @property
+    def works(self):
         from PySide6.QtWidgets import QApplication
-        if WINDOWS and QApplication.platformName() == "windows":
-            if not user.RegisterHotKey(None, 1802, 0x4003, 0x20):
-                self.panel.status.setText("Ctrl+Alt+Space unavailable • another app may use it")
-                return
-            QApplication.instance().aboutToQuit.connect(lambda: user.UnregisterHotKey(None, 1802))
+        return WINDOWS and QApplication.platformName() == "windows"
 
-    def register_hide(self):
-        from PySide6.QtWidgets import QApplication
-        if WINDOWS and QApplication.platformName() == "windows":
-            if user.RegisterHotKey(None, 1803, 0x4003, 0x48):
-                QApplication.instance().aboutToQuit.connect(lambda: user.UnregisterHotKey(None, 1803))
+    def use(self, name, text):
+        """Choose the keys of an action. @return False when another program holds them."""
+        self.drop(name)
+        self.keys[name] = text
+        return self.take(name)
 
-    def enable(self, on):
-        if not WINDOWS:
+    def take(self, name):
+        found = parse(self.keys.get(name, ""))
+        if not found or not self.works or self.paused:
+            return True
+        if not user.RegisterHotKey(None, self.FIRST + self.names.index(name), found[0] | 0x4000, found[1]):
             return False
-        if self.active:
-            user.UnregisterHotKey(None, 1801)
-        self.active = bool(on and user.RegisterHotKey(None, 1801, 0x4003, 0x77))
-        return self.active
+        self.held.add(name)
+        return True
+
+    def drop(self, name):
+        if name in self.held:
+            user.UnregisterHotKey(None, self.FIRST + self.names.index(name))
+            self.held.discard(name)
+
+    def pause(self, on):
+        """Let go of every shortcut while the person presses new ones."""
+        self.paused = on
+        for name in self.names:
+            self.drop(name) if on else self.take(name)
+
+    def stop(self):
+        for name in self.names:
+            self.drop(name)
 
     def nativeEventFilter(self, kind, message):
         if WINDOWS and bytes(kind).startswith(b'windows'):
             msg = w.MSG.from_address(int(message))
-            if msg.message == 0x312 and msg.wParam == 1802:
-                self.panel.open_search()
-                return True, 0
-            if msg.message == 0x312 and msg.wParam == 1803:
-                self.panel.desktop.hide_notch()
-                return True, 0
-            if self.active and msg.message == 0x312 and msg.wParam == 1801:
-                target = user.GetForegroundWindow()
-                self.send(target, 30)
+            if msg.message == 0x312 and 0 <= msg.wParam - self.FIRST < len(self.names):
+                name = self.names[msg.wParam - self.FIRST]
+                if name == "paste":
+                    self.send(user.GetForegroundWindow(), 30)
+                else:
+                    self.acts[name]()
                 return True, 0
         return False, 0
 
     def send(self, target, retries):
         panel = self.panel
-        if not self.active or panel.is_open or not target or not panel.history.queue:
+        if "paste" not in self.held or panel.is_open or not target or not panel.history.queue:
             return
         if target != user.GetForegroundWindow() or executable(target) in panel.blocked():
             return
-        if any(user.GetAsyncKeyState(k) & 0x8000 for k in [16, 17, 18, 91, 92, 119]):
+        if any(user.GetAsyncKeyState(k) & 0x8000 for k in [16, 17, 18, 91, 92, parse(self.keys["paste"])[1]]):
             if retries:
                 QTimer.singleShot(30, lambda: self.send(target, retries-1))
             return

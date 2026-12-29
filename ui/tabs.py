@@ -7,10 +7,13 @@ from ui.elements import BLUE, GREEN, QUIET, WHITE, Element, font
 from ui.icons import icon
 from ui.material import tile
 from ui.physics import SLIDE, Value
+from ui.ink import PAPER, veil
 
 ICONS = {"Home": "home", "Today": "sun", "Ask": "ask", "Clipboard": "clipboard", "Shelf": "shelf",
-         "Snippets": "lines", "Projects": "folder", "Tools": "wrench", "Reports": "chart", "Documents": "file", "More": "down"}
-MORE = {"Documents": ("Convert to PDF or Word, edit PDFs", "#1d5fb0"),
+         "Snippets": "lines", "Projects": "folder", "Tools": "wrench", "Reports": "chart", "Documents": "file",
+         "Notes": "pencil", "More": "down"}
+MORE = {"Notes": ("Write it down before you forget", "#8a6a10"),
+        "Documents": ("Convert to PDF or Word, edit PDFs", "#1d5fb0"),
         "Snippets": ("Texts you type often", "#6a43a8"),
         "Projects": ("Clips, notes and files by topic", "#a85a18"),
         "Tools": ("Tidy copied text and pictures", "#1f7f7a"),
@@ -96,7 +99,7 @@ class Tab(Element, QPushButton):
             p.setBrush(QColor(GREEN))
             p.drawEllipse(QRectF(self.width() - 10, 4, 6, 6))
         if self.hasFocus():
-            p.setPen(QColor(255, 255, 255, 130))
+            p.setPen(veil(130))
             p.setBrush(Qt.NoBrush)
             p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), 13, 13)
 
@@ -200,11 +203,18 @@ class SearchDoor(Element, QPushButton):
 
     def __init__(self):
         super().__init__()
-        self.setToolTip("Search or ask  (Ctrl+Alt+Space)")
         self.setAccessibleName("Search or ask")
         self.setFocusPolicy(Qt.TabFocus)
         self.setCursor(Qt.PointingHandCursor)
+        self.keys = ""
+        self.show_keys("")
         self.fit(True)
+
+    def show_keys(self, keys):
+        """@param keys the shortcut that opens the search, or empty."""
+        self.keys = keys.replace("+", " ")
+        self.setToolTip("Search or ask" + (f"  ({keys})" if keys else ""))
+        self.update()
 
     def fit(self, wide):
         self.setFixedSize(self.WIDE if wide else self.SMALL, 30)
@@ -214,17 +224,18 @@ class SearchDoor(Element, QPushButton):
         box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         tile(p, box, 14, self.lift.value)
         if self.hasFocus():
-            p.setPen(QPen(QColor(255, 255, 255, 170), 1.2))
+            p.setPen(QPen(veil(170), 1.2))
             p.drawRoundedRect(box, 14, 14)
         p.drawPixmap(QPointF(11, 8), icon("search", 14, WHITE, 3.0))
         if self.width() < self.WIDE:
             return
-        p.setPen(QColor("#e2e5ee"))
+        p.setPen(QColor(WHITE))
         p.setFont(font(12))
         p.drawText(box.adjusted(31, 0, 0, 0), Qt.AlignVCenter | Qt.AlignLeft, "Search or ask")
         p.setPen(QColor(QUIET))
         p.setFont(font(10))
-        p.drawText(box.adjusted(0, 0, -11, 0), Qt.AlignVCenter | Qt.AlignRight, "Ctrl Alt Space")
+        if p.fontMetrics().horizontalAdvance(self.keys) < 84:
+            p.drawText(box.adjusted(0, 0, -11, 0), Qt.AlignVCenter | Qt.AlignRight, self.keys)
 
 
 class PinButton(Element, QPushButton):
@@ -242,10 +253,10 @@ class PinButton(Element, QPushButton):
         on = self.isChecked()
         tile(p, QRectF(self.rect()).adjusted(1, 1, -1, -1), 16, self.lift.value, BLUE if on else None)
         if self.hasFocus():
-            p.setPen(QColor(255, 255, 255, 170))
+            p.setPen(veil(170))
             p.drawRoundedRect(QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5), 15, 15)
-        p.drawPixmap(QPointF(14, 10), icon("pin", 14, WHITE, 3.0))
-        p.setPen(QColor(WHITE))
+        p.drawPixmap(QPointF(14, 10), icon("pin", 14, PAPER if on else WHITE, 3.0))
+        p.setPen(QColor(PAPER if on else WHITE))
         p.setFont(font(12, QFont.DemiBold))
         p.drawText(QRectF(33, 0, 60, self.height()), Qt.AlignVCenter | Qt.AlignLeft, "Pinned" if on else "Pin")
 
@@ -275,12 +286,12 @@ class PageCard(Element, QPushButton):
         box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         tile(p, box, 18, self.lift.value * .6)
         if self.hasFocus():
-            p.setPen(QColor(255, 255, 255, 150))
+            p.setPen(veil(150))
             p.drawRoundedRect(box, 18, 18)
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(self.color))
         p.drawRoundedRect(QRectF(16, 21, 40, 40), 13, 13)
-        p.drawPixmap(QPointF(26, 31), icon(ICONS[self.name], 20, WHITE, 3.0))
+        p.drawPixmap(QPointF(26, 31), icon(ICONS[self.name], 20, PAPER, 3.0))
         room = self.width() - 70 - self.pin.width() - 24
         for text, y, size, shade, weight in ((self.name, 20, 15, WHITE, QFont.Bold), (self.what, 42, 12, QUIET, QFont.Normal)):
             p.setFont(font(size, weight))

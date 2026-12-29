@@ -13,6 +13,7 @@ from ui.icons import icon
 from ui.material import tile
 from ui.programs import ProgramPicker
 from ui.window import GlassWindow
+from ui.ink import WHITE, dress
 
 LEAST = 360, 400    # the cover never gets smaller than its question
 BROWSE = "browse"
@@ -44,7 +45,7 @@ class Cover(GlassWindow):
         sign.setPixmap(icon("shield", 46, ORANGE, 3.0))
         self.title, self.text = QLabel(), QLabel()
         self.title.setStyleSheet("font-size:19px;font-weight:700;")
-        self.text.setStyleSheet(f"color:{QUIET};font-size:13px;")
+        dress(self.text, "color:{quiet};font-size:13px;")
         column.addWidget(sign, 0, Qt.AlignHCenter)
         for label in (self.title, self.text):
             label.setTextFormat(Qt.PlainText)
@@ -98,7 +99,7 @@ class Cover(GlassWindow):
     def lie_over(self, box):
         """Match the window, grown around its middle if it is smaller than the question."""
         left, top, right, bottom = box
-        scale = windows.scale_of(int(self.winId())) if windows.WINDOWS else 1.0
+        scale = windows.scale_of(int(self.winId())) * windows.zoom() if windows.WINDOWS else 1.0
         more_x = max(0, round(LEAST[0] * scale) - (right - left)) // 2
         more_y = max(0, round(LEAST[1] * scale) - (bottom - top)) // 2
         box = left - more_x, top - more_y, right + more_x, bottom + more_y
@@ -154,7 +155,7 @@ class AllowedRow(QWidget):
         wide = p.fontMetrics().horizontalAdvance(self.note)
         p.drawText(QRectF(self.width() - 40 - wide, 0, wide + 2, 34), Qt.AlignVCenter, self.note)
         p.setFont(font(13))
-        p.setPen(QColor("#ffffff"))
+        p.setPen(QColor(WHITE))
         room = self.width() - wide - 62
         p.drawText(QRectF(12, 0, room, 34), Qt.AlignVCenter,
                    p.fontMetrics().elidedText(self.text, Qt.ElideRight, room))

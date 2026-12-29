@@ -12,8 +12,7 @@ from ui.elements import BLUE, GREEN, QUIET, WHITE, Button, Element, IconButton, 
 from ui.icons import icon
 from ui.material import tile
 from ui.physics import SLIDE, Value
-
-GOLD = "#ffd35c"
+from ui.ink import GOLD, veil
 
 
 class Card(Element, QWidget):
@@ -157,7 +156,7 @@ class TaskCard(Card):
         rows = [entry for _, entry in self.todo.rows()]
         ring = QRectF(18, 40, 62, 62)
         share = min(1.0, max(0.0, self.share.value))
-        p.setPen(QPen(QColor(255, 255, 255, 44), 7))
+        p.setPen(QPen(veil(44), 7))
         p.drawEllipse(ring)
         p.setPen(QPen(QColor(GREEN if share > .999 else BLUE), 7, Qt.SolidLine, Qt.RoundCap))
         if share > .004:

@@ -5,7 +5,7 @@ from PySide6.QtCore import QMimeData, QUrl, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from ui.physics import clock
-from pacecrest import Pacecrest, STYLE
+from pacecrest import Pacecrest, style
 from utilities import Shelf
 
 
@@ -13,7 +13,7 @@ class Features(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
-        cls.app.setStyleSheet(STYLE)
+        cls.app.setStyleSheet(style())
 
     def setUp(self):
         self.v = Pacecrest()

@@ -9,15 +9,10 @@ from PySide6.QtWidgets import (QAbstractScrollArea, QCheckBox, QComboBox, QFileI
 
 from history import color_of
 from ui.icons import icon
+from ui.ink import BLUE, GOLD, GREEN, ORANGE, PAPER, QUIET, RED, WHITE, veil  # noqa: F401  Shared with every page.
 from ui.material import tile
 from ui.physics import FADE, PRESS, SLIDE, Value, clock, friction, rubber
 
-WHITE = "#ffffff"
-QUIET = "#c6cad6"
-BLUE = "#0a84ff"
-GREEN = "#30d158"
-ORANGE = "#ffb340"
-RED = "#ff7b72"
 TRAVEL = 150        # how far a page slides while it blends
 
 
@@ -101,9 +96,9 @@ class Button(Element, QPushButton):
             self.objectName() == "next" and self.isEnabled())
         tile(p, QRectF(self.rect()).adjusted(1, 1, -1, -1), self.corner, self.lift.value, BLUE if strong else None)
         if self.hasFocus() and self.focusPolicy() != Qt.NoFocus:
-            p.setPen(QColor(255, 255, 255, 150))
+            p.setPen(veil(150))
             p.drawRoundedRect(QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5), self.corner - 1, self.corner - 1)
-        p.setPen(QColor(WHITE))
+        p.setPen(QColor(PAPER if strong else WHITE))
         p.setFont(font(13, QFont.DemiBold if strong else QFont.Medium))
         p.drawText(self.rect(), Qt.AlignCenter, self.text())
 
@@ -155,7 +150,8 @@ class IconButton(Element, QPushButton):
             tile(p, r, r.width() / 2, self.lift.value)
         elif self.lift.value > 0.01:
             p.setPen(Qt.NoPen)
-            p.setBrush(QColor(255, 255, 255, int(36 * self.lift.value)))
+            shade = int(36 * self.lift.value)
+            p.setBrush(QColor(255, 255, 255, shade) if self.color == PAPER else veil(shade))
             p.drawEllipse(r)
         x = (self.width() - self.glyph) / 2
         p.drawPixmap(QPointF(x, x), icon(self.name, self.glyph, self.color, 3.0))
@@ -183,13 +179,13 @@ class Switch(Element, QCheckBox):
         p.drawText(self.rect().adjusted(48, 0, 0, 0), Qt.AlignVCenter | Qt.AlignLeft, self.text())
         top = (self.height() - 22) / 2
         on = min(1.0, max(0.0, self.knob.value))
-        p.setPen(QColor(255, 255, 255, 160) if self.hasFocus() else Qt.NoPen)
-        p.setBrush(QColor(255, 255, 255, 50))
+        p.setPen(veil(160) if self.hasFocus() else Qt.NoPen)
+        p.setBrush(veil(50))
         p.drawRoundedRect(QRectF(1, top, 38, 22), 11, 11)
         p.setBrush(QColor(48, 209, 88, int(255 * on)))
         p.drawRoundedRect(QRectF(1, top, 38, 22), 11, 11)
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(WHITE))
+        p.setBrush(QColor(PAPER))
         wide = 18 + 4 * self.press.value
         p.drawRoundedRect(QRectF(3 + (34 - wide) * self.knob.value, top + 2, wide, 18), 9, 9)
 
@@ -240,7 +236,7 @@ class Slider(Element, QWidget):
             p.setOpacity(.5)
         thick = 4 + 3 * self.lift.value * self.isEnabled() + self.press.value
         bar = QRectF(0, (self.height() - thick) / 2, self.width(), thick)
-        p.setBrush(QColor(255, 255, 255, 56))
+        p.setBrush(veil(56))
         p.drawRoundedRect(bar, thick / 2, thick / 2)
         full = QPainterPath()
         full.addRoundedRect(bar, thick / 2, thick / 2)
@@ -512,7 +508,7 @@ class Filters(QWidget):
         p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
         tile(p, QRectF(self.lit.value, 1, self.wide.value, 26), 13, 1)
         if self.hasFocus():
-            p.setPen(QColor(255, 255, 255, 150))
+            p.setPen(veil(150))
             p.drawRoundedRect(QRectF(self.lit.value, 1, self.wide.value, 26), 13, 13)
         p.setFont(font(12, QFont.DemiBold))
         for i, box in self.boxes():
@@ -572,7 +568,7 @@ class ClipCard(QStyledItemDelegate):
             thumb.paint(p, inside.toAlignedRect(), Qt.AlignCenter)
         else:
             if shade:
-                p.setPen(QPen(QColor(255, 255, 255, 90), 1))
+                p.setPen(QPen(veil(90), 1))
                 p.setBrush(QColor(shade))
                 p.drawRoundedRect(QRectF(inside.x(), inside.y() + 26, inside.width(), 34), 9, 9)
             p.setPen(QColor(WHITE))
@@ -587,12 +583,12 @@ class ClipCard(QStyledItemDelegate):
         p.drawText(r.adjusted(13, 0, -13, -9), Qt.AlignLeft | Qt.AlignBottom, clip.about())
         spots = self.marks(option.rect)
         if pinned or over:
-            p.drawPixmap(spots["pin"].topLeft() + QPointF(2, 2), icon("pin", 14, "#ffd60a" if pinned else WHITE, 3.0))
+            p.drawPixmap(spots["pin"].topLeft() + QPointF(2, 2), icon("pin", 14, GOLD if pinned else WHITE, 3.0))
         if over:
             p.drawPixmap(spots["drop"].topLeft() + QPointF(2, 2), icon("trash", 14, WHITE, 3.0))
         spot = self.circle(option.rect)
         if not order and option.state & QStyle.State_MouseOver:
-            p.setPen(QPen(QColor(WHITE), 1.5))
+            p.setPen(QPen(QColor(PAPER), 1.5))
             p.setBrush(QColor(0, 0, 0, 110))
             p.drawEllipse(spot)
         if order:
@@ -602,7 +598,7 @@ class ClipCard(QStyledItemDelegate):
             p.setPen(Qt.NoPen)
             p.setBrush(QColor(BLUE))
             p.drawEllipse(spot)
-            p.setPen(QColor(WHITE))
+            p.setPen(QColor(PAPER))
             p.setFont(font(12, QFont.Bold))
             p.drawText(spot, Qt.AlignCenter, str(order))
         p.restore()

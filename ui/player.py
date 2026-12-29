@@ -7,10 +7,11 @@ from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from services import volume
-from ui.elements import GREEN, ORANGE, QUIET, WHITE, Cover, Element, IconButton, Slider, font
+from ui.elements import QUIET, WHITE, Cover, Element, IconButton, Slider, font
 from ui.icons import icon
 from ui.physics import SLIDE, Value
 from ui.physics import clock as motion
+from ui.ink import AMBER, LEAF, MIST, ORANGE, PAPER, dress
 
 
 def clock(seconds):
@@ -25,7 +26,9 @@ def words(size, color, width, weight=QFont.Normal):
     label = QLabel()
     label.setTextFormat(Qt.PlainText)
     label.setFont(font(size, weight))
-    label.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{int(weight)};background:transparent;")
+    tone = next((mark for ink, mark in ((WHITE, "{ink}"), (QUIET, "{quiet}"), (ORANGE, "{orange}")) if color is ink),
+                None) or QColor(color).name()
+    dress(label, f"color:{tone};font-size:{size}px;font-weight:{int(weight)};background:transparent;")
     label.setFixedWidth(width)
     label.setAttribute(Qt.WA_TransparentForMouseEvents)
     return label
@@ -35,13 +38,13 @@ class MediaView(QWidget):
     """Shows one track and reports what the person asked for."""
     command = Signal(str, float)
 
-    def __init__(self, cover, radius, text_width, sizes, glyphs):
+    def __init__(self, cover, radius, text_width, sizes, glyphs, inks=(WHITE, QUIET)):
         super().__init__()
         self.track = None
         self.text_width = text_width
         self.art = Cover(cover, radius)
-        self.title = words(sizes[0], WHITE, text_width, QFont.DemiBold)
-        self.artist = words(sizes[1], QUIET, text_width)
+        self.title = words(sizes[0], inks[0], text_width, QFont.DemiBold)
+        self.artist = words(sizes[1], inks[1], text_width)
         small, large = glyphs
         self.buttons = {
             "previous": IconButton("previous", "Previous", small + 14, small),
@@ -49,6 +52,8 @@ class MediaView(QWidget):
             "next": IconButton("next", "Next", small + 14, small),
             "quieter": IconButton("quieter", "Volume down", small + 12, small - 1),
             "louder": IconButton("louder", "Volume up", small + 12, small - 1)}
+        for button in self.buttons.values():
+            button.color = inks[0]
         for name in ("previous", "toggle", "next"):
             self.buttons[name].clicked.connect(lambda checked=False, n=name: self.command.emit(n, 0.0))
         for name, way in (("quieter", -1), ("louder", 1)):
@@ -74,7 +79,7 @@ class MediaView(QWidget):
         for label, text in ((self.title, track.title if track else "Nothing playing"),
                             (self.artist, self.detail(track) if track else "Play music or a video to control it here")):
             label.setText(label.fontMetrics().elidedText(text, Qt.ElideRight, self.text_width - 2))
-        self.buttons["toggle"].show_icon("pause" if track and track.playing else "play")
+        self.buttons["toggle"].show_icon("pause" if track and track.playing else "play", self.buttons["next"].color)
         self.buttons["toggle"].setToolTip(
             "Play or pause" if not track or track.live else "Player closed: find this song again")
         self.buttons["toggle"].setEnabled(bool(track))
@@ -111,7 +116,7 @@ class SoundBars(QWidget):
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(0, 0, 0, 92))
         p.drawRoundedRect(QRectF(self.rect()), 9, 9)
-        p.setBrush(QColor(WHITE))
+        p.setBrush(QColor(PAPER))
         now = 0.6 if motion.reduced else time.monotonic()
         for i, (speed, start) in enumerate(((5.1, 0), (6.7, 1.9), (4.3, 3.1), (7.4, 4.6))):
             tall = 5 + 11 * abs(math.sin(now * speed / 2 + start))
@@ -123,7 +128,7 @@ class CompactPlayer(MediaView):
 
     def __init__(self):
         self.flashed = ""       # a short message in place of the artist
-        super().__init__(34, 9, 158, (13, 11), (14, 17))
+        super().__init__(34, 9, 158, (13, 11), (14, 17), (PAPER, MIST))
         self.bars = SoundBars(self.art)
         self.bars.play(False)
 
@@ -164,8 +169,8 @@ class TimerFace(QWidget):
         super().__init__()
         self.share = 0.0
         self.task = self.flashed = ""
-        self.name = words(13, WHITE, 120, QFont.DemiBold)
-        self.time = words(16, ORANGE, 66, QFont.DemiBold)
+        self.name = words(13, PAPER, 120, QFont.DemiBold)
+        self.time = words(16, AMBER, 66, QFont.DemiBold)
         self.time.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         row = QHBoxLayout(self)
         row.setContentsMargins(16, 0, 16, 2)
@@ -196,9 +201,12 @@ class Pop(Element, QWidget):
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.text = ""
         self.level = None
+        self.mark = ("check", LEAF)
         self.fill = Value(self, 0, SLIDE)
 
-    def say(self, text, level=None):
+    def say(self, text, level=None, mark=None):
+        """@param mark icon name and colour in front of the text."""
+        self.mark = mark or ("check", LEAF)
         if level is not None:
             self.fill.to(level) if self.level is not None else self.fill.jump(level)
         self.text, self.level = text, level
@@ -206,15 +214,16 @@ class Pop(Element, QWidget):
 
     def paintEvent(self, event):
         p = self.begin()
-        p.setPen(QColor(WHITE))
+        p.setPen(QColor(PAPER))
         if self.level is None:
             p.setFont(font(13, QFont.DemiBold))
-            wide = p.fontMetrics().horizontalAdvance(self.text)
+            text = p.fontMetrics().elidedText(self.text, Qt.ElideMiddle, self.width() - 51)
+            wide = p.fontMetrics().horizontalAdvance(text)
             x = (self.width() - wide - 23) / 2
-            p.drawPixmap(QPointF(x, 10), icon("check", 16, GREEN, 3.0))
-            p.drawText(QRectF(x + 23, 0, wide + 4, self.height() - 2), Qt.AlignVCenter, self.text)
+            p.drawPixmap(QPointF(x, 10), icon(self.mark[0], 16, self.mark[1], 3.0))
+            p.drawText(QRectF(x + 23, 0, wide + 4, self.height() - 2), Qt.AlignVCenter, text)
             return
-        p.drawPixmap(QPointF(18, 10), icon("louder" if self.level > .005 else "quieter", 16, WHITE, 3.0))
+        p.drawPixmap(QPointF(18, 10), icon("louder" if self.level > .005 else "quieter", 16, PAPER, 3.0))
         p.setFont(font(12, QFont.DemiBold))
         p.drawText(QRectF(self.width() - 50, 0, 34, self.height() - 2), Qt.AlignVCenter | Qt.AlignRight,
                    str(round(self.level * 100)))
@@ -222,7 +231,7 @@ class Pop(Element, QWidget):
         bar = QRectF(46, 16, self.width() - 104, 5)
         p.setBrush(QColor(255, 255, 255, 66))
         p.drawRoundedRect(bar, 2.5, 2.5)
-        p.setBrush(QColor(WHITE))
+        p.setBrush(QColor(PAPER))
         bar.setWidth(max(5.0, bar.width() * min(1.0, max(0.0, self.fill.value))))
         p.drawRoundedRect(bar, 2.5, 2.5)
 
@@ -249,7 +258,7 @@ class LyricStrip(Element, QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.TextAntialiasing)
         p.setFont(font(12, QFont.DemiBold))
-        p.setPen(QColor(WHITE))
+        p.setPen(QColor(PAPER))
         t = self.move_.value
         room = self.rect().adjusted(18, 0, -18, -6)
         for text, y, power in ((self.old, -14 * t, 1 - 1.8 * t), (self.text, 14 * (1 - t), t)):
@@ -292,11 +301,11 @@ class ClosedFace(QWidget):
             return shape[0], shape[1] + LyricStrip.TALL, shape[2] + 2
         return shape
 
-    def say(self, text, level=None):
+    def say(self, text, level=None, mark=None):
         """Show a short message. Empty text ends it. A player keeps its place and buttons,
         so there the message stands where the artist was, and beside a timer in its name."""
         self.popped = bool(text)
-        self.pop.say(text, level)
+        self.pop.say(text, level, mark)
         self.player.flash(text)
         self.timer.flash(text)
         self.arrange()
@@ -346,9 +355,9 @@ class ClosedFace(QWidget):
     def progress(self):
         """@return (share, colour) for the tucked line."""
         if self.task:
-            return self.timer.share, ORANGE
+            return self.timer.share, AMBER
         track = self.track
-        return (track.position / track.duration if track and track.live and track.duration else 0), WHITE
+        return (track.position / track.duration if track and track.live and track.duration else 0), PAPER
 
 
 class HomePlayer(MediaView):

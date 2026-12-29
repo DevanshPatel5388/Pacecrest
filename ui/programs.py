@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QLineEdit, QLis
 
 import windows
 from ui.elements import Button
+from ui.ink import dress
 
 
 class ProgramPicker(QDialog):
@@ -15,10 +16,8 @@ class ProgramPicker(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Choose programs")
         self.setWindowFlag(Qt.WindowStaysOnTopHint)
-        self.setStyleSheet("QDialog, QListWidget { background: #1c1f26; color: #ffffff; }"
-                           "QListWidget::indicator { width: 14px; height: 14px; border-radius: 4px;"
-                           " border: 1px solid #8a93a6; }"
-                           "QListWidget::indicator:checked { background: #1283ec; border-color: #1283ec; }")
+        dress(self, "QListWidget::indicator{width:14px;height:14px;border-radius:4px;border:1px solid {quiet};}"
+                    "QListWidget::indicator:checked{background:#1283ec;border-color:#1283ec;}")
         self.resize(380, 460)
         column = QVBoxLayout(self)
         self.search = QLineEdit()

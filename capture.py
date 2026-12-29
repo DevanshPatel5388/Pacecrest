@@ -3,6 +3,7 @@ from PySide6.QtCore import Qt, QTimer, QRect, QPointF
 from PySide6.QtGui import QPainter, QColor, QPen
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QButtonGroup
 from ui.elements import Button
+from ui.ink import dress
 
 
 def draw_marks(p, marks):
@@ -38,7 +39,7 @@ class Region(QWidget):
         self.bar = QWidget(self)
         self.bar.setObjectName("annotation")
         self.bar.setAttribute(Qt.WA_StyledBackground)
-        self.bar.setStyleSheet("QWidget#annotation {background:#10172e;border-radius:12px;}")
+        dress(self.bar, "QWidget#annotation {background:{sheet};border-radius:12px;}")
         self.bar.setCursor(Qt.ArrowCursor)
         layout = QHBoxLayout(self.bar)
         self.group = QButtonGroup(self)

@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QApplication, QLineEdit, QWidget
 import windows
 from services import volume
 from services.media import Track
-from ui.style import STYLE
+from ui.style import style
 from pacecrest import Pacecrest
 
 OUT = Path("pictures")
@@ -130,6 +130,81 @@ def check_search(pacecrest, check, shoot):
     shoot("2-search")
     press(0x11, 0x12, 0x20)
     check("the shortcut closes the search", not pacecrest.is_open)
+
+
+def check_daily(pacecrest, check, shoot):
+    """Notes with the real keys, other keys, the device list of Windows, and the light look."""
+    def press(*keys):
+        for key in keys:
+            windows.user.keybd_event(key, 0, 0, 0)
+        for key in reversed(keys):
+            windows.user.keybd_event(key, 0, 2, 0)
+        QTest.qWait(900)
+    page = pacecrest.options
+    press(0x11, 0x12, ord("N"))
+    check("the note shortcut opens an empty note", pacecrest.is_open and pacecrest.tabs.name == "Notes")
+    for key in "TEA":
+        press(ord(key))
+    check("typing goes into the note", pacecrest.note_page.paper.toPlainText().lower() == "tea")
+    pacecrest.notes.stop()
+    check("notes are saved encrypted", b"tea" not in pacecrest.notes.path.read_bytes().lower())
+    shoot("2-notes")
+    press(0x11, 0x12, ord("N"))
+    check("the note shortcut closes it", not pacecrest.is_open)
+    page.keys["note"].chosen.emit("Ctrl+Shift+F9")
+    press(0x11, 0x12, ord("N"))
+    check("the old keys do nothing", not pacecrest.is_open)
+    press(0x11, 0x10, 0x78)
+    check("the new keys work", pacecrest.is_open and pacecrest.tabs.name == "Notes")
+    pacecrest.open_page("Settings")
+    page.show_group("Shortcuts")
+    QTest.qWait(900)
+    page.keys["note"].click()
+    press(0x11, 0x12, ord("J"))
+    check("pressed keys become the shortcut", pacecrest.key.keys["note"] == "Ctrl+Alt+J")
+    shoot("2-shortcuts")
+    windows.user.RegisterHotKey(None, 99, 0x4003, ord("K"))
+    page.keys["note"].chosen.emit("Ctrl+Alt+K")
+    check("taken keys are reported", not page.keys["note"].free and "used by" in pacecrest.status.text())
+    windows.user.UnregisterHotKey(None, 99)
+    page.keys["note"].chosen.emit("Ctrl+Alt+N")
+
+    page.mode.setCurrentText("Light")
+    QTest.qWait(500)
+    for name in ("Home", "Today", "Notes"):
+        pacecrest.open_page(name)
+        QTest.qWait(800)
+        shoot(f"2-light-{name.lower()}")
+    page.mode.setCurrentText("Dark")
+    pacecrest.notes.remove(pacecrest.notes.rows[0].id)
+    pacecrest.notch.collapse()
+    QTest.qWait(900)
+
+    from services.power import Nodes, battery, devices
+    began = time.perf_counter()
+    print("battery", battery(), "bluetooth", devices(), "ms", round((time.perf_counter() - began) * 1000, 1))
+    nodes = Nodes()
+    names = nodes.ids("ROOT")
+    titles = [nodes.title(name) for name in names]
+    print("devices:", len(names), titles[:4])
+    check("device names can be read", any(titles))
+
+    from services.again import wait_for
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(2)"])
+    began = time.perf_counter()
+    wait_for(other.pid)
+    check("a restart waits for the old program", 1 < time.perf_counter() - began < 10)
+
+    settings = pacecrest.desktop.settings
+    for size, scale in (("Larger", 1.15), ("Normal size", 1.0)):
+        settings.setValue("size", size)
+        settings.sync()
+        code = ("import pacecrest; pacecrest.begin(); app = pacecrest.QApplication([]);"
+                "print(app.primaryScreen().devicePixelRatio())")
+        ran = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        print(size, ran.stdout.strip(), ran.stderr.strip()[-300:])
+        check(f"{size} draws at that size", ran.stdout.strip() == str(scale))
+    settings.remove("size")
 
 
 def check_documents(pacecrest, check, shoot):
@@ -504,7 +579,7 @@ def main():
     OUT.mkdir(exist_ok=True)
     app = QApplication([])
     app.setQuitOnLastWindowClosed(False)
-    app.setStyleSheet(STYLE)
+    app.setStyleSheet(style())
     screen = app.primaryScreen()
     print("screen", screen.size().toTuple(), "scale", screen.devicePixelRatio(), "platform", app.platformName())
     wall = Wall()
@@ -578,6 +653,7 @@ def main():
 
     check_hover(pacecrest, check, screen)
     check_search(pacecrest, check, shoot)
+    check_daily(pacecrest, check, shoot)
     check_documents(pacecrest, check, shoot)
     check_online(pacecrest)
     before = windows.foreground()

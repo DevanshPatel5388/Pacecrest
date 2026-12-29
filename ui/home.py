@@ -11,6 +11,7 @@ from ui.icons import icon
 from ui.material import tile
 from ui.physics import SHAPE, SLIDE, Value
 from ui.player import HomePlayer
+from ui.ink import LINK, PAPER, veil
 
 
 class DateStrip(Element, QWidget):
@@ -70,9 +71,9 @@ class DateStrip(Element, QWidget):
             spot = QRectF(x - 14, 43, 28, 28)
             if step == int(self.offset.target):
                 p.setPen(Qt.NoPen)
-                p.setBrush(QColor(BLUE) if step == 0 else QColor(255, 255, 255, 60))
+                p.setBrush(QColor(BLUE) if step == 0 else veil(60))
                 p.drawEllipse(spot)
-            p.setPen(QColor(WHITE if step == int(self.offset.target) else "#5ab0ff" if step == 0 else "#d5d8e2"))
+            p.setPen(QColor((PAPER if step == 0 else WHITE) if step == int(self.offset.target) else LINK if step == 0 else QUIET))
             p.setFont(font(14, QFont.DemiBold))
             p.drawText(spot, Qt.AlignCenter, str(day.day))
 
@@ -102,7 +103,7 @@ class EventRow(Element, QWidget):
     def paintEvent(self, event):
         p = self.begin()
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor(255, 255, 255, int(24 * self.lift.value)))
+        p.setBrush(veil(int(24 * self.lift.value)))
         p.drawRoundedRect(QRectF(self.rect()), 9, 9)
         p.setBrush(QColor(self.color))
         p.drawRoundedRect(QRectF(4, 5, 3, 30), 1.5, 1.5)
@@ -143,7 +144,7 @@ class QuickTool(Element, QWidget):
         disc = QRectF(4, 2, 54, 54)
         tile(p, disc, 27, self.lift.value)
         if self.hasFocus():
-            p.setPen(QPen(QColor(255, 255, 255, 170), 1.5))
+            p.setPen(QPen(veil(170), 1.5))
             p.drawEllipse(disc.adjusted(1, 1, -1, -1))
         p.drawPixmap(QPointF(disc.center().x() - 11, disc.center().y() - 11), icon(self.name, 22, WHITE, 3.0))
         p.setPen(QColor(QUIET))
@@ -204,7 +205,7 @@ class Mirror(Element, QWidget):
             p.setPen(QColor(QUIET))
             p.setFont(font(12))
             p.drawText(box, Qt.AlignCenter, "Starting camera\u2026")
-        p.setPen(QPen(QColor(255, 255, 255, 60), 1))
+        p.setPen(QPen(veil(60), 1))
         p.drawPath(path)
 
 
@@ -218,7 +219,7 @@ class Divider(QWidget):
     def paintEvent(self, event):
         line = QLinearGradient(0, 0, 0, self.height())
         for at, alpha in ((0, 0), (.25, 40), (.75, 40), (1, 0)):
-            line.setColorAt(at, QColor(255, 255, 255, alpha))
+            line.setColorAt(at, veil(alpha))
         QPainter(self).fillRect(self.rect(), line)
 
 
@@ -303,7 +304,7 @@ class HomePage(QWidget):
         if self.dates.day == date.today():
             rows = [e for e in rows if e.all_day or e.end > datetime.now()] or rows[-1:]
         if not rows:
-            self.next_up.show_text("No events", self.dates.day.strftime("%A"), "#8e93a6")
+            self.next_up.show_text("No events", self.dates.day.strftime("%A"), QUIET)
             return
         event = rows[self.turn % len(rows)]
         more = f" \u2022 {self.turn % len(rows) + 1} of {len(rows)}" if len(rows) > 1 else ""

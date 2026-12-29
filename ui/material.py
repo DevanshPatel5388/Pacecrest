@@ -6,6 +6,8 @@ from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
 from PySide6.QtGui import (QBrush, QColor, QImage, QImageReader, QLinearGradient, QPainter, QPainterPath,
                            QPen, QPixmap, QRadialGradient, QTransform)
 
+from ui.ink import look, veil
+
 THEMES = [("#8f7bff", "#46d3ff"), ("#34d9a8", "#4cbcff"), ("#ff8f6b", "#da84ff")]
 INDEX = 1.5      # refractive index of window glass
 BEZEL = 18.0     # width of the curved edge in pixels
@@ -68,13 +70,15 @@ def blur(image, strength=5):
 
 
 def brightness(image):
-    """Return the perceived brightness of the lightest part, 0 to 1."""
+    """@return the perceived brightness of the darkest and of the lightest part, 0 to 1."""
     tiny = image.scaled(8, 4, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-    return max(tiny.pixelColor(x, y).lightnessF() for x in range(8) for y in range(4))
+    seen = [tiny.pixelColor(x, y).lightnessF() for x in range(8) for y in range(4)]
+    return min(seen), max(seen)
 
 
 class Glass:
     """Holds the backdrop and paints the notch body with it."""
+    least = 0.0 # weakest tint allowed, raised for windows full of small text
     flush = 2   # rows at the screen edge, which is not a glass edge and gets no light
 
     def __init__(self):
@@ -84,7 +88,8 @@ class Glass:
         self.backdrop = None
         self.ratio = 1.0       # backdrop pixels per screen unit
         self.area = QRect()
-        self.light = 0.0
+        self.light, self.dark = 0.0, 1.0
+        self.colors = None     # two colours taken from the cover art, or None for the theme
         self.grain = self.noise()
 
     @staticmethod
@@ -126,23 +131,33 @@ class Glass:
         p.setOpacity(0.6)
         p.drawImage(0, 0, soft.copy())
         p.end()
-        self.light = brightness(soft)
+        self.dark, self.light = brightness(soft)
         self.backdrop = QPixmap.fromImage(soft)
         self.ratio = ratio
         self.area = QRect(area)
 
     def look(self):
         """Changes whenever the glass would be painted differently."""
-        return self.theme, self.alpha, self.backdrop.cacheKey() if self.backdrop else 0
+        return self.theme, self.alpha, self.colors, look.light, look.strong, self.backdrop.cacheKey() if self.backdrop else 0
 
     def tint(self):
-        """Tint strength, raised over bright desktops so white text stays readable."""
+        """Tint strength, raised over bright desktops so white text stays readable, and over dark
+        ones in the light look."""
         chosen = 0.30 + 0.62 * (self.alpha - 175) / 80
         needed = 1 - 0.22 / max(self.light, 0.22)
-        return min(0.97, max(chosen, needed))
+        if look.light:
+            chosen, needed = chosen * .6 + .4, 1 - 0.20 / max(1 - self.dark, 0.20)
+        return min(0.97, max(chosen, needed, self.least, .93 if look.strong else 0))
+
+    def glows(self):
+        """@return the two colours that light the glass from below."""
+        return tuple(QColor(c) for c in self.colors or THEMES[self.theme])
+
+    def glow_power(self):
+        return (90 if self.colors else 40) // (2 if look.strong else 1)
 
     def accent(self):
-        return QColor(THEMES[self.theme][1])
+        return self.glows()[1]
 
     def paint(self, p, rect, radius, ear, amount, origin):
         """Paint the notch body.
@@ -159,20 +174,22 @@ class Glass:
         if amount < 0.02:
             p.fillPath(body, QColor(0, 0, 0))
             return
-        first, second = (QColor(c) for c in THEMES[self.theme])
+        first, second = self.glows()
         if self.backdrop:
             place = QTransform.fromTranslate(self.area.x() - origin.x(), self.area.y() - origin.y())
             self.fill(p, body, place)
             self.refract(p, rect, radius, place)
         else:
-            p.fillPath(body, QColor("#0b0d16"))
+            p.fillPath(body, QColor("#e9ecf4" if look.light else "#0b0d16"))
         p.fillPath(body, self.shade(rect))
         for color, x in ((first, rect.left() + rect.width() * .12), (second, rect.right() - rect.width() * .1)):
             glow = QRadialGradient(QPointF(x, rect.bottom() + 30), rect.width() * .42)
-            glow.setColorAt(0, QColor(color.red(), color.green(), color.blue(), 40))
+            glow.setColorAt(0, QColor(color.red(), color.green(), color.blue(), self.glow_power()))
             glow.setColorAt(1, QColor(color.red(), color.green(), color.blue(), 0))
             p.fillPath(body, glow)
+        p.setOpacity(.4 if look.light else 1)
         p.fillPath(body, QBrush(self.grain))
+        p.setOpacity(1)
         self.rim(p, rect, radius)
         if amount < 0.98:
             p.fillPath(body, QColor(0, 0, 0, int(255 * (1 - amount))))
@@ -185,6 +202,11 @@ class Glass:
         """Black at the screen edge, clearing into tinted glass below."""
         shade = QLinearGradient(rect.topLeft(), rect.bottomLeft())
         tint = self.tint() if self.backdrop else 0.35
+        if look.light:
+            shade.setColorAt(0, QColor(250, 251, 254, int(255 * max(tint, .9))))
+            shade.setColorAt(min(0.9, 90 / rect.height()), QColor(243, 245, 251, int(255 * tint)))
+            shade.setColorAt(1, QColor(236, 239, 248, int(255 * tint * .96)))
+            return shade
         shade.setColorAt(0, QColor(0, 0, 0, 255))
         shade.setColorAt(min(0.4, 22 / rect.height()), QColor(3, 4, 8, int(255 * max(tint, 0.86))))
         shade.setColorAt(min(0.9, 90 / rect.height()), QColor(9, 11, 19, int(255 * tint)))
@@ -242,11 +264,10 @@ class Glass:
 class CardGlass(Glass):
     """A free-standing glass card with four round corners."""
     flush = 0
-    least = 0.0     # weakest tint allowed, raised for windows full of small text
 
     def follow(self, other):
         """Use the palette and strength chosen for the notch."""
-        self.theme, self.alpha, self.enabled = other.theme, other.alpha, other.enabled
+        self.theme, self.alpha, self.enabled, self.colors = other.theme, other.alpha, other.enabled, other.colors
         if not self.enabled:
             self.backdrop = None
 
@@ -257,8 +278,12 @@ class CardGlass(Glass):
         return path
 
     def shade(self, rect):
-        tint = max(self.least, self.tint()) if self.backdrop else 0.35
+        tint = self.tint() if self.backdrop else 0.35
         shade = QLinearGradient(rect.topLeft(), rect.bottomLeft())
+        if look.light:
+            shade.setColorAt(0, QColor(249, 250, 254, int(255 * tint)))
+            shade.setColorAt(1, QColor(237, 240, 248, int(255 * tint)))
+            return shade
         shade.setColorAt(0, QColor(18, 20, 34, int(255 * tint * 0.92)))
         shade.setColorAt(1, QColor(10, 12, 22, int(255 * tint)))
         return shade
@@ -317,14 +342,49 @@ def tile(p, rect, radius=14, lift=0.0, accent=None):
         color = QColor(accent)
         face.setColorAt(0, color.lighter(112 + int(10 * lift)))
         face.setColorAt(1, color.darker(112))
+    elif look.light:    # Raised paper: brighter than the glass, with a darker lower edge.
+        face.setColorAt(0, QColor(255, 255, 255, int(165 + 80 * min(1, lift))))
+        face.setColorAt(1, QColor(255, 255, 255, int(120 + 90 * min(1, lift))))
     else:
-        face.setColorAt(0, QColor(255, 255, 255, int(30 + 22 * lift)))
-        face.setColorAt(1, QColor(255, 255, 255, int(16 + 18 * lift)))
+        face.setColorAt(0, veil(int(30 + 22 * lift)))
+        face.setColorAt(1, veil(int(16 + 18 * lift)))
     p.fillPath(body, face)
     edge = QLinearGradient(rect.topLeft(), rect.bottomLeft())
-    edge.setColorAt(0, QColor(255, 255, 255, int(70 + 40 * lift)))
-    edge.setColorAt(.5, QColor(255, 255, 255, 14))
-    edge.setColorAt(1, QColor(255, 255, 255, 30))
+    if look.light and not accent:
+        edge.setColorAt(0, veil(int(26 + 22 * lift)))
+        edge.setColorAt(1, veil(int(56 + 40 * lift)))
+    else:
+        edge.setColorAt(0, QColor(255, 255, 255, int(min(255, (70 + 40 * lift) * (2 if look.strong else 1)))))
+        edge.setColorAt(.5, QColor(255, 255, 255, 60 if look.strong else 14))
+        edge.setColorAt(1, QColor(255, 255, 255, 90 if look.strong else 30))
     p.setBrush(Qt.NoBrush)
     p.setPen(QPen(QBrush(edge), 1))
     p.drawRoundedRect(rect.adjusted(.5, .5, -.5, -.5), radius, radius)
+
+
+@lru_cache(maxsize=16)
+def cover_colors(data):
+    """Choose two colours of a picture to light the glass with.
+
+    @param data the bytes of an image file.
+    @return two colour names, or None for a missing or grey picture.
+    """
+    image = QImage.fromData(data) if data else QImage()
+    if image.isNull():
+        return None
+    tiny = image.scaled(24, 24, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+    weight = [0.0] * 24             # how much of each hue there is, in steps of 15 degrees
+    for x in range(24):
+        for y in range(24):
+            color = tiny.pixelColor(x, y)
+            hue, power = color.hsvHueF(), color.hsvSaturationF() * color.valueF()
+            if hue >= 0 and power > .12:
+                weight[int(hue * 24) % 24] += power
+    if sum(weight) < 24:            # Nearly grey: the theme looks better.
+        return None
+    first = max(range(24), key=weight.__getitem__)
+    far = [i for i in range(24) if min((i - first) % 24, (first - i) % 24) >= 2]
+    second = max(far, key=weight.__getitem__)
+    if weight[second] < .15 * weight[first]:
+        second = (first + 2) % 24   # One colour only: a neighbour keeps the glass alive.
+    return tuple(QColor.fromHsvF((i + .5) / 24, .72, .95).name() for i in (first, second))

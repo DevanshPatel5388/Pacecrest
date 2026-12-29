@@ -33,7 +33,9 @@ What would you like Pacecrest to do next? [Open an issue](../../issues/new) with
 
 1. **[Download Pacecrest-Setup.exe](../../releases/latest/download/Pacecrest-Setup.exe)** and run it. It needs no administrator rights.
 2. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**. Windows shows this because the installer is not signed yet. You can compare the file with the SHA-256 value on the [release page](../../releases/latest).
-3. Pacecrest starts as a small black notch at the top of your screen. Click it or pull it down. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> opens the search.
+3. Pacecrest starts as a small black notch at the top of your screen, and a short tour shows you around. See it again with **Take the tour** in Settings.
+
+<img src="docs/welcome.png" alt="The first step of the welcome tour, with a small moving picture of the notch" width="860">
 
 You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps > Installed apps**.
 
@@ -258,6 +260,7 @@ More detail: [Projects and actions](PROJECTS.md).
 - **Look:** dark or light, three colour palettes, size, opacity, tint from the album cover, see-through, live glass (leaves the open notch out of screenshots), stronger contrast and reduced motion. A new size needs a restart, which one button does for you.
 - **Notch:** choose the display and the top centre, left or right. Tuck the notch away under windows, hide it in full screen, and choose which messages it shows. **Start with Windows** starts Pacecrest when you sign in.
 - **Shortcuts:** choose your own keys. Pacecrest tells you when another app already uses them.
+- **New versions:** Pacecrest tells you when there is one, and opens the download page. It never installs anything by itself. You can turn this off.
 - **Private apps:** clipboard capture and shortcut paste ignore the programs you list. Common password managers are listed already.
 - **Tray icon:** open Pacecrest, search, write a note, hide or show the notch, add a task, open reports, pause capture, clear the history or exit.
 
@@ -295,7 +298,7 @@ Pacecrest has no account, no ads and no tracking.
 - Battery and Bluetooth messages come from Windows. Nothing about your devices is stored or sent.
 - Documents are converted and edited on your computer. Nothing is uploaded.
 - During focus mode, Pacecrest reads the address bar of your browser, never the page. It keeps only the sites that you add.
-- Pacecrest uses the internet only for what you add or turn on: your calendar link, the icon of a site when you add it to quick launch, lyrics, weather and AI.
+- Pacecrest uses the internet for what you add or turn on: your calendar link, the icon of a site when you add it to quick launch, lyrics, weather and AI. Besides that, it asks GitHub once a day whether there is a newer version. Turn that off in **Settings > Privacy and backup**.
 - **Lyrics** are off until you turn them on. Then the title and artist of what you play, videos under 15 minutes included, go to lrclib.net.
 - **Weather and world clock** send the name of a city you add, and later its coordinates, to open-meteo.com. Pacecrest does not read your location.
 - **Ask and Translate** do nothing until you connect a service. Then what you ask or translate, and the earlier messages of that chat, go straight to that service under its own terms. Google may use what you send on its free tier to improve its products. With Ollama, nothing leaves your PC. Your key is saved encrypted, and conversations are not saved.

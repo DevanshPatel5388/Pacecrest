@@ -629,6 +629,14 @@ def main():
     QTest.qWait(600)
     pacecrest = Pacecrest()
     notch = pacecrest.notch
+    QTest.qWait(2600)
+    welcomed = pacecrest.is_open and pacecrest.tabs.name == "Welcome"
+    for step in range(4):
+        QTest.qWait(1500)
+        screen.grabWindow(0).save(str(OUT / f"0-tour-{step + 1}.png"))
+        pacecrest.welcome.next.click()
+    QTest.qWait(900)
+    pacecrest.updates.timer.stop()
     failed = []
     pacecrest.desktop.auto.setChecked(False)  # The wall fills the screen, which would hide the notch.
     pacecrest.desktop.tick()
@@ -655,6 +663,17 @@ def main():
         QTest.qWait(80)
         screen.grabWindow(0).save(str(OUT / f"{name}.png"))
 
+    check("the tour opens on the first start", welcomed)
+    check("the tour ends on Home", pacecrest.tabs.name == "Home")
+    check("the tour is not shown again", pacecrest.desktop.settings.value("tour") == "seen")
+    notch.collapse()
+    wall.activateWindow()
+    wall.box.setFocus()
+    from services.updates import ask, newer
+    try:
+        print("latest release:", ask(), "newer:", repr(newer(ask())))
+    except Exception as error:
+        print("latest release could not be asked:", error)
     QTest.qWait(1200)
     shoot("1-resting")
 

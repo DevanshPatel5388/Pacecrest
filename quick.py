@@ -41,7 +41,7 @@ def quick_actions(panel):
                "Make a scan searchable": lambda: (panel.open_page("Documents"), panel.documents.scan.choose()),
                "Turn pictures into a PDF": lambda: (panel.open_page("Documents"), panel.documents.pictures.choose()),
                "Make a PDF smaller": lambda: (panel.open_page("Documents"), panel.documents.small.choose()),
-               "Open settings": lead_to("Settings"),
+               "Show the welcome tour": panel.show_tour, "Open settings": lead_to("Settings"),
                "Count words and characters in copied text": count,
                "Start current project queue": panel.projects.start}
     for name in ("Format JSON", "Trim lines", "Remove duplicate lines"):

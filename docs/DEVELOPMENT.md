@@ -21,7 +21,7 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 
 ## Make a release
 
-1. Set `AppVersion` in `Pacecrest.iss` and push to `main`.
+1. Set the same version in `version.py` and `Pacecrest.iss`, and push to `main`. A published release with a higher number makes older copies offer the update.
 2. Create a draft release on GitHub with a new tag, such as `v0.7.0`.
 3. Run the workflow **Pacecrest Windows** by hand and enter that tag. It builds, tests, and adds the installer and its SHA-256 file to the draft.
 4. Check the draft and publish it. The download link in the README always points to the latest release.
@@ -66,6 +66,8 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `services/shortcuts.py`, `Hotkeys` in `windows.py` | The keys that work everywhere |
 | `services/power.py`, `Gauges` in `ui/status.py` | Battery and Bluetooth devices |
 | `services/backup.py`, `services/again.py` | Backup and restore, and starting again. A new data file must be added to `FILES` |
+| `ui/welcome.py` | The tour on the first start |
+| `services/updates.py`, `version.py` | Asks GitHub for a newer version |
 | `services/maths.py` | Works out a typed sum without running code |
 | `services/former.py` | Brings over what was saved under the old name |
 | `bundle.py` | Combines several clips into one paste |

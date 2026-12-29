@@ -36,6 +36,7 @@ from services.media import MediaWorker
 from services.notes import Notes
 from services.places import Places
 from services.power import Power
+from services.updates import PAGE, Updates
 from tasks import Tasks
 from ui.ask import AskPage, TranslatePage
 from ui.clipboard import ClipboardPage
@@ -57,16 +58,18 @@ from ui.status import Gauges, StatusLine
 from ui.style import style
 from ui.tabs import MORE, MorePage, SearchDoor, TabBar
 from ui.today import TodayPage
+from ui.welcome import WelcomePage
 from utilities import Shelf
 from windows import Hotkeys, excluded, keep_clipboard, zoom
 
 HEADER, FOOTER, SIDE = 46, 30, 24
 HEIGHTS = {"Home": 304, "Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 440,
-           "Tools": 412, "More": 392, "Settings": 392, "Notes": 372, "Lyrics": 324, "Today": 326,
+           "Tools": 412, "More": 392, "Settings": 392, "Notes": 372, "Welcome": 356, "Lyrics": 324, "Today": 326,
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
 SEARCH_WIDTH = 640
 INSIDE = {"Lyrics": "Home", "Translate": "Ask"}   # pages without a tab, and the tab they belong to
+BARE = ("Search", "Welcome")       # pages without the row of tabs
 SWIPE = 120                 # wheel units sideways that count as one page
 
 
@@ -151,6 +154,11 @@ class Pacecrest(QWidget):
         self.finder.resized.connect(self.notch.grow)
         self.finder.leave.connect(lambda: self.open_page("Home"))
         self.tabs.addTab(self.finder, "Search")
+        self.welcome = WelcomePage()
+        self.welcome.done.connect(self.welcomed)
+        self.tabs.addTab(self.welcome, "Welcome")
+        self.updates = Updates(self)
+        self.updates.found.connect(self.show_update)
         self.keep_tabs = lambda names: None     # Desktop replaces this to remember them.
         self.bar.moved.connect(self.set_tabs)
         self.set_tabs(TABS)
@@ -223,6 +231,12 @@ class Pacecrest(QWidget):
         self.status = StatusLine()
         line.addWidget(self.status, 1)
         line.addWidget(Gauges(self.power))
+        self.update_ = Button("Update")
+        self.update_.setObjectName("primary")
+        self.update_.setFixedHeight(24)
+        self.update_.hide()
+        self.update_.clicked.connect(lambda: self.open_site(PAGE))
+        line.addWidget(self.update_)
         self.undo = Button("Undo clear")
         self.undo.setFixedHeight(24)
         self.undo.hide()
@@ -273,6 +287,8 @@ class Pacecrest(QWidget):
         page.lyrics.toggled.connect(self.lyricist.set_enabled)
         page.strip.toggled.connect(self.show_line)
         page.player.toggled.connect(self.set_player)
+        page.tour.clicked.connect(self.show_tour)
+        page.updates.toggled.connect(self.updates.set_enabled)
         page.battery.toggled.connect(lambda on: setattr(self.power, "about_battery", on))
         page.bluetooth.toggled.connect(self.set_bluetooth)
         self.power.said.connect(self.tell)
@@ -323,7 +339,7 @@ class Pacecrest(QWidget):
 
     def resizeEvent(self, event):
         width, height = self.width() - 2 * SIDE, self.height()
-        top = 0 if self.tabs.name == "Search" else HEADER
+        top = 0 if self.tabs.name in BARE else HEADER
         self.head.setVisible(bool(top))
         self.head.setGeometry(SIDE, 0, width, HEADER)
         self.tabs.setGeometry(SIDE, top, width, height - top - FOOTER)
@@ -413,6 +429,30 @@ class Pacecrest(QWidget):
             self.ask.put(text)
         else:
             self.ask.box.setText(text)
+
+    def show_tour(self):
+        """Start the welcome tour from its first step."""
+        self.welcome.lyrics.setChecked(self.find_lyrics.isChecked())
+        self.welcome.updates.setChecked(self.options.updates.isChecked())
+        self.welcome.start(self.key.keys)
+        self.open_page("Welcome")
+        self.notch.expand()
+
+    def welcomed(self, page):
+        """The tour has ended, or was skipped. Do what was chosen."""
+        self.find_lyrics.setChecked(self.welcome.lyrics.isChecked())
+        self.options.updates.setChecked(self.welcome.updates.isChecked())
+        self.desktop.tour_seen()
+        self.open_page(page)
+
+    def show_update(self, version):
+        """Offer a newer version. An empty text takes the offer back."""
+        self.update_.setText(f"Get {version}")
+        self.update_.updateGeometry()
+        self.update_.setToolTip("Opens the download page in your browser")
+        self.update_.setVisible(bool(version))
+        if version:
+            self.notch.say("Update available")
 
     def open_note(self):
         """Open an empty note, or close the notes when they are already there."""
@@ -744,6 +784,7 @@ class Pacecrest(QWidget):
 
     def shut_down(self):
         self.power.timer.stop()
+        self.updates.timer.stop()
         self.notes.stop()
         self.converter.stop()
         self.editor.close()

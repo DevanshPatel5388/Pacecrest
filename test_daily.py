@@ -15,10 +15,12 @@ from services.media import Track
 from services.notes import Note, Notes
 from services.power import Battery, Device, Nodes, Power, devices
 from services.shortcuts import ACTIONS, parse, spell
+from services.updates import Updates, newer
 from ui.ink import QUIET, WHITE, look
 from ui.material import CardGlass, Glass, cover_colors
 from ui.physics import clock
 from utilities import Shelf
+from version import VERSION
 
 
 def secret(raw, decrypt=False):
@@ -196,6 +198,49 @@ class Daily(unittest.TestCase):
                     for ink, least in ((WHITE, 7), (QUIET, 4.5)):
                         one, two = sorted((bright(QColor(ink)), bright(behind)))
                         self.assertGreater((two + .05) / (one + .05), least, (light, strong, ink.name(), behind.name()))
+
+    def test_versions(self):
+        self.assertEqual(newer("v0.10.0", "0.9.9"), "0.10.0")
+        for tag in ("v0.9.9", "0.9.8", "nonsense", "", "v1.0.0-beta"):
+            self.assertEqual(newer(tag, "0.9.9"), "", tag)
+        setup = Path(__file__).with_name("Pacecrest.iss").read_text(encoding="utf-8")
+        self.assertIn(f"AppVersion={VERSION}\n", setup)
+        self.assertIn(f"VersionInfoVersion={VERSION}\n", setup)
+        updates, said = Updates(ask=lambda: "v99.0.0"), []
+        updates.found.connect(said.append)
+        updates.take("v99.0.0")
+        self.assertEqual(said, [])          # Off until it is turned on.
+        updates.set_enabled(True)
+        updates.take("v99.0.0")
+        updates.take("v99.0.0")
+        updates.set_enabled(False)
+        self.assertEqual(said, ["99.0.0", ""])
+        self.assertFalse(updates.timer.isActive())
+
+    def test_welcome_tour(self):
+        pacecrest = Pacecrest()
+        self.addCleanup(pacecrest.shut_down)
+        pacecrest.show_tour()
+        clock.settle()
+        page = pacecrest.welcome
+        self.assertEqual((pacecrest.tabs.name, pacecrest.head.isVisible()), ("Welcome", False))
+        for step in range(3):
+            self.assertEqual(page.step, step)
+            self.assertFalse(pacecrest.notch.grab().isNull())
+            page.next.click()
+            clock.settle()
+        self.assertFalse(page.lyrics.isChecked())
+        page.lyrics.setChecked(True)
+        page.updates.setChecked(False)
+        page.next.click()
+        clock.settle()
+        self.assertEqual(pacecrest.tabs.name, "Home")
+        self.assertTrue(pacecrest.find_lyrics.isChecked())
+        self.assertFalse(pacecrest.options.updates.isChecked())
+        pacecrest.find_lyrics.setChecked(False)
+        pacecrest.show_update("9.9.9")
+        self.assertEqual(pacecrest.update_.text(), "Get 9.9.9")
+        self.assertFalse(pacecrest.update_.isHidden())
 
     def test_everything_together(self):
         self.app.setStyleSheet(style())

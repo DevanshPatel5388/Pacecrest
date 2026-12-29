@@ -8,6 +8,7 @@ from services.shortcuts import ACTIONS, KEYS, spell
 from ui.elements import QUIET, WHITE, Button, Choice, Element, IconButton, Switch, font
 from ui.icons import icon
 from ui.ink import veil
+from version import VERSION
 
 GROUPS = {"Look": "sun", "Notch": "home", "Music and calendar": "note", "Shortcuts": "keys",
           "Privacy and backup": "shield"}
@@ -154,6 +155,8 @@ class SettingsPage(QWidget):
             button.clicked.connect(lambda checked=False, n=name: self.show_group(n))
             side.addWidget(button)
         side.addStretch()
+        self.tour = Button("Take the tour")
+        side.addWidget(self.tour)
         self.quit = Button("Exit Pacecrest")
         side.addWidget(self.quit)
 
@@ -289,6 +292,8 @@ class SettingsPage(QWidget):
         self.keep.clicked.connect(self.asking.hide)
         column.addWidget(self.asking)
         column.addSpacing(6)
+        self.updates = self.switch(column, f"Tell me about new versions (this is {VERSION})", True,
+                                   "Asks GitHub once a day. Nothing is downloaded or installed by itself.")
         self.head(column, "Private apps")
         self.hint(column, "Pacecrest never captures copies from these apps, and never pastes into them.")
         self.exclusions = QLineEdit("keepass.exe, keepassxc.exe, 1password.exe, bitwarden.exe")

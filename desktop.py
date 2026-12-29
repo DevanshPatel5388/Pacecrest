@@ -82,6 +82,7 @@ class Desktop:
         app.primaryScreenChanged.connect(self.refresh)
         self.display.currentIndexChanged.connect(panel.place)
         self.anchor.currentIndexChanged.connect(panel.place)
+        self.fresh = bool(self.settings) and not self.settings.allKeys()    # Pacecrest was never used here.
         if self.settings:
             for key, box in [('theme', form.themes), ('look', form.mode), ('size', form.scale), ('position', self.anchor), ('screen', self.display),
                              ('translate', panel.translate.language)]:
@@ -94,7 +95,7 @@ class Desktop:
                              ('tuck', panel.tuck), ('todo', panel.todo), ('hover', panel.hover),
                              ('lyrics', panel.find_lyrics), ('strip', panel.strip),
                              ('tint', form.tint), ('contrast', form.strong), ('battery', form.battery),
-                             ('bluetooth', form.bluetooth)]:
+                             ('bluetooth', form.bluetooth), ('updates', form.updates)]:
                 box.setChecked(self.settings.value(key, box.isChecked(), type=bool))
                 box.toggled.connect(lambda value, k=key: self.settings.setValue(k, value))
             panel.tasks.restore(self.settings)
@@ -132,10 +133,21 @@ class Desktop:
             self.tray.setToolTip("Pacecrest")
             self.tray.activated.connect(lambda why: panel.open_panel() if why == QSystemTrayIcon.Trigger else None)
             self.tray.show()
+        if self.settings and (self.fresh or self.settings.value("tour", "", type=str) == "waiting"):
+            self.settings.setValue("tour", "waiting")
+            QTimer.singleShot(1500, panel.show_tour)
+        elif self.settings:
+            panel.updates.set_enabled(form.updates.isChecked())
         self.timer = QTimer(panel)
         self.timer.timeout.connect(self.tick)
         if sys.platform == "win32" and self.settings:
             self.timer.start(750)
+
+    def tour_seen(self):
+        """From now on Pacecrest starts quietly, and may ask for new versions."""
+        if self.settings:
+            self.settings.setValue("tour", "seen")
+        self.panel.updates.set_enabled(bool(self.settings) and self.panel.options.updates.isChecked())
 
     def choose_keys(self, name, text):
         """The person chose other keys for an action. The same keys never do two things."""

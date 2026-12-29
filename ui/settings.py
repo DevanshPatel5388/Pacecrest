@@ -43,6 +43,11 @@ class SettingsPage(QWidget):
         self.tuck.setToolTip("Rest the pointer on the thin line to bring it back. Ctrl+Alt+H hides it completely.")
         self.look.addWidget(self.tuck)
 
+        self.hover = Switch("Open when the pointer rests on the notch")
+        self.hover.setChecked(True)
+        self.hover.setToolTip("Over a window, the notch still waits for a click.")
+        self.look.addWidget(self.hover)
+
         self.group(self.work, "Calendar")
         row = QHBoxLayout()
         row.setSpacing(6)
@@ -63,8 +68,13 @@ class SettingsPage(QWidget):
         self.work.addWidget(self.todo)
         self.player = Switch("Show media player on the notch")
         self.player.setChecked(True)
+        self.lyrics = Switch("Find synced lyrics online (LRCLIB)")
+        self.lyrics.setToolTip("Sends the title and artist of what you play to lrclib.net.")
+        self.strip = Switch("Show the current line on the closed notch")
+        self.strip.setChecked(True)
         self.shortcut = Switch("Ctrl+Alt+F8 pastes the next queued item")
-        self.work.addWidget(self.player)
+        for box in (self.player, self.lyrics, self.strip):
+            self.work.addWidget(box)
         self.work.addWidget(self.shortcut)
         note = QLabel("Skip these Windows apps during capture and shortcut paste")
         note.setObjectName("hint")

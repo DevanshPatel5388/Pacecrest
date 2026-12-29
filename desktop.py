@@ -86,7 +86,8 @@ class Desktop:
                 box.currentTextChanged.connect(lambda value, k=key: self.settings.setValue(k, value))
             for key, box in [('acrylic', panel.blur), ('reduce', panel.reduce), ('fullscreen', self.auto),
                              ('player', panel.player), ('live', panel.live),
-                             ('tuck', panel.tuck), ('todo', panel.todo)]:
+                             ('tuck', panel.tuck), ('todo', panel.todo), ('hover', panel.hover),
+                             ('lyrics', panel.find_lyrics), ('strip', panel.strip)]:
                 box.setChecked(self.settings.value(key, box.isChecked(), type=bool))
                 box.toggled.connect(lambda value, k=key: self.settings.setValue(k, value))
             panel.tasks.restore(self.settings)

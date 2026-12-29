@@ -17,6 +17,7 @@ BLUE = "#0a84ff"
 GREEN = "#30d158"
 ORANGE = "#ffb340"
 RED = "#ff7b72"
+TRAVEL = 150        # how far a page slides while it blends
 
 
 def font(size, weight=QFont.Normal):
@@ -359,6 +360,7 @@ class Crossfade(Element, QWidget):
         """@param grow size at which new content starts, relative to its final size."""
         super().__init__(parent)
         self.grow = grow
+        self.way = 0
         self.corner = 0.0  # radius of the lower corners the pictures are cut to
         self.mix = Value(self, 1, FADE, rest=0.02)
         self.old = self.new = None
@@ -366,10 +368,12 @@ class Crossfade(Element, QWidget):
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.hide()
 
-    def run(self, old, new, after):
-        """@param after called when the new content should become live."""
+    def run(self, old, new, after, way=0):
+        """@param after called when the new content should become live.
+        @param way 1 slides the new content in from the right, -1 from the left, 0 only blends.
+        """
         self.finish()
-        self.old, self.new, self.after = old, new, after
+        self.old, self.new, self.after, self.way = old, new, after, way
         if clock.reduced:
             self.finish()
             return
@@ -402,14 +406,16 @@ class Crossfade(Element, QWidget):
         p.setRenderHint(QPainter.SmoothPixmapTransform)
         t = min(1.0, max(0.0, self.mix.value))
         p.setCompositionMode(QPainter.CompositionMode_Plus)
-        for shot, power, scale in ((self.old, max(0.0, 1 - 2.2 * t), 1.0),
-                                   (self.new, max(0.0, (t - .2) / .8), self.grow + (1 - self.grow) * t)):
+        far = TRAVEL * self.way
+        for shot, power, scale, x in ((self.old, max(0.0, 1 - 2.2 * t), 1.0, -far * t),
+                                      (self.new, max(0.0, (t - .2) / .8), self.grow + (1 - self.grow) * t,
+                                       far * (1 - t))):
             if shot is None or power <= 0:
                 continue
             size = QSize(round(shot.width() / shot.devicePixelRatio()), round(shot.height() / shot.devicePixelRatio()))
             p.save()
             p.setOpacity(power)
-            p.translate(self.width() / 2, 0)
+            p.translate(self.width() / 2 + x, 0)
             p.scale(scale, scale)
             p.drawPixmap(QPointF(-size.width() / 2, 0), shot)
             p.restore()

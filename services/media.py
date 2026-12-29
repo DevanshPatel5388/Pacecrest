@@ -6,7 +6,7 @@ recorded or sent over the network.
 import asyncio
 import queue
 import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 
 from PySide6.QtCore import QThread, Signal
@@ -36,6 +36,7 @@ class Track:
     duration: float = 0.0
     live: bool = True  # False when this is the remembered last track.
     site: str = ""        # "spotify" once a browser has shown it was Spotify's web player
+    started: float = field(default=0.0, compare=False)  # when second 0 was, on the monotonic clock
 
 
 def timeline(session, playing):
@@ -49,7 +50,7 @@ def timeline(session, playing):
             age = (datetime.now(timezone.utc) - line.last_updated_time).total_seconds()
             if 0 < age < duration:
                 position += age
-        return float(int(max(0.0, min(position, duration)))), float(int(duration))
+        return max(0.0, min(position, duration)), float(int(duration))
     except (AttributeError, OSError, TypeError):
         return 0.0, 0.0
 
@@ -139,9 +140,11 @@ class Reader:
             except (OSError, asyncio.TimeoutError):
                 pass
         controls = info.controls
+        position, duration = timeline(self.session, playing)
+        # Whole seconds, so a track counts as changed once a second. Lyrics use the exact start.
         return Track(self.last, props.title, props.artist, playing,
                      bool(controls.is_previous_enabled), bool(controls.is_next_enabled), self.art,
-                     *timeline(self.session, playing))
+                     float(int(position)), duration, started=time.monotonic() - position)
 
     async def resume(self, waited, press):
         """Start playback in a player that has just been opened.

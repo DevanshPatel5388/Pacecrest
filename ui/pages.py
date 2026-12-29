@@ -26,6 +26,7 @@ class Pages(QWidget):
         self.stack = QStackedLayout(self)
         self.stack.setContentsMargins(0, 0, 0, 0)
         self.items = {}
+        self.order = []         # names from left to right, for the direction of the slide
         self.name = ""
         self.fade = Crossfade(self)
 
@@ -43,6 +44,7 @@ class Pages(QWidget):
             return
         blend = self.isVisible() and not clock.reduced
         old = picture(self) if blend else None
+        way = self.way_to(name)
         self.fade.finish()
         self.name = name
         self.stack.setCurrentWidget(self.items[name])
@@ -54,7 +56,20 @@ class Pages(QWidget):
             new = picture(page)
             self.fade.setGeometry(self.rect())
             page.hide()
-            self.fade.run(old, new, page.show)
+            self.fade.run(old, new, page.show, way)
+
+    def way_to(self, name):
+        """@return 1 when the page lies to the right, -1 to the left, 0 when it has no place."""
+        if name not in self.order or self.name not in self.order:
+            return 0
+        return 1 if self.order.index(name) > self.order.index(self.name) else -1
+
+    def step(self, way):
+        """Go to the neighbour on one side. The ends do not wrap."""
+        if self.name in self.order:
+            at = self.order.index(self.name) + way
+            if 0 <= at < len(self.order):
+                self.open(self.order[at])
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

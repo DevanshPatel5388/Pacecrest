@@ -47,19 +47,20 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 | **Screen snips** with redaction, and text from pictures | **Calendar** events at a glance |
 | **Shelf** for files, PDFs and pictures | **Snippets** and **Projects** |
 | **Tools** and **Actions** for clipboard text and images | **Tray menu** and display settings |
+| **Synced lyrics** on the notch and on their own page | **Today:** weather, world clocks and your progress |
 
 ### Home
 
 <img src="docs/home.png" alt="The Home page, with the player on the left, the calendar in the middle, quick tools on the right and sites below" width="860">
 
-Click the notch, pull it down, or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>. Home shows:
+Rest the pointer on the notch, click it, pull it down, or press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd>. Home shows:
 
 - **Player:** cover art, title and artist, previous, play or pause and next, a position slider with the time, and a volume slider.
 - **Calendar:** the month and a strip of days. Click a day or scroll to move. Below it is the next event of that day; click it to see the others. Without a calendar, it takes you to Settings to add one.
 - **Quick tools:** **Read text**, **Snip** and **Mirror**.
 - **Quick launch:** your sites in a row. The last tile adds, removes or reorders them.
 
-Every page has tabs across the top, the date and time, and buttons for clipboard capture, snip and settings. Messages appear at the bottom.
+Swipe sideways on a touchpad, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, to slide to the next page. Every page has tabs across the top, the date and time, and buttons for clipboard capture, snip and settings. Messages appear at the bottom.
 
 ### A notch that shows what matters
 
@@ -68,7 +69,25 @@ Every page has tabs across the top, the date and time, and buttons for clipboard
 - Control YouTube, Spotify and other players without opening them: cover art, previous, pause, next and volume. Scroll over the notch to change the volume.
 - Open the notch for a position slider and a volume slider.
 - Nothing playing? The notch keeps your last track, ready to resume.
+- Rest the pointer on the notch to open it. It closes when you leave. Over a window it waits for a click, so it never gets in the way of your tabs.
 - When a window reaches under the notch, it shrinks to a thin line that lets every click through. Rest the pointer on the line to bring it back.
+
+### Lyrics that follow the song
+
+<img src="docs/lyrics.png" alt="The lyrics page, with the cover on the left and the line being sung lit up on the right" width="860">
+
+- The line being sung lights up, and the page glides along. Click a line to jump to it.
+- The closed notch shows the current line under the player. You can turn that off in Settings.
+- Lyrics out of time? Move them earlier or later in half seconds.
+- Open them with the lyrics button on Home. They come from [LRCLIB](https://lrclib.net), a free community library, so some songs are missing. Lyrics are off until you turn them on.
+
+### Today
+
+<img src="docs/today.png" alt="The Today page with the weather, four world clocks and a ring that shows progress on the to-do list" width="860">
+
+- **Weather:** now and the next five days for a city you choose.
+- **World clock:** the time in up to four cities.
+- **To-do today:** how much of your plan is done, and what comes next.
 
 ### A to-do list on your desktop
 
@@ -149,7 +168,7 @@ See your week or month: planned and spent time, tasks done on time, late, partia
 
 <img src="docs/actions.png" alt="The Actions page with a search field and a list of actions" width="860">
 
-Type a few letters and press <kbd>Enter</kbd>. Format JSON, trim lines, remove duplicate lines, count words and characters, snip the screen, start a project queue, or run one of the tools.
+Type a sum such as `15% of 80` and press <kbd>Enter</kbd> to copy the answer. Or type a few letters to find an action: format JSON, trim lines, remove duplicate lines, count words and characters, snip the screen, start a project queue, or run one of the tools.
 
 ### Snippets
 
@@ -183,6 +202,7 @@ More detail: [Projects and Actions](PROJECTS.md).
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> | Open Pacecrest |
 | <kbd>Esc</kbd> | Close it |
+| <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Next page. Add <kbd>Shift</kbd> to go back |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> | Hide or show the notch |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F8</kbd> | Paste the next queued item. Turn this on in Settings. |
 
@@ -193,7 +213,10 @@ Pacecrest has no account, no ads and no tracking.
 - Your tasks, reports, snippets, shelf file lists, sites and calendar link are saved only on your computer, encrypted for your Windows account. Files you export are not encrypted.
 - Clipboard capture is off until you turn it on. The history is never written to disk, and it is gone when you exit. Pause capture before you copy passwords.
 - During focus mode, Pacecrest reads the address bar of your browser, never the page. It keeps only the sites that you add.
-- Pacecrest uses the internet for two things only: your calendar link, if you add one, and the icon of a site when you add it to quick launch. If the player was closed, the play button opens Spotify, when installed, and resumes it. Without the app, a song from Spotify's web player reopens the web player, where you press play. Other tracks open a search.
+- Pacecrest uses the internet only for what you add or turn on: your calendar link, the icon of a site when you add it to quick launch, lyrics and weather.
+- **Lyrics** are off until you turn them on. Then the title and artist of what you play, videos under 15 minutes included, go to lrclib.net.
+- **Weather and world clock** send the name of a city you add, and later its coordinates, to open-meteo.com. Pacecrest does not read your location.
+- If the player was closed, the play button opens Spotify, when installed, and resumes it. Without the app, a song from Spotify's web player reopens the web player, where you press play. Other tracks open a search.
 
 ## Questions
 

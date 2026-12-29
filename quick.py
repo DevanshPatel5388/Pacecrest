@@ -1,5 +1,6 @@
 import json
 from PySide6.QtWidgets import QLineEdit, QListWidget, QVBoxLayout, QWidget
+from services.maths import answer
 from ui.elements import Button
 
 
@@ -19,7 +20,7 @@ def quick_actions(panel):
     layout.setContentsMargins(0, 2, 0, 0)
     layout.setSpacing(8)
     query = QLineEdit()
-    query.setPlaceholderText("Search actions • Enter to run")
+    query.setPlaceholderText("Search actions, or type a sum such as 15% of 80 • Enter to run")
     layout.addWidget(query)
     results = QListWidget()
     layout.addWidget(results)
@@ -50,11 +51,18 @@ def quick_actions(panel):
 
     def search():
         results.clear()
+        result = answer(query.text())
+        if result:
+            results.addItem(f"= {result}")
         results.addItems([name for name in actions if query.text().casefold() in name.casefold()])
         results.setCurrentRow(0)
 
     def run():
-        if results.currentItem():
+        result = answer(query.text())
+        if result and results.currentRow() == 0:
+            if panel.write(result):
+                panel.status.setText(f"{result} copied")
+        elif results.currentItem():
             actions[results.currentItem().text()]()
 
     query.textChanged.connect(search)

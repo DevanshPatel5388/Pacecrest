@@ -6,7 +6,16 @@ from PySide6.QtGui import QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
 STROKE = 'fill="none" stroke="C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"'
+CLOUD = "M7 18a4 4 0 0 1-.500-8 6 6 0 0 1 11.500 1.500A3.300 3.300 0 0 1 17.500 18z"
 SHAPES = {
+    "lyrics": f'<path d="M4 6h16M4 11h16M4 16h7" {STROKE}/><circle cx="16" cy="18.500" r="2.300" fill="C"/><path d="M18.300 18.500V12" {STROKE}/>',
+    "sun": f'<circle cx="12" cy="12" r="4.500" fill="C"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M19 5l-1.700 1.700M6.700 17.300L5 19" {STROKE}/>',
+    "partly": f'<path d="M9 3v1.500M3.500 5.500l1 1M14.500 5.500l-1 1M6 10a3.500 3.500 0 0 1 6-2" {STROKE}/><path d="{CLOUD}" fill="C"/>',
+    "cloud": f'<path d="{CLOUD}" fill="C"/>',
+    "fog": f'<path d="M4 7h16M6 12h12M4 17h16" {STROKE}/>',
+    "rain": f'<path d="{CLOUD}" fill="C" transform="translate(0 -4)"/><path d="M8 17l-1 4M12.500 17l-1 4M17 17l-1 4" {STROKE}/>',
+    "snow": f'<path d="{CLOUD}" fill="C" transform="translate(0 -4)"/><path d="M7.500 18.500v.1M12 21v.1M16.500 18.500v.1" {STROKE}/>',
+    "storm": f'<path d="{CLOUD}" fill="C" transform="translate(0 -4)"/><path d="M12.500 15.500l-2.500 3.500h4l-2.500 3.500" {STROKE}/>',
     "home": '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="C"/>',
     "shelf": f'<path d="M4 5h16l1.5 9v4a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-4zM2.500 14H9a3 3 0 0 0 6 0h6.500" {STROKE}/>',
     "clipboard": f'<rect x="5" y="4.500" width="14" height="17" rx="2.500" {STROKE}/><rect x="8.500" y="2" width="7" height="5" rx="1.500" fill="C"/>',

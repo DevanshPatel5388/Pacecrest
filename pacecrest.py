@@ -4,7 +4,7 @@ import uuid
 from pathlib import Path
 
 from PySide6.QtCore import QMimeData, QPoint, Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QIcon, QImage, QPixmap
+from PySide6.QtGui import QDesktopServices, QIcon, QImage, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QHBoxLayout, QLabel, QListWidgetItem,
                                QWidget)
 
@@ -20,23 +20,29 @@ from services.camera import Camera
 from services.former import bring_all, data_folder
 from services.lastplayed import LastPlayed
 from services.launch import Launch
+from services.lyrics import Lyricist
 from services.media import MediaWorker
+from services.places import Places
 from tasks import Tasks
 from ui.clipboard import ClipboardPage
 from ui.elements import GREEN, WHITE, Button, Glide, IconButton, TabBar
 from ui.home import HomePage
 from ui.launch import LaunchBar, LaunchEditor
+from ui.lyrics import LyricsPage
 from ui.notch import Notch
 from ui.pages import Pages
 from ui.physics import clock
 from ui.settings import SettingsPage
 from ui.style import STYLE
+from ui.today import TodayPage
 from utilities import Shelf
 from windows import PasteKey, excluded
 
 HEADER, FOOTER, SIDE = 46, 30, 24
 HEIGHTS = {"Home": 304, "Clipboard": 292, "Shelf": 372, "Snippets": 372, "Projects": 440,
-           "Tools": 412, "Actions": 372, "Settings": 428}
+           "Tools": 412, "Actions": 372, "Settings": 468, "Lyrics": 324, "Today": 326}
+TABS = ("Home", "Today", "Clipboard", "Shelf", "Snippets", "Projects", "Tools", "Actions")
+SWIPE = 120                 # wheel units sideways that count as one page
 
 
 class Pacecrest(QWidget):
@@ -64,6 +70,9 @@ class Pacecrest(QWidget):
         self.build_frame()
         self.home = HomePage(self.agenda, self.camera)
         self.tabs.addTab(self.home, "Home")
+        self.lyricist = Lyricist(self)
+        self.lyrics = LyricsPage(self.lyricist)
+        self.tabs.addTab(self.lyrics, "Lyrics")
         self.notch = Notch(self)
         self.glass = self.notch.glass
         self.launch = Launch(folder / "launch.dat" if self.windows else None, protect, self)
@@ -79,9 +88,20 @@ class Pacecrest(QWidget):
         self.tabs.addTab(self.projects, "Projects")
         self.tabs.addTab(quick_actions(self), "Actions")
         self.tasks = Tasks(folder / "todo.dat" if self.windows else None, protect, self.notch, self.status.setText)
+        self.places = Places(folder / "places.dat" if self.windows else None, protect, self)
+        self.today = TodayPage(self.places, self.tasks.todo)
+        self.tabs.addTab(self.today, "Today")
+        self.places.failed.connect(self.status.setText)
+        self.places.changed.connect(lambda: self.status.setText(""))
+        self.today.said.connect(self.status.setText)
+        self.today.tasks.add.clicked.connect(self.tasks.add)
         self.build_settings()
-        for name in ("Home", "Clipboard", "Shelf", "Snippets", "Projects", "Tools", "Actions"):
+        for name in TABS:
             self.bar.add(name)
+        self.tabs.order = ["Home", "Lyrics", *TABS[1:], "Settings"]
+        self.swiped = self.swiped_at = 0
+        for keys, way in (("Ctrl+Tab", 1), ("Ctrl+Shift+Tab", -1)):
+            QShortcut(QKeySequence(keys), self, lambda w=way: self.tabs.step(w), context=Qt.WindowShortcut)
         self.tabs.currentChanged.connect(self.page_changed)
         self.page_changed("Home")
         self.bar.chosen.connect(self.open_page)
@@ -89,7 +109,12 @@ class Pacecrest(QWidget):
             if area is not self.cards:
                 area.glide = Glide(area)
 
-        self.home.player.command.connect(self.notch.request)
+        for player in (self.home.player, self.lyrics.player):
+            player.command.connect(self.notch.request)
+        self.home.player.words.clicked.connect(lambda: self.open_page("Lyrics"))
+        self.lyrics.enable.connect(lambda: self.find_lyrics.setChecked(True))
+        self.lyricist.changed.connect(self.show_line)
+        self.lyricist.line.connect(self.show_line)
         self.home.snip.clicked.connect(self.snip)
         self.home.read_text.clicked.connect(self.read_screen)
         self.home.add_calendar.connect(lambda: self.open_page("Settings"))
@@ -171,6 +196,7 @@ class Pacecrest(QWidget):
         self.tabs.addTab(page, "Settings")
         self.blur, self.reduce, self.player = page.blur, page.reduce, page.player
         self.todo, self.tuck = page.todo, page.tuck
+        self.hover, self.find_lyrics, self.strip = page.hover, page.lyrics, page.strip
         self.live, self.shortcut, self.exclusions = page.live, page.shortcut, page.exclusions
         self.calendar = page.calendar
         page.opacity.setValue(self.glass.alpha)
@@ -180,6 +206,9 @@ class Pacecrest(QWidget):
         page.blur.toggled.connect(self.set_glass)
         page.live.toggled.connect(self.notch.set_live)
         page.tuck.toggled.connect(self.notch.tuck.set_enabled)
+        page.hover.toggled.connect(lambda on: setattr(self.notch, "hover_opens", on))
+        page.lyrics.toggled.connect(self.lyricist.set_enabled)
+        page.strip.toggled.connect(self.show_line)
         page.player.toggled.connect(self.set_player)
         page.shortcut.clicked.connect(self.hotkey)
         page.quit.clicked.connect(QApplication.quit)
@@ -206,7 +235,7 @@ class Pacecrest(QWidget):
 
     def woke(self):
         """The notch is opening."""
-        self.time.setText(time.strftime("%a %d  %I:%M %p").replace("  0", "  "))
+        self.time.setText(time.strftime("%I:%M %p").lstrip("0"))
         self.home.wake()
 
     def rested(self):
@@ -221,6 +250,30 @@ class Pacecrest(QWidget):
 
     def show_track(self, track):
         self.home.player.show_track(track)
+        self.lyrics.show_track(track)
+        self.lyricist.show_track(track)
+        if self.notch.face.sung != self.sings():  # Paused, or playing again.
+            self.show_line()
+
+    def sings(self):
+        """Tell if the closed notch should carry a lyric line now."""
+        return self.strip.isChecked() and self.lyricist.singing()
+
+    def show_line(self, *_):
+        self.notch.show_line(self.lyricist.text() if self.sings() else None)
+
+    def wheelEvent(self, event):
+        """Swipe sideways to go to the next page. One swipe moves one page."""
+        across, down = event.angleDelta().x(), event.angleDelta().y()
+        now = time.monotonic()
+        if abs(across) > abs(down) and now - self.swiped_at > .45:
+            self.swiped += across
+            if abs(self.swiped) >= SWIPE:
+                self.tabs.step(-1 if self.swiped > 0 else 1)
+                self.swiped, self.swiped_at = 0, now
+        elif abs(across) <= abs(down):
+            self.swiped = 0
+        event.accept()
 
     def open_site(self, url):
         """Open a site in the default browser and get out of the way."""
@@ -233,7 +286,7 @@ class Pacecrest(QWidget):
         self.tabs.open(name)
 
     def page_changed(self, name):
-        self.bar.select(name)
+        self.bar.select("Home" if name == "Lyrics" else name)
         self.home.rest()
         self.notch.grow()
 

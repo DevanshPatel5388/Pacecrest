@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPixmap
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QAbstractButton, QApplication, QWidget
 
 import windows
 from services import volume
@@ -20,6 +20,7 @@ TUCKED = (190, 5, 3)
 OPEN_RADIUS = 32
 OPEN_WIDTH = 860
 EAR = 10                  # flare where the notch meets the screen edge
+REST = 320                # ms the pointer rests on the closed notch before it opens
 MARGIN = 46               # room around the open notch for its shadow and overshoot
 
 
@@ -75,6 +76,12 @@ class Notch(QWidget):
         self.scenery = QTimer(self)
         self.scenery.setInterval(400)
         self.scenery.timeout.connect(self.see_again)
+        self.hover_opens = True
+        self.armed = True              # False after closing under the pointer, until it leaves
+        self.rested = 0                # ms the pointer has been still enough on the notch
+        self.resting = QTimer(self)
+        self.resting.setInterval(60)
+        self.resting.timeout.connect(self.rest_on)
         self.tucked = False
         self.tuck = Tuck(self)
 
@@ -257,7 +264,8 @@ class Notch(QWidget):
         self.reshape()
         self.swap(old, self.panel)
         self.follow_scenery()
-        self.watch.start(700)
+        self.resting.stop()
+        self.watch.start(700 if focus else 300)
         if focus:
             self.raise_()
             self.activateWindow()
@@ -270,6 +278,7 @@ class Notch(QWidget):
         self.watch.stop()
         old = self.contents()
         self.is_open = False
+        self.armed = not self.shape_rect().translated(self.pos().toPointF()).contains(self.cursor().pos().toPointF())
         self.follow_scenery()
         self.panel.rested()
         self.reshape()
@@ -361,6 +370,12 @@ class Notch(QWidget):
         self.face.show_timer(name, left, share)
         self.follow_face(before)
 
+    def show_line(self, text):
+        """Show a lyric line under the closed player. None removes it."""
+        before = self.face.shape()
+        self.face.sing(text)
+        self.follow_face(before)
+
     def follow_face(self, before):
         """Change shape when the closed content needs more or less room."""
         if self.is_open:
@@ -392,8 +407,29 @@ class Notch(QWidget):
     def enterEvent(self, event):
         if not self.is_open:
             self.reshape(hover=True)
+            self.rested = 0
+            if self.hover_opens and self.armed:
+                self.resting.start()
+
+    def rest_on(self):
+        """Open once the pointer has rested on the notch, away from the buttons.
+
+        A notch that sits over a window waits for a click, so reaching for a tab never opens it.
+        """
+        spot = self.mapFromGlobal(self.cursor().pos())
+        if (self.is_open or self.tucked or not self.hover_opens
+                or not self.shape_rect().contains(spot.toPointF())):
+            self.resting.stop()
+            return
+        busy = (self.grip is not None or self.tuck.covering or self.tuck.holding() is not False
+                or isinstance(self.childAt(spot), QAbstractButton))
+        self.rested = 0 if busy else self.rested + self.resting.interval()
+        if self.rested >= REST:
+            self.expand(focus=False)
 
     def leaveEvent(self, event):
+        self.armed = True
+        self.resting.stop()
         if not self.is_open and self.grip is None:
             self.reshape()
 
@@ -421,6 +457,8 @@ class Notch(QWidget):
             return
         self.grip = None
         if not self.is_open and (abs(self.pulled) < 5 or self.pulled > 24):
+            if abs(self.pulled) < 5 and self.face.on_strip(event.position().y()) and not self.tucked:
+                self.panel.open_page("Lyrics")
             self.expand()
         elif self.is_open and self.pulled < -36:
             self.collapse()

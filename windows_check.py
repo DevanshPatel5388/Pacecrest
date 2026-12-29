@@ -97,6 +97,43 @@ def check_tuck(pacecrest, check, screen):
     check("it rests again when the program closes", notch.isVisible() and not notch.tucked)
 
 
+def check_hover(pacecrest, check, screen):
+    """Rest the real pointer on the closed notch, then take it away."""
+    notch = pacecrest.notch
+    middle, ratio = screen.geometry().center().x(), screen.devicePixelRatio()
+    before = windows.foreground()
+    windows.user.SetCursorPos(40, 600)
+    QTest.qWait(900)
+    windows.user.SetCursorPos(int((middle - 100) * ratio), int(20 * ratio))
+    QTest.qWait(1100)
+    check("a resting pointer opens the notch", pacecrest.is_open)
+    check("it leaves the keyboard where it was", windows.foreground() == before)
+    windows.user.SetCursorPos(40, 600)
+    QTest.qWait(1500)
+    check("it closes when the pointer leaves", not pacecrest.is_open)
+
+
+def check_online(pacecrest):
+    """Ask the real services. Printed only: their being away must not stop a build."""
+    from services.lyrics import ask
+    from services.places import find, forecast, sky
+    try:
+        found = ask("Bohemian Rhapsody", "Queen", 354)
+        print("online lyrics:", len(found.lines) if found else None, "lines, synced", bool(found and found.synced))
+    except Exception as error:
+        print("online lyrics failed:", repr(error))
+    try:
+        city = find("Toronto")
+        report = forecast(city, False)
+        print("online weather:", city["name"], city["zone"], report["now"], sky(report["code"])[1], len(report["days"]))
+        pacecrest.places.path = None
+        pacecrest.places.keep("clock", city)
+        pacecrest.places.home, pacecrest.places.report = city, report
+        pacecrest.places.changed.emit()
+    except Exception as error:
+        print("online weather failed:", repr(error))
+
+
 def check_todo(pacecrest, wall, check, shoot, screen):
     """Run a task on the desktop, with windows above it and after Show desktop."""
     from services.todo import Task
@@ -465,6 +502,8 @@ def main():
     art = pixel(-215 + 14 + 17, 25)
     check("cover art shows on the closed notch", art.blue() > 150 and art.red() > 70)
 
+    check_hover(pacecrest, check, screen)
+    check_online(pacecrest)
     before = windows.foreground()
     began = time.perf_counter()
     frames = []

@@ -48,6 +48,9 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `ui/window.py` | `GlassWindow`, the parent of the to-do list, its editor, alerts and reports |
 | `ui/todo.py`, `ui/editor.py`, `ui/reports.py`, `tasks.py` | The to-do list, and the code that connects it |
 | `services/launch.py`, `ui/launch.py` | Quick launch sites |
+| `services/lyrics.py`, `ui/lyrics.py` | Finds synced lyrics and follows the song |
+| `services/places.py`, `ui/today.py` | Weather and world clocks, and the Today page |
+| `services/maths.py` | Works out a typed sum without running code |
 | `services/former.py` | Brings over what was saved under the old name |
 | `bundle.py` | Combines several clips into one paste |
 | `services/focus.py`, `services/browser.py`, `ui/focus.py` | Focus mode: the rules, the address bar reader, the cover and the list |

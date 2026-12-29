@@ -1,8 +1,8 @@
 [Setup]
 AppName=Pacecrest
-AppVersion=0.8.1
+AppVersion=0.9.0
 AppPublisher=Devansh Patel
-VersionInfoVersion=0.8.1
+VersionInfoVersion=0.9.0
 VersionInfoDescription=Pacecrest Setup
 ArchitecturesAllowed=x64compatible
 MinVersion=10.0

@@ -4,7 +4,6 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
 from PySide6.QtGui import QImage, QIcon, QPixmap
 from PySide6.QtCore import Qt, QSize
 from project_store import decode, save_project, load_project, export_notes
-from utilities import Shelf
 from ui.elements import Button, Choice
 
 
@@ -100,7 +99,7 @@ class Projects(QWidget):
             self.panel.refresh()
 
     def add_files(self):
-        paths = self.panel.findChild(Shelf).paths()
+        paths = self.panel.shelf.paths()
         if not paths:
             self.panel.status.setText("Select files on the Shelf first")
         self.add([decode(("file", p)) for p in paths])

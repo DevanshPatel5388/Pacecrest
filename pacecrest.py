@@ -111,6 +111,7 @@ class Pacecrest(QWidget):
         self.home.add_below(self.sites)
         self.build_clipboard()
         extras(self.tabs, self.cb, self.write, self.history, self.status, self.offer_undo)
+        self.shelf = self.tabs.page("Shelf").findChild(Shelf)     # The Documents page has a list like it.
         self.projects = Projects(self)
         self.tabs.addTab(self.projects, "Projects")
         self.notes = Notes(folder / "notes.dat" if self.windows else None, protect, self)
@@ -350,7 +351,7 @@ class Pacecrest(QWidget):
         return "Documents" if paths and all(fits(path, OFFICE | PDF) for path in paths) else "Shelf"
 
     def dropped(self, data):
-        shelf = self.findChild(Shelf)
+        shelf = self.shelf
         shelf.collect(data)
         self.open_page("Shelf")
         self.status.setText(f"{shelf.count()} files in this shelf collection")
@@ -532,7 +533,7 @@ class Pacecrest(QWidget):
             self.notch.collapse()
 
         snippets = self.tabs.page("Snippets").findChild(QListWidget)
-        shelf = self.findChild(Shelf)
+        shelf = self.shelf
         found = [Row("Clipboard", clip.label, "Copy", "clipboard", BLUE, lambda c=clip: self.write(c.value))
                  for clip in self.history.items]
         found += [Row("Snippets", text, "Copy", "lines", "#6a43a8", lambda t=text: self.write(t))

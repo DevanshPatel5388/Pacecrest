@@ -6,7 +6,6 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from ui.physics import clock
 from pacecrest import Pacecrest, style
-from utilities import Shelf
 
 
 class Features(unittest.TestCase):
@@ -45,7 +44,7 @@ class Features(unittest.TestCase):
         self.assertLess(v.notch.width(), 260)  # At rest the window covers only the notch.
 
     def test_shelf(self):
-        shelf = self.v.findChild(Shelf)
+        shelf = self.v.shelf
         data = QMimeData()
         data.setUrls([QUrl.fromLocalFile('/demo.png'), QUrl('https://example.org')])
         shelf.collect(data)

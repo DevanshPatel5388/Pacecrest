@@ -50,6 +50,8 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 | **One search box** to find, run, work out or ask | **Tools** for clipboard text and images |
 | **Synced lyrics** on the notch and on their own page | **Today:** weather, world clocks and your progress |
 | **Ask** an AI you choose, with your own key or on your PC | **Translate** between 29 languages |
+| **Quick notes** with one shortcut | **Battery and Bluetooth** at a glance |
+| **Dark or light glass** that takes the colours of the album cover | **Backup** with a password, to move to another PC |
 
 ### Home
 
@@ -62,11 +64,11 @@ Rest the pointer on the notch, click it, or pull it down. Home shows:
 - **Quick tools:** **Read text**, **Snip** and **Mirror**.
 - **Quick launch:** your sites in a row. The last tile adds, removes or reorders them.
 
-Swipe sideways on a touchpad, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, to slide to the next page. Messages appear at the bottom for a moment.
+Swipe sideways on a touchpad, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, to slide to the next page. Messages appear at the bottom for a moment. Beside them is the charge of your laptop, and of connected headphones that report it.
 
-**Tabs:** Home, Today, Ask, Clipboard and Shelf are always there. **More** holds Documents, Snippets, Projects, Tools and Reports. Pin one to give it a tab, and drag tabs to change their order.
+**Tabs:** Home, Today, Ask, Clipboard and Shelf are always there. **More** holds Notes, Documents, Snippets, Projects, Tools and Reports. Pin one to give it a tab, and drag tabs to change their order.
 
-<img src="docs/more.png" alt="The More page with five cards, each with a Pin button" width="860">
+<img src="docs/more.png" alt="The More page with six cards, each with a Pin button" width="860">
 
 ### Search
 
@@ -74,7 +76,7 @@ Swipe sideways on a touchpad, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, to slide 
 
 Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 
-- Find clips, snippets, tasks, projects, shelf files, sites and pages. <kbd>Enter</kbd> copies, opens or starts the chosen one.
+- Find clips, notes, snippets, tasks, projects, shelf files, sites and pages. <kbd>Enter</kbd> copies, opens or starts the chosen one.
 - Run an action, such as snip the screen, add a task, format JSON or count words.
 - Type a sum such as `15% of 80`, and <kbd>Enter</kbd> copies the answer.
 - Or send your words to the AI you connected. Nothing you type is sent anywhere unless you choose **Ask AI**.
@@ -84,7 +86,7 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 <img src="docs/notch.png" alt="The closed notch at rest, with music, with music and a timer, and with a timer" width="860">
 
 - Control YouTube, Spotify and other players without opening them: cover art, previous, pause, next and volume. Scroll over the notch to change the volume.
-- A short message shows when something was copied, a task is done, or the volume changed.
+- A short message shows when something was copied, a task is done, the volume changed, the charger was plugged in or out, the battery is low, or a Bluetooth device connected.
 - Open the notch for a position slider.
 - Nothing playing? The notch keeps your last track, ready to resume.
 - Rest the pointer on the notch to open it. It closes when you leave. Over a window it waits for a click, so it never gets in the way of your tabs.
@@ -98,6 +100,22 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 - The closed notch shows the current line under the player. You can turn that off in Settings.
 - Lyrics out of time? Move them earlier or later in half seconds.
 - Open them with the lyrics button on Home. They come from [LRCLIB](https://lrclib.net), a free community library, so some songs are missing. Lyrics are off until you turn them on.
+
+### Quick notes
+
+<img src="docs/notes.png" alt="The Notes page with three notes on the left and an open note on the right" width="860">
+
+- Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> anywhere and type. The note is saved as you write.
+- Find it again with the search, by any word in it.
+- Deleted one by mistake? **Undo delete** brings it back.
+
+### Dark, light and in between
+
+<img src="docs/light.png" alt="The Home page in the light look, tinted by the album cover" width="860">
+
+- Choose dark glass, light glass, or the same as Windows.
+- The glass takes on the colours of the album cover while music is shown.
+- Make everything larger, or turn on stronger contrast for clearer text.
 
 ### Today
 
@@ -232,13 +250,22 @@ More detail: [Projects and actions](PROJECTS.md).
 
 ### Settings and tray menu
 
-<img src="docs/settings.png" alt="The Settings page with glass, position, calendar, to-do, media and clipboard options" width="860">
+<img src="docs/settings.png" alt="The Settings page with five groups on the left and the options for the look on the right" width="860">
 
-- **Glass:** three colour palettes, opacity, see-through, live glass (leaves the open notch out of screenshots) and reduced motion.
-- **Position:** choose the display and the top centre, left or right. Tuck the notch away under windows, and hide it in full screen.
-- **Start with Windows:** start Pacecrest when you sign in.
-- **Skip apps:** clipboard capture and shortcut paste ignore the programs you list. Common password managers are listed already.
-- **Tray icon:** open Pacecrest, hide or show the notch, add a task, open reports, pause capture, clear the history or exit.
+- **Look:** dark or light, three colour palettes, size, opacity, tint from the album cover, see-through, live glass (leaves the open notch out of screenshots), stronger contrast and reduced motion. A new size needs a restart, which one button does for you.
+- **Notch:** choose the display and the top centre, left or right. Tuck the notch away under windows, hide it in full screen, and choose which messages it shows. **Start with Windows** starts Pacecrest when you sign in.
+- **Shortcuts:** choose your own keys. Pacecrest tells you when another app already uses them.
+- **Private apps:** clipboard capture and shortcut paste ignore the programs you list. Common password managers are listed already.
+- **Tray icon:** open Pacecrest, search, write a note, hide or show the notch, add a task, open reports, pause capture, clear the history or exit.
+
+### Backup
+
+**Settings > Privacy and backup** saves your tasks, reports, notes, snippets, shelf lists, pinned clips, sites, cities, calendar link and settings in one file, locked with a password you choose. Restore it on this or another PC.
+
+- Without the password nobody can open the file, not even you.
+- Your AI key and saved projects are not in it. Enter the key again on the new PC, and export projects to move them.
+- Files on the Shelf are links, so copy the files themselves too.
+- Restoring replaces what is there. Pacecrest first moves the old data to `before-restore` in its data folder.
 
 ## Shortcuts
 
@@ -247,15 +274,22 @@ More detail: [Projects and actions](PROJECTS.md).
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> | Open or close the search |
 | <kbd>Esc</kbd> | Close it |
 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Next page. Add <kbd>Shift</kbd> to go back |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> | Write a quick note |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> | Hide or show the notch |
-| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F8</kbd> | Paste the next queued item. Turn this on in Settings. |
+| Your choice | Paste the next queued item. Off until you choose keys for it. |
+
+Change the keys that work everywhere in **Settings > Shortcuts**.
+
+<img src="docs/shortcuts.png" alt="The Shortcuts settings with a box for the keys of each action" width="860">
 
 ## Privacy
 
 Pacecrest has no account, no ads and no tracking.
 
-- Your tasks, reports, snippets, shelf file lists, sites and calendar link are saved only on your computer, encrypted for your Windows account. Files you export are not encrypted.
+- Your tasks, reports, notes, snippets, shelf file lists, sites and calendar link are saved only on your computer, encrypted for your Windows account. Files you export are not encrypted.
 - Clipboard capture is off until you turn it on. The history is gone when you exit and is never written to disk, except for the clips you pin. Those are saved encrypted. Pause capture before you copy passwords.
+- A backup is a file that you make yourself. It is encrypted with your password (AES-256) and is sent nowhere.
+- Battery and Bluetooth messages come from Windows. Nothing about your devices is stored or sent.
 - Documents are converted and edited on your computer. Nothing is uploaded.
 - During focus mode, Pacecrest reads the address bar of your browser, never the page. It keeps only the sites that you add.
 - Pacecrest uses the internet only for what you add or turn on: your calendar link, the icon of a site when you add it to quick launch, lyrics, weather and AI.

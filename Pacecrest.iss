@@ -60,7 +60,7 @@ begin
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM Pacecrest.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
   begin
-    if MsgBox('Also delete your Pacecrest data (tasks, saved clips, calendar link and settings)?' + #13#10 + #13#10 +
+    if MsgBox('Also delete your Pacecrest data (tasks, notes, saved clips, calendar link and settings)?' + #13#10 + #13#10 +
         'This cannot be undone. Choose No to keep it for a later install.',
         mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
     begin

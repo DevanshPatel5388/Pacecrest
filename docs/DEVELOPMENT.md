@@ -13,7 +13,7 @@ To see errors, run `.venv\Scripts\python.exe pacecrest.py`.
 - `windows_check.py` walks through the app on a real Windows desktop: notch, clipboard, to-do list, focus mode in Edge, Chrome and Firefox, and quick launch. It changes the clipboard, minimizes windows and closes browsers, so use it only on a build server.
 - `installer_check.ps1` installs the new setup over an old Vela. It is for the build server too.
 
-Check by hand: real players, the camera, sleep and lock, several displays, scaling above 100%, and pasting images into Word and mail.
+Check by hand: real players, the camera, sleep and lock, several displays, scaling above 100%, and pasting images into Word and mail, battery messages on a laptop, and Bluetooth headphones that connect and leave.
 
 ## Build the installer
 
@@ -32,6 +32,8 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 - To convert a PDF, Word is told for that moment not to ask first (`DisableConvertPdfWarning`). The old setting is put back.
 - Clipboard history drops the oldest unpinned entries beyond 24 items or an estimated 64 MiB.
 - Windows does not always tell which program owns the clipboard, so the list of skipped programs is a help, not a guarantee.
+- The size is `QT_SCALE_FACTOR`, set before Qt starts. That is why it needs a restart.
+- A restored backup waits in `restore.waiting` and is put in place at the next start, before anything reads its files.
 - *Live glass* keeps the backdrop moving. Windows then leaves the open notch out of screenshots and screen sharing.
 - Text recognition uses the OCR built into Windows, and depends on the installed languages.
 - PDF and image jobs write to a new folder. A failed job may leave part of its output.
@@ -44,6 +46,7 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `ui/physics.py` | Springs with mass, stiffness and damping, friction, rubber bands, one shared clock |
 | `ui/material.py` | Glass: blur, refraction by Snell's law, edge light by Fresnel, tint and shadow |
 | `ui/elements.py` | `Element` and everything built on it: buttons, switches, sliders, tabs, cards |
+| `ui/ink.py` | Text colours of the dark and the light look. Paint with these and `veil()`, never with fixed white, except on the black closed notch (`PAPER`) |
 | `ui/notch.py` | The window that changes shape |
 | `ui/player.py`, `ui/home.py`, `ui/clipboard.py`, `ui/settings.py` | Pages and players |
 | `ui/tabs.py` | The tabs, the door to search, and the More page |
@@ -58,6 +61,10 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `services/assistant.py`, `ui/ask.py` | The AI connection, and the Ask and Translate pages. A new service needs one entry in `SERVICES` |
 | `services/convert.py`, `convert.ps1`, `ui/documents.py` | Conversion with Office or LibreOffice, and the Documents page |
 | `services/pdfedit.py`, `services/pdfview.py`, `ui/pdfeditor.py` | The PDF editor: the plan of pages, drawing them, and the window |
+| `services/notes.py`, `ui/notes.py` | Quick notes |
+| `services/shortcuts.py`, `Hotkeys` in `windows.py` | The keys that work everywhere |
+| `services/power.py`, `Gauges` in `ui/status.py` | Battery and Bluetooth devices |
+| `services/backup.py`, `services/again.py` | Backup and restore, and starting again. A new data file must be added to `FILES` |
 | `services/maths.py` | Works out a typed sum without running code |
 | `services/former.py` | Brings over what was saved under the old name |
 | `bundle.py` | Combines several clips into one paste |

@@ -5,7 +5,7 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QBuffer, QEvent, QIODevice, QSettings, Qt
+from PySide6.QtCore import QBuffer, QEvent, QIODevice, QMimeData, QSettings, Qt, QUrl
 from PySide6.QtGui import QColor, QImage, QKeyEvent
 from PySide6.QtWidgets import QApplication
 
@@ -18,6 +18,7 @@ from services.shortcuts import ACTIONS, parse, spell
 from ui.ink import QUIET, WHITE, look
 from ui.material import CardGlass, Glass, cover_colors
 from ui.physics import clock
+from utilities import Shelf
 
 
 def secret(raw, decrypt=False):
@@ -247,6 +248,14 @@ class Daily(unittest.TestCase):
         self.assertEqual(pacecrest.key.keys["note"], "")
         self.assertEqual(pacecrest.door.keys, "Ctrl Shift J")
         self.assertEqual(box.text(), "Off")
+
+        data, file = QMimeData(), self.folder / "photo.png"
+        file.write_bytes(b"x")
+        data.setUrls([QUrl.fromLocalFile(str(file))])
+        pacecrest.dropped(data)         # On the Shelf that people see, not in the list of Documents.
+        clock.settle()
+        self.assertTrue(pacecrest.shelf.isVisibleTo(pacecrest))
+        self.assertEqual((pacecrest.shelf.count(), pacecrest.documents.findChild(Shelf).count()), (1, 0))
 
         pacecrest.tell("Battery low \u2022 9%", "low", 2)
         self.assertEqual(pacecrest.status.text(), "Battery low \u2022 9%")

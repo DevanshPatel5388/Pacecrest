@@ -38,9 +38,27 @@ jobs:
           New-Item -ItemType Directory -Force voice | Out-Null
           Copy-Item speech/build/bin/Release/whisper-cli.exe voice
           Remove-Item -Recurse -Force speech
+      - name: Get the model engine of llama.cpp b12939
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest https://github.com/ggml-org/llama.cpp/releases/download/b12939/llama-b12939-bin-win-vulkan-x64.zip -OutFile llama.zip
+          if ((Get-FileHash llama.zip -Algorithm SHA256).Hash -ne 'c12b1deb323c3ec7158d6c16184fcd701b7da2ec5ad1c7d929c50931d3c14edf') { throw 'The model engine is not the expected file' }
+          Expand-Archive llama.zip llama
+          $server = Get-ChildItem llama -Recurse -Filter llama-server.exe | Select-Object -First 1
+          New-Item -ItemType Directory -Force llm | Out-Null
+          Copy-Item (Join-Path $server.DirectoryName '*.dll') llm
+          Copy-Item $server.FullName llm
+          Get-ChildItem llama -Recurse -Filter 'LICENSE*' | Copy-Item -Destination llm
+          # The C++ runtime of Microsoft, which a PC may not have.
+          foreach ($name in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Copy-Item "$env:WINDIR\System32\$name" llm }
       - name: Build per-user installer
         shell: cmd
         run: call Build-Pacecrest.cmd
+      - name: Ask the smallest Qwen a question with the built program
+        timeout-minutes: 15
+        shell: cmd
+        run: .build\Scripts\python.exe tools\check_local.py dist\Pacecrest\_internal\llm
       - name: Install LibreOffice, to check real conversions
         continue-on-error: true
         timeout-minutes: 10

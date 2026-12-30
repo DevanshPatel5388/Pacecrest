@@ -23,6 +23,7 @@ from quick import quick_actions
 from services import again, backup
 from services.agenda import Agenda
 from services.assistant import Assistant
+from services.local import Engine
 from services.camera import Camera
 from services.convert import OFFICE, PDF, Converter, fits
 from services.countdown import asked, spell
@@ -164,7 +165,9 @@ class Pacecrest(QWidget):
         self.places.changed.connect(lambda: self.status.setText(""))
         self.today.said.connect(self.status.setText)
         self.today.tasks.add.clicked.connect(self.tasks.add)
-        self.assistant = Assistant(folder / "assistant.dat" if self.windows else None, protect, self)
+        self.engine = Engine(folder / "models" if self.windows else None, parent=self)
+        self.assistant = Assistant(folder / "assistant.dat" if self.windows else None, protect, self, self.engine)
+        QApplication.instance().aboutToQuit.connect(self.engine.stop)
         self.assistant.failed.connect(self.status.setText)
         self.ask, self.translate = AskPage(self.assistant), TranslatePage(self.assistant)
         for page, name in ((self.ask, "Ask"), (self.translate, "Translate")):

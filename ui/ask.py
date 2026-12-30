@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QPl
 
 from services.assistant import SERVICES, claude_link, has_claude
 from services.chatgpt import USAGE
+from services.local import MODELS, memory, suggest
 from ui.elements import Button, Choice, IconButton, Switch
 from ui.ink import LINK, QUIET, RED, dress, look
 from ui.material import tile
@@ -112,6 +113,7 @@ class LinkRow(QWidget):
             up.clicked.connect(lambda: assistant.raise_link(at))
             line.addWidget(up)
         drop = IconButton("trash", "Sign out of ChatGPT" if link.kind == "chatgpt" else
+                          "Take Qwen off the list. The downloaded models stay." if link.kind == "qwen" else
                           f"Remove {link.service.name} and forget its key", 26, 13)
         drop.clicked.connect(lambda: assistant.remove(at))
         line.addWidget(drop)
@@ -207,6 +209,21 @@ class ConnectForm(QWidget):
         row.addWidget(self.service, 1)
         row.addWidget(self.get)
         column.addLayout(row)
+        self.ram = memory()
+        row = QHBoxLayout()
+        row.setSpacing(7)
+        self.pick = Choice()
+        self.pick.setAccessibleName("Qwen model")
+        for name, model in MODELS.items():
+            self.pick.addItem(f"{name}  \u2022  {model.gigabytes}" + ("  \u2022  best for this PC"
+                                                                    if name == suggest(self.ram) else ""), name)
+        self.pick.setCurrentIndex(list(MODELS).index(suggest(self.ram)))
+        self.pick.currentIndexChanged.connect(self.explain)
+        self.bin = IconButton("trash", "Delete this model from the disk", 28, 13)
+        self.bin.clicked.connect(lambda: assistant.delete_local(self.pick.currentData()))
+        row.addWidget(self.pick, 1)
+        row.addWidget(self.bin)
+        column.addLayout(row)
         self.base = QLineEdit()
         self.base.setPlaceholderText("https://api.example.com/v1")
         self.base.setAccessibleName("Address of the service")
@@ -220,7 +237,7 @@ class ConnectForm(QWidget):
         row.setSpacing(9)
         self.go = Button("Connect")
         self.go.setObjectName("primary")
-        self.go.clicked.connect(lambda: assistant.cancel() if self.signing else self.join())
+        self.go.clicked.connect(self.press)
         self.signing = False            # The browser is open for a sign-in.
         self.say = QLabel()
         self.say.setWordWrap(True)
@@ -228,7 +245,7 @@ class ConnectForm(QWidget):
         row.addWidget(self.say, 1)
         column.addLayout(row)
         self.note = QLabel()
-        safe = QLabel("Pacecrest sends only what you ask or translate, straight to the service that answers. Your keys and "
+        self.safe = safe = QLabel("Pacecrest sends only what you ask or translate, straight to the service that answers. Your keys and "
                       "sign-in are saved encrypted on this PC. Conversations are not saved.")
         for label in (self.note, safe):
             label.setWordWrap(True)
@@ -245,6 +262,8 @@ class ConnectForm(QWidget):
         row.addWidget(self.claude)
         row.addStretch()
         column.addLayout(row)
+        if assistant.engine:
+            assistant.engine.progress.connect(self.downloading)
         assistant.checked.connect(self.heard)
         assistant.tested.connect(self.result)
         assistant.changed.connect(self.refresh)
@@ -256,7 +275,9 @@ class ConnectForm(QWidget):
 
     def explain(self):
         service, own = self.chosen(), self.service.currentData() == "own"
-        self.note.setText(service.note)
+        here = self.service.currentData() == "qwen"
+        self.note.setText(self.about() if here else service.note)
+        self.pick.setVisible(here)
         self.base.setVisible(own)
         self.key.setVisible(bool(service.keys))
         self.get.setVisible(bool(service.keys) and not own)
@@ -265,10 +286,54 @@ class ConnectForm(QWidget):
         self.say.clear()
         self.name_go()
 
+    def about(self):
+        """What the chosen Qwen model is good for, and whether this PC can carry it."""
+        model = MODELS[self.pick.currentData()]
+        text = f"{model.use} Needs {model.ram} GB of memory"
+        text += f", this PC has {self.ram} GB." if self.ram else "."
+        if self.ram and self.ram < model.ram:
+            text += " It may be very slow or fail to start."
+        return text + " Private and offline once downloaded."
+
     def name_go(self):
+        here, engine = self.service.currentData() == "qwen", self.assistant.engine
+        self.safe.setVisible(not here)          # Qwen sends nothing, and the space is needed.
+        self.show_other()
+        have = here and engine is not None and engine.has(self.pick.currentData())
+        self.bin.setVisible(have)
         self.go.setText("Cancel" if self.signing else
+                        ("Pause" if engine and engine.loading else "Use it" if have else "Download") if here else
                         "Continue with ChatGPT" if self.service.currentData() == "chatgpt" else "Connect")
+        self.go.setEnabled(not here or bool(engine and engine.there))
+        if here and not (engine and engine.there):
+            self.say.setText("This copy of Pacecrest has no engine for models.")
         self.service.setEnabled(not self.signing)
+
+    def press(self):
+        engine = self.assistant.engine
+        if self.signing:
+            self.assistant.cancel()
+        elif self.service.currentData() != "qwen":
+            self.join()
+        elif engine.loading:
+            engine.cancel()
+        elif engine.has(self.pick.currentData()):
+            self.assistant.use_local(self.pick.currentData())
+            self.done.emit()
+        else:
+            engine.download(self.pick.currentData())
+            self.say.setText("Starting the download\u2026")
+            self.name_go()
+
+    def downloading(self, name, percent, trouble):
+        if percent == 100:
+            self.assistant.use_local(name)
+        self.name_go()
+        self.say.setText(trouble or (f"{name} is ready" if percent == 100 else f"Downloading {name}: {percent}%"))
+
+    def offline(self):
+        """Show the models for this PC."""
+        self.service.setCurrentIndex(self.service.findData("qwen"))
 
     def use_claude(self):
         """Ask through the Claude app, without a connection."""
@@ -287,12 +352,13 @@ class ConnectForm(QWidget):
         for i, link in enumerate(self.assistant.links):
             self.room.addWidget(LinkRow(self, i, link))
         if not self.assistant.links:
-            hint = QLabel("None yet. Add one on the right.\n\nWith ChatGPT Plus or Pro, sign in and you are done. Google Gemini, Groq, OpenRouter, Mistral and Cerebras can be used "
+            hint = QLabel("None yet. Add one on the right.\n\nQwen runs on this PC, free and offline. With ChatGPT Plus or Pro, sign in and you are done. Google Gemini, Groq, OpenRouter, Mistral and Cerebras can be used "
                           "for free. Add two or more, and the next one answers when one is busy or has reached its limit.")
             hint.setWordWrap(True)
             hint.setObjectName("hint")
             self.room.addWidget(hint)
         self.room.addStretch()
+        self.name_go()
         for part in (self.test, self.next):
             part.setVisible(self.assistant.ready)
         self.back.setVisible(self.assistant.helps)
@@ -300,9 +366,13 @@ class ConnectForm(QWidget):
         self.claude.setText("Use the Claude app" if here else "Get the Claude app")
         self.other.setText("No key? Ask through the Claude app. A free account is enough. Your question opens there, "
                            "you press Enter, and the answer appears there.")
-        for part in (self.claude, self.other):
-            part.setVisible(not self.assistant.helps)
+        self.show_other()
         self.next.setChecked(self.assistant.pass_on)
+
+    def show_other(self):
+        """Offer the Claude app while no AI helps yet and the models for this PC are not being chosen."""
+        for part in (self.claude, self.other):
+            part.setVisible(not self.assistant.helps and self.service.currentData() != "qwen")
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -456,6 +526,7 @@ class AskPage(QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         self.show_claude()
+        self.assistant.warm()
         if self.window().isActiveWindow() and self.stack.currentIndex() == 0:
             self.box.setFocus()
 
@@ -565,7 +636,8 @@ class AskPage(QWidget):
                 text = html.escape(m["shown"]).replace("\n", "<br>")
                 parts.append(f'<p style="color:{LINK.name()};font-weight:600;margin-top:12px;margin-bottom:2px;">{text}</p>')
             else:
-                parts.append(as_html(m["content"]) if m["content"] else f'<p style="color:{QUIET.name()};">Thinking\u2026</p>')
+                wait = "Starting Qwen on this PC\u2026" if self.assistant.starting() else "Thinking\u2026"
+                parts.append(as_html(m["content"]) if m["content"] else f'<p style="color:{QUIET.name()};">{wait}</p>')
         if self.news:
             parts.append(f'<p style="color:{QUIET.name()};font-size:12px;">{html.escape(self.news)}</p>')
         if self.trouble:

@@ -19,7 +19,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 from PySide6.QtCore import QIODevice, QObject, QSaveFile, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 
-from services import chatgpt
+from services import chatgpt, local as qwen
 from services.wire import Stay, Trouble
 
 LONGEST = 200_000       # characters kept of one answer
@@ -45,6 +45,9 @@ class Service:
 
 
 SERVICES = {
+    "qwen": Service("Qwen on this PC (offline)", "", "",
+                    "Free, private and works without the internet. Download a model once. Nothing you ask leaves "
+                    "this PC."),
     "chatgpt": Service("ChatGPT", chatgpt.RESOURCE, "",
                        "For ChatGPT Plus and Pro. You sign in on OpenAI's page, without a key. Questions then count toward "
                        "your ChatGPT plan, and you can set a limit for Pacecrest in ChatGPT."),
@@ -156,8 +159,9 @@ def call(service, path, key, body=None, timeout=60, form=None):
             raise chatgpt.trouble_for(chatgpt.code_of(error), error.code) from None
         raise explain(service, error) from None
     except (URLError, OSError):
-        raise Trouble(f"{service.name.removesuffix(' on this PC')} is not running on this PC" if here
-                      else f"{service.name} did not answer. Check your internet connection.", "busy") from None
+        if here:
+            raise Trouble(f"{service.name.removesuffix(' on this PC')} is not running on this PC", "busy") from None
+        raise Trouble(f"{service.name} did not answer. Check your internet connection.", "offline") from None
 
 
 def explain(service, error):
@@ -210,6 +214,13 @@ def usable(kind, names):
     else:
         good = [n for n in names if n == "chat-latest"]
     return good[:1] + [n for n in names if n not in good[:1]]
+
+
+def quick(link, model):
+    """@return what to send along so that a cloud model thinks less and answers sooner."""
+    if link.kind == "gemini" and model.startswith("gemini-") or link.kind in ("groq", "cerebras") and "gpt-oss" in model:
+        return dict(reasoning_effort="low")
+    return {}
 
 
 def spares(link):
@@ -307,8 +318,9 @@ class Assistant(QObject):
     renewed = Signal(object, object)    # id of a link, its models of today
     browse = Signal(str)                # an address to open, sent from the background
 
-    def __init__(self, path=None, protect=None, parent=None):
+    def __init__(self, path=None, protect=None, parent=None, engine=None):
         super().__init__(parent)
+        self.engine = engine            # Runs Qwen on this PC, or None.
         self.path, self.protect = path, protect
         self.links = []
         self.pass_on = True             # Let the next AI answer when one cannot.
@@ -329,6 +341,11 @@ class Assistant(QObject):
                 for row in rows:
                     link = Link(str(row["kind"]), str(row["key"]), str(row["model"]),
                                 [str(name) for name in row["models"]], str(row.get("base", "")))
+                    if link.kind == "qwen":     # Keep only what is still on the disk.
+                        link.models = engine.downloaded() if engine else []
+                        if not link.models:
+                            continue
+                        link.model = link.model if link.model in link.models else link.models[0]
                     if link.kind in SERVICES and link.model and (link.base or link.kind != "own"):
                         self.links.append(link)
                 self.pass_on = bool(data.get("pass_on", True))
@@ -421,6 +438,11 @@ class Assistant(QObject):
 
     def models_of(self, link):
         """Ask which models a link may use."""
+        if link.kind == "qwen":
+            found = self.engine.downloaded() if self.engine else []
+            if not found:
+                raise Trouble("Download a Qwen model first")
+            return found
         if link.kind != "chatgpt":
             return models(link.service, link.key, link.kind)
         with self.call_chatgpt("/models") as reply:
@@ -442,13 +464,81 @@ class Assistant(QObject):
 
     def words(self, link, model, messages, timeout=90):
         """Ask one AI. @return its answer in pieces, as they arrive."""
+        if link.kind == "qwen":
+            yield from self.words_here(model, messages)
+            return
         if link.kind == "chatgpt":
             with self.call_chatgpt("/responses", chatgpt.question(model, messages), timeout) as reply:
                 yield from chatgpt.parts(reply)
             return
-        with call(link.service, "/chat/completions", link.key,
-                  dict(model=model, messages=messages, stream=True), timeout) as reply:
+        body, more = dict(model=model, messages=messages, stream=True), quick(link, model)
+        try:
+            reply = call(link.service, "/chat/completions", link.key, {**body, **more}, timeout)
+        except Trouble as error:
+            if not more or error.why != "other":
+                raise
+            reply = call(link.service, "/chat/completions", link.key, body, timeout)
+        with reply:
             yield from pieces(reply)
+
+    def words_here(self, model, messages):
+        """Ask Qwen on this PC. A slow PC may think long before the first word."""
+        if not self.engine:
+            raise Trouble("Qwen is not set up on this PC", "other")
+        self.engine.busy += 1
+        try:
+            base, key = self.engine.ensure(model)
+            body = dict(model=model, messages=messages, stream=True, cache_prompt=True,
+                        chat_template_kwargs=dict(enable_thinking=False))
+            with call(replace(SERVICES["qwen"], base=base), "/chat/completions", key, body, 600) as reply:
+                yield from pieces(reply)
+        finally:
+            self.engine.busy -= 1
+            self.engine.last = time.time()
+
+    def use_local(self, name):
+        """Put a downloaded model in the list, or choose it there."""
+        found = self.engine.downloaded()
+        if name not in found:
+            return
+        at = next((i for i, link in enumerate(self.links) if link.kind == "qwen"), None)
+        if at is None:
+            self.links.append(Link("qwen", "", name, found))
+        else:
+            self.links[at].model, self.links[at].models = name, found
+        self.save()
+
+    def delete_local(self, name):
+        """Remove a model from the disk."""
+        if not self.engine.delete(name):
+            return
+        for link in [link for link in self.links if link.kind == "qwen"]:
+            link.models = self.engine.downloaded()
+            if not link.models:
+                self.links.remove(link)
+            elif link.model not in link.models:
+                link.model = link.models[0]
+        self.save()
+
+    def starting(self):
+        """@return whether the first AI is Qwen and still has to load."""
+        return bool(self.links) and self.links[0].kind == "qwen" and bool(self.engine) \
+            and not self.engine.running(self.links[0].model)
+
+    def warm(self):
+        """Load Qwen before the question is typed, when it is the one that will be asked."""
+        plan = self.plan()
+        if not plan or plan[0][0].kind != "qwen" or not self.engine or not self.engine.there:
+            return
+        model = plan[0][1]
+
+        def run():
+            try:
+                self.engine.ensure(model)
+            except Exception:
+                pass                    # The question will say what is wrong.
+        if not self.engine.running(model):
+            threading.Thread(target=run, daemon=True).start()
 
     def take(self, link, trouble):
         """Keep a link that works. A new key for a known service takes the place of the old one."""
@@ -548,10 +638,22 @@ class Assistant(QObject):
 
     def plan(self):
         """@return the (link, model) pairs to ask, in order. Those that rest come last."""
-        links = [replace(link) for link in (self.links if self.pass_on else self.links[:1])]
+        chosen = self.links if self.pass_on else self.links[:1]
+        if chosen and chosen[0].kind == "qwen":
+            chosen = chosen[:1]         # What was meant to stay on this PC is not passed on.
+        here = next((link for link in self.links if link.kind == "qwen"), None)
+        if here and not qwen.online():
+            chosen = [here, *[link for link in chosen if link is not here]]
+        links = [replace(link) for link in chosen]
         pairs = [(link, model) for link in links for model in [link.model, *spares(link)]]
         now = time.time()
         return sorted(pairs, key=lambda pair: self.resting.get((pair[0].id, pair[1]), 0) > now)
+
+    def reason(self, link, model, tried):
+        """@return why this AI answers, empty when it is the one the person chose."""
+        if not tried and link.kind == "qwen" and self.links and self.links[0].kind != "qwen" and not qwen.online():
+            return f"You are offline. {model} on this PC answers."
+        return self.why(link, model, tried)
 
     def ask(self, messages):
         """Send a conversation. @return the number that part and ended carry."""
@@ -568,7 +670,7 @@ class Assistant(QObject):
                     continue
                 for again in (True, False):
                     try:
-                        why = "" if (link.id, model) == first else self.why(link, model, tried)
+                        why = "" if (link.id, model) == first else self.reason(link, model, tried)
                         self.stream(number, link, model, messages, why)
                         self.tell(self.ended, number, "")
                         return
@@ -584,7 +686,7 @@ class Assistant(QObject):
                     self.resting[(link.id, model)] = time.time() + (trouble.wait or REST)
                     if link.kind not in PER_MODEL:
                         out[link.id] = trouble
-                elif trouble.why == "key":
+                elif trouble.why in ("key", "offline"):
                     out[link.id] = trouble
                 elif trouble.why == "model":
                     try:
@@ -634,7 +736,7 @@ class Assistant(QObject):
         if len(last) == 1:
             trouble = next(iter(last.values()))
             text = str(trouble).rstrip(".") + "."
-            if trouble.why in ("busy", "limit") and len(self.links) == 1:
+            if trouble.why in ("busy", "limit", "offline") and len(self.links) == 1:
                 text += " Add another AI under Connections, and it answers when this one cannot."
             return text
         return "None of your AIs could answer. " + " ".join(str(trouble).split(". ")[0].rstrip(".") + "."

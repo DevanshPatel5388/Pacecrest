@@ -21,6 +21,10 @@ The Qt Multimedia module includes FFmpeg libraries under the GNU Lesser General 
 
 `_internal\voice\whisper-cli.exe` is built from whisper.cpp 1.9.2 with ggml, copyright The ggml authors, under the MIT License (`licenses/whisper.cpp-MIT.txt`). Source: https://github.com/ggml-org/whisper.cpp
 
+`_internal\llm` holds llama-server from llama.cpp b12939 with ggml, copyright The ggml authors, under the MIT License (`licenses/llama.cpp-MIT.txt`), with the libraries of its release. Source: https://github.com/ggml-org/llama.cpp
+
+The Qwen3.5 models are not part of the installer. A person may download them from Hugging Face (GGUF files by Unsloth). Qwen3.5 is by the Qwen team of Alibaba, under the Apache License 2.0.
+
 The speech model is not part of Pacecrest. When you choose to download it, it comes from https://huggingface.co/ggerganov/whisper.cpp. It is OpenAI's Whisper "base" model in the format of whisper.cpp, under the MIT License.
 
 ## GeoNames (the list of cities)

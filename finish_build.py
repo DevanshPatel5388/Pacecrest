@@ -44,6 +44,12 @@ def finish(target: Path) -> None:
         print("speech reader:", ran.returncode, reader.stat().st_size)
         if b"--language" not in ran.stdout + ran.stderr:
             raise SystemExit("The speech reader does not run")
+    if Path("llm/llama-server.exe").exists():
+        server = target / "_internal" / "llm" / "llama-server.exe"
+        ran = subprocess.run([str(server), "--version"], capture_output=True, timeout=60)
+        print("model engine:", ran.returncode, (ran.stdout + ran.stderr).decode(errors="replace").strip())
+        if ran.returncode:
+            raise SystemExit("The model engine does not run")
     with tempfile.TemporaryDirectory() as folder:
         report = Path(folder) / "report.txt"
         subprocess.run([str(target / "Pacecrest.exe"), "--self-check", str(report)], timeout=180)

@@ -3,6 +3,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedLayout, QVBoxLayout, QWidget
 
+from services.local import memory, suggest
 from ui.elements import BLUE, PAPER, Button, Switch, font
 from ui.icons import icon
 from ui.ink import veil
@@ -169,6 +170,13 @@ class Dots(QWidget):
             x += wide + 7
 
 
+def offline_note():
+    """Say which model suits this PC, before anything is downloaded."""
+    ram = memory()
+    fits = f"This PC has {ram} GB, so {suggest(ram)} suits it. " if ram else ""
+    return f"Ask offline with Qwen, or use your own AI. {fits}Under 8 GB, pick 0.8B or 2B. 9B needs 16 GB."
+
+
 class WelcomePage(QWidget):
     """Says what matters in a minute. Nothing here is needed to use Pacecrest."""
     done = Signal(str)          # the page to open next
@@ -234,7 +242,7 @@ class WelcomePage(QWidget):
             column.addWidget(box)
             column.addWidget(self.hint(note))
         for name, note, page_name in (("Add a city", "Weather and world clocks. The place of the city for the weather goes to open-meteo.com.", "Today"),
-                                      ("Connect an AI", "Ask and translate, with your own free or paid key, or on your PC.", "Ask")):
+                                      ("Set up AI", offline_note(), "Ask")):
             line = QHBoxLayout()
             line.setSpacing(12)
             button = Button(name)

@@ -1,7 +1,8 @@
 """Cities for the Today page: the weather of one, the time in a few others.
 
-Nothing is asked until the person adds a city. The search goes to Open-Meteo's place
-finder, and the forecast to Open-Meteo with the coordinates of that city.
+Cities are found in a list that is part of Pacecrest. Only when the person asks to look
+online, the name goes to Open-Meteo's place finder. The forecast comes from Open-Meteo,
+which gets the coordinates of the city for the weather. Clocks need no internet.
 """
 import json
 import threading
@@ -12,6 +13,8 @@ from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 from PySide6.QtCore import QIODevice, QLocale, QObject, QSaveFile, Signal
+
+from services.cities import City
 
 FIND = "https://geocoding-api.open-meteo.com/v1/search?"
 FORECAST = "https://api.open-meteo.com/v1/forecast?"
@@ -33,14 +36,17 @@ def get(url):
 
 
 def find(text, ask=get):
-    """@return {name, lat, lon, zone} of the best match, or None."""
-    rows = ask(FIND + urlencode({"name": text, "count": 1})).get("results") or []
-    if not rows:
-        return None
-    row = rows[0]
-    ZoneInfo(row["timezone"])   # Refuse a place whose time cannot be shown.
-    return dict(name=str(row["name"])[:40], lat=float(row["latitude"]), lon=float(row["longitude"]),
-                zone=row["timezone"])
+    """Ask Open-Meteo for places that are not in the list of Pacecrest. @return up to five cities."""
+    found = []
+    for row in ask(FIND + urlencode({"name": text, "count": 5})).get("results") or []:
+        try:
+            ZoneInfo(row["timezone"])   # Leave out a place whose time cannot be shown.
+            where = ", ".join(str(row[part])[:40] for part in ("admin1", "country") if row.get(part))
+            found.append(City(str(row["name"])[:40], where, float(row["latitude"]), float(row["longitude"]),
+                              row["timezone"], int(row.get("population") or 0)))
+        except (KeyError, ValueError, TypeError, OSError):
+            continue
+    return found
 
 
 def forecast(city, warm, ask=get):
@@ -59,7 +65,7 @@ class Places(QObject):
     """Remembers the cities, encrypted for this Windows user, and keeps the weather fresh."""
     changed = Signal()
     failed = Signal(str)
-    located = Signal(str, object)   # "weather" or "clock", city
+    found = Signal(str, object)     # what was looked for online, a list of City, or None without an answer
     reported = Signal(object, object)
 
     def __init__(self, path=None, protect=None, parent=None):
@@ -68,7 +74,6 @@ class Places(QObject):
         self.home, self.clocks, self.report = None, [], None
         self.asked = None
         self.warm = QLocale.system().measurementSystem() == QLocale.ImperialUSSystem
-        self.located.connect(self.keep)
         self.reported.connect(self.take)
         if path and path.exists():
             try:
@@ -105,16 +110,19 @@ class Places(QObject):
                     pass
         threading.Thread(target=run, daemon=True).start()
 
-    def look_for(self, text, use):
-        """@param use "weather" or "clock"."""
-        text = text.strip()[:80]
-        if text:
-            self.background(lambda: self.located.emit(use, find(text)))
+    def look_online(self, text):
+        """The answer comes with found."""
+        def work():
+            try:
+                rows = find(text)
+            except Exception:       # Replies come from outside.
+                rows = None
+            self.found.emit(text, rows)
+        self.background(work)
 
     def keep(self, use, city):
-        if not city:
-            self.failed.emit("No city with that name was found")
-        elif use == "weather":
+        """@param use "weather" or "clock". @param city {name, lat, lon, zone}."""
+        if use == "weather":
             self.home, self.report, self.asked = city, None, None
             self.save()
             self.refresh()

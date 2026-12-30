@@ -7,6 +7,7 @@ from weakref import WeakKeyDictionary
 
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QColor
+from shiboken6 import isValid
 
 PAPER = "#ffffff"       # always white: on the black closed notch, and on coloured buttons
 MIST = "#c6cad6"        # always light grey, for the closed notch
@@ -49,7 +50,10 @@ class Look(QObject):
         for shade, kinds in INKS:
             shade.setRgb(QColor(kinds[light + 2 * strong]).rgb())
         for widget in list(self.dressed):
-            self.wear(widget)
+            if isValid(widget):
+                self.wear(widget)
+            else:                       # Its window is closed, but something still remembers it.
+                del self.dressed[widget]
         self.changed.emit()
 
     def wear(self, widget):

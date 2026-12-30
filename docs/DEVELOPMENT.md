@@ -11,9 +11,9 @@ To see errors, run `.venv\Scripts\python.exe pacecrest.py`.
 
 - `python -m unittest -v` runs the unit tests. Those that use windows run on offscreen Qt and leave the real clipboard alone.
 - `windows_check.py` walks through the app on a real Windows desktop: notch, clipboard, to-do list, focus mode in Edge, Chrome and Firefox, and quick launch. It changes the clipboard, minimizes windows and closes browsers, so use it only on a build server.
-- `installer_check.ps1` installs the new setup over an old Vela. It is for the build server too.
+- `installer_check.ps1` installs the new setup over a program with the old name. It is for the build server too.
 
-Check by hand: real players, the camera, sleep and lock, several displays, scaling above 100%, and pasting images into Word and mail, battery messages on a laptop, Bluetooth headphones that connect and leave, answers with real AI keys, and the phone link with a real iPhone and Android phone, including the firewall question of Windows.
+Check by hand: real players, the camera, sleep and lock, several displays, scaling above 100%, and pasting images into Word and mail, battery messages on a laptop, Bluetooth headphones that connect and leave, answers with real AI keys, a real microphone, and the phone link with a real iPhone and Android phone, including the firewall question of Windows.
 
 ## Build the installer
 
@@ -58,6 +58,8 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `services/launch.py`, `ui/launch.py` | Quick launch sites |
 | `services/lyrics.py`, `ui/lyrics.py` | Finds synced lyrics and follows the song |
 | `services/places.py`, `ui/today.py` | Weather and world clocks, and the Today page |
+| `services/cities.py`, `ui/cities.py`, `assets/cities.json.gz` | The city search with its list. `tools/make_cities.py` renews the list |
+| `services/voice.py`, `ui/voice.py` | The microphone, and who writes down the words. The build server makes `voice\whisper-cli.exe` from the source of whisper.cpp |
 | `services/assistant.py`, `ui/ask.py` | The AI connections, who takes over from whom, and the Ask and Translate pages. A new service needs one entry in `SERVICES` |
 | `services/phone.py`, `ui/phone.py`, `ui/qr.py`, `assets/phone.html` | The link with a phone: the server, its page on the PC, and the page the phone sees |
 | `services/convert.py`, `convert.ps1`, `ui/documents.py` | Conversion with Office or LibreOffice, and the Documents page |

@@ -4,11 +4,12 @@ from zoneinfo import ZoneInfo
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPen
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from services.moments import clock_text
 from services.places import sky
 from services.todo import spell
+from ui.cities import CityFinder
 from ui.elements import BLUE, GREEN, QUIET, WHITE, Button, Element, IconButton, font
 from ui.icons import icon
 from ui.material import tile
@@ -62,7 +63,7 @@ class WeatherCard(Card):
         home, report = self.places.home, self.places.report
         p = self.start()
         if not report:
-            text = "Asking for the weather\u2026" if home else "Type a city below, then choose Weather"
+            text = "Asking for the weather\u2026" if home else "Search a city below"
             self.words(p, QRectF(16, 40, self.width() - 32, 100), text, 13, QUIET)
             return
         shape, name = sky(report["code"])
@@ -117,7 +118,7 @@ class ClockCard(Card):
     def paintEvent(self, event):
         p = self.start()
         if not self.places.clocks:
-            self.words(p, QRectF(16, 40, self.width() - 32, 100), "Add a city below", 13, QUIET)
+            self.words(p, QRectF(16, 40, self.width() - 32, 100), "Search a city below", 13, QUIET)
         here = datetime.now().astimezone()
         for i, city in enumerate(self.places.clocks):
             there = here.astimezone(ZoneInfo(city["zone"]))
@@ -194,29 +195,36 @@ class TodayPage(QWidget):
         column.addLayout(cards, 1)
         line = QHBoxLayout()
         line.setSpacing(7)
-        self.city = QLineEdit()
-        self.city.setPlaceholderText("Add a city, such as Toronto")
-        self.city.setToolTip("The city goes to open-meteo.com. Nothing is sent until you add one.")
+        self.finder = CityFinder(self)
+        self.city = self.finder.box
         line.addWidget(self.city, 1)
         for name, use in (("Weather", "weather"), ("World clock", "clock")):
             button = Button(name)
-            button.clicked.connect(lambda checked=False, u=use: self.look_for(u))
+            button.setToolTip("Show the marked city here")
+            button.setFocusPolicy(Qt.NoFocus)       # The list stays open while this is clicked.
+            button.clicked.connect(lambda checked=False, u=use: self.finder.use(u))
             line.addWidget(button)
-        self.city.returnPressed.connect(lambda: self.look_for("clock" if places.home else "weather"))
         credit = QLabel("Weather data by Open-Meteo.com")
         credit.setObjectName("hint")
         line.addWidget(credit)
         column.addLayout(line)
-        places.located.connect(lambda use, city: self.city.clear() if city else None)
+        self.finder.picked.connect(self.add_city)
+        self.finder.online.connect(places.look_online)
+        places.found.connect(self.finder.came)
         self.beat = QTimer(self)
         self.beat.timeout.connect(self.clocks.update)
 
-    def look_for(self, use):
-        if self.city.text().strip():
-            self.said.emit("Looking for the city\u2026")
-            self.places.look_for(self.city.text(), use)
-        else:
-            self.city.setFocus()
+    def add_city(self, city, use):
+        """@param use "weather", "clock", or "" for the card that is still empty, else a clock."""
+        use = use or ("clock" if self.places.home else "weather")
+        before = len(self.places.clocks)
+        self.places.keep(use, city.saved())
+        if use == "weather" or len(self.places.clocks) > before:
+            self.said.emit(f"{city.name} added to {'Weather' if use == 'weather' else 'World clock'}")
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.finder.close_list()
 
     def showEvent(self, event):
         super().showEvent(event)

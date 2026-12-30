@@ -437,7 +437,7 @@ def check_online(pacecrest):
     except Exception as error:
         print("online lyrics failed:", repr(error))
     try:
-        city = find("Toronto")
+        city = find("Toronto")[0].saved()
         report = forecast(city, False)
         print("online weather:", city["name"], city["zone"], report["now"], sky(report["code"])[1], len(report["days"]))
         pacecrest.places.path = None

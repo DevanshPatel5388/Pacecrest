@@ -233,7 +233,7 @@ class WelcomePage(QWidget):
                           (self.updates, "Asks GitHub once a day. Nothing is installed without you.")):
             column.addWidget(box)
             column.addWidget(self.hint(note))
-        for name, note, page_name in (("Add a city", "Weather and world clocks. The name of the city goes to open-meteo.com.", "Today"),
+        for name, note, page_name in (("Add a city", "Weather and world clocks. The place of the city for the weather goes to open-meteo.com.", "Today"),
                                       ("Connect an AI", "Ask and translate, with your own free or paid key, or on your PC.", "Ask")):
             line = QHBoxLayout()
             line.setSpacing(12)

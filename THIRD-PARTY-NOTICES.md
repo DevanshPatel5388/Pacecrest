@@ -23,6 +23,10 @@ The Qt Multimedia module includes FFmpeg libraries under the GNU Lesser General 
 
 The speech model is not part of Pacecrest. When you choose to download it, it comes from https://huggingface.co/ggerganov/whisper.cpp. It is OpenAI's Whisper "base" model in the format of whisper.cpp, under the MIT License.
 
+## GeoNames (the list of cities)
+
+`assets/cities.json.gz` holds places with 15,000 people and more from GeoNames, https://www.geonames.org, under the Creative Commons Attribution 4.0 License, https://creativecommons.org/licenses/by/4.0/. It was made from the package geonamescache 3.0.2 (MIT). Pacecrest keeps the names, regions, coordinates, time zones and numbers of people, and leaves out the rest.
+
 ## Python packages
 
 | Package | License | Source |

@@ -48,7 +48,7 @@ jobs:
       - name: Open the real app and take pictures
         shell: cmd
         run: .build\Scripts\python.exe windows_check.py
-      - name: Install over the old Vela
+      - name: Install over the program with the old name
         shell: pwsh
         run: ./installer_check.ps1
       - uses: actions/upload-artifact@v4

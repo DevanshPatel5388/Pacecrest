@@ -163,9 +163,12 @@ class PlacesTest(unittest.TestCase):
     def test_city_and_forecast(self):
         asked = []
         row = {"name": "Toronto", "latitude": 43.7, "longitude": -79.4, "timezone": "America/Toronto"}
-        city = find("toronto", lambda url: asked.append(url) or {"results": [row]})
+        broken = dict(row, timezone="Nowhere/Land")
+        rows = find("toronto", lambda url: asked.append(url) or {"results": [broken, dict(row, admin1="Ontario", country="Canada")]})
+        self.assertEqual([(city.name, city.where) for city in rows], [("Toronto", "Ontario, Canada")])
+        city = rows[0].saved()
         self.assertEqual(city["zone"], "America/Toronto")
-        self.assertIsNone(find("nowhere", lambda url: {}))
+        self.assertEqual(find("nowhere", lambda url: {}), [])
         reply = {"current": {"temperature_2m": -2.6, "weather_code": 71},
                  "daily": {"time": ["2026-12-29"], "weather_code": [3], "temperature_2m_max": [0.4],
                            "temperature_2m_min": [-6.2]}}

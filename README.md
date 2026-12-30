@@ -55,6 +55,7 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 | **Phone link:** files, photos and text, both ways, no app | **Several AIs** that take over from each other |
 | **Event reminders** with a button to join the meeting | **Quick timers:** type `10 min` in the search |
 | **Quick notes** with one shortcut | **Battery and Bluetooth** at a glance |
+| **Speak** questions, translations and notes | **City search** that forgives wrong spelling |
 | **Dark or light glass** that takes the colours of the album cover | **Backup** with a password, to move to another PC |
 
 ### Home
@@ -127,6 +128,8 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
   - **My connected AI:** Groq, Gemini, Mistral or OpenAI. More accurate, above all in other languages. Your voice is sent to that service.
 - Pacecrest listens only after you click, and stops when you click again or close the notch. Recordings are not kept.
 
+<img src="docs/voice-settings.png" alt="The Voice settings, with the choice of who writes down what you say, the language and a download button" width="860">
+
 ### Dark, light and in between
 
 <img src="docs/light.png" alt="The Home page in the light look, tinted by the album cover" width="860">
@@ -141,13 +144,19 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 
 - **Weather:** now and the next five days for a city you choose.
 - **World clock:** the time in up to four cities.
+- **Find a city as you type.** A list opens with the best matches, their region and their time. Choose **Weather** or **Clock** beside a city, or use <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>Enter</kbd>.
+- **Wrong spelling is fine:** "Tornto" finds Toronto and "Ahemdabad" finds Ahmedabad. Older names and other scripts work too, such as Bombay or मुंबई. Add a country or region to be exact: `London, Canada`.
+- The list has 34,000 cities and is part of Pacecrest, so typing sends nothing. For a smaller place, choose **Search online**.
+
+<img src="docs/cities.png" alt="The Today page while a misspelled city is typed, with a list that offers Ahmedabad for the weather or the clock" width="860">
+
 - **To-do today:** how much of your plan is done, and what comes next.
 
 ### Ask an AI
 
 <img src="docs/ask.png" alt="The Ask page with a short conversation and buttons to summarize or fix copied text" width="860">
 
-- Ask a question and watch the answer appear. The search can send a question too.
+- Ask a question, typed or spoken, and watch the answer appear. The search can send a question too.
 - Copy text anywhere, then choose **Summarize**, **Fix writing**, **Draft a reply** or **Explain**.
 - **Many AIs, your choice:** Google Gemini, Groq, OpenRouter, Mistral, Cerebras, OpenAI, Claude, DeepSeek, xAI Grok, any other service that speaks the OpenAI chat format, or Ollama and LM Studio on your own PC. The first five can be used for free, within daily limits. Pacecrest has no AI of its own, so online services need your own key.
 - **It keeps going:** add several AIs and put them in order. When one is overloaded, has reached its limit or refuses its key, the next one answers, and a line tells you which. You can turn this off.
@@ -161,7 +170,7 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 
 <img src="docs/translate.png" alt="The Translate page with French on the left and English on the right" width="860">
 
-Type or paste up to 5,000 characters and press <kbd>Enter</kbd>. It finds the language by itself. **Swap** translates the result back. Translate uses the AI you connected on the Ask page.
+Type or paste up to 5,000 characters and press <kbd>Enter</kbd>, or click the microphone and speak. It finds the language by itself. **Swap** translates the result back. Translate uses the AI you connected on the Ask page.
 
 ### A to-do list on your desktop
 
@@ -225,7 +234,10 @@ Move photos, videos, files, text and links between your PC and an iPhone or Andr
 3. Send photos or files from the phone, or drop files on the notch and save them on the phone. Text from the phone lands on your clipboard.
 
 - Both need the same Wi-Fi. Files go straight from one to the other, not over the internet. Files from the phone go to **Downloads > From phone**.
-- **The page does not open?**
+- **The page does not open?** The Phone page shows the steps for **iPhone** and for **Android**.
+
+  <img src="docs/phone-help.png" alt="The Phone page before a phone is connected, with a QR code and the steps for an iPhone" width="820">
+
   1. On the PC, choose **Allow in firewall** on the Phone page, then **Yes**. This adds one rule, for devices in your own network only.
   2. On the phone, turn off mobile data and any VPN. Do not use a guest Wi-Fi, because it keeps devices apart.
   3. On an iPhone or iPad, open the page in Safari, which needs no permission. For Chrome or another browser, turn it on in **Settings > Privacy & Security > Local Network**. A VPN app must be off, or allow the local network.
@@ -288,14 +300,15 @@ More detail: [Projects and actions](PROJECTS.md).
 
 ### Settings and tray menu
 
-<img src="docs/settings.png" alt="The Settings page with five groups on the left and the options for the look on the right" width="860">
+<img src="docs/settings.png" alt="The Settings page with six groups on the left and the options for the look on the right" width="860">
 
 - **Look:** dark or light, three colour palettes, size, opacity, tint from the album cover, see-through, live glass (leaves the open notch out of screenshots), stronger contrast and reduced motion. A new size needs a restart, which one button does for you.
 - **Notch:** choose the display and the top centre, left or right. Tuck the notch away under windows, hide it in full screen, and choose which messages it shows. **Start with Windows** starts Pacecrest when you sign in.
+- **Voice:** choose who writes down what you say, and your language.
 - **Shortcuts:** choose your own keys. Pacecrest tells you when another app already uses them.
 - **New versions:** Pacecrest tells you when there is one, and opens the download page. It never installs anything by itself. You can turn this off.
 - **Private apps:** clipboard capture and shortcut paste ignore the programs you list. Common password managers are listed already.
-- **Tray icon:** open Pacecrest, search, write a note, hide or show the notch, add a task, open reports, pause capture, clear the history or exit.
+- **Tray icon:** open Pacecrest, search, write or speak a note, hide or show the notch, add a task, open reports, pause capture, clear the history or exit.
 
 ### Backup
 
@@ -334,7 +347,8 @@ Pacecrest has no account, no ads and no tracking.
 - During focus mode, Pacecrest reads the address bar of your browser, never the page. It keeps only the sites that you add.
 - Pacecrest uses the internet for what you add or turn on: your calendar link, the icon of a site when you add it to quick launch, lyrics, weather and AI. Besides that, it asks GitHub once a day whether there is a newer version. Turn that off in **Settings > Privacy and backup**.
 - **Lyrics** are off until you turn them on. Then the title and artist of what you play, videos under 15 minutes included, go to lrclib.net.
-- **Weather and world clock** send the name of a city you add, and later its coordinates, to open-meteo.com. Pacecrest does not read your location.
+- **Weather** sends the coordinates of the city you choose to open-meteo.com. The world clock sends nothing. The name you type is sent there only when you choose **Search online**. Pacecrest does not read your location.
+- **Voice:** the microphone is on only between your click and the next one, or until you close the notch. With **This PC**, your voice never leaves your computer. With **My connected AI**, the recording goes to that service under its own terms. Pacecrest keeps no recording.
 - **Ask and Translate** do nothing until you connect a service. Then what you ask or translate, and the earlier messages of that chat, go straight to that service under its own terms. Google may use what you send on its free tier to improve its products. If you connect several, the next one gets the conversation when one cannot answer. Each has its own rules about what it keeps. With Ollama or LM Studio, nothing leaves your PC. Your keys are saved encrypted, and conversations are not saved.
 - **Phone:** the link is off until you start it. Your PC then serves one page inside your own network, to one device. Only the files and text that you add to it can be opened. Nothing goes over the internet.
 - If the player was closed, the play button opens Spotify, when installed, and resumes it. Without the app, a song from Spotify's web player reopens the web player, where you press play. Other tracks open a search.
@@ -348,9 +362,9 @@ It should shrink to a thin line when a window is under it. Check that **Tuck the
 </details>
 
 <details>
-<summary><b>I used Vela. What happens to my data?</b></summary>
+<summary><b>I have an older version. What happens to my data?</b></summary>
 
-Pacecrest is the new name of Vela. Setup replaces the old program, and the first start copies your tasks, snippets, calendar link and settings. The old files stay as a backup. Projects saved as .vela still open.
+Run the new setup over it. Your tasks, notes, snippets, calendar link and settings stay, also from the first versions. Saved projects still open.
 </details>
 
 <details>

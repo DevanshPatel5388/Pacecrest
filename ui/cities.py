@@ -16,12 +16,13 @@ from ui.physics import SLIDE, Value
 from ui.search import Field
 
 ROW, PAD = 38, 6
-USES = {"weather": "Weather", "clock": "Clock"}
+USES = {"weather": "Weather", "clock": "World clock"}
 
 
 class CityField(Field):
     """Keeps the pointer keys, Enter and Esc for the list."""
     shut = Signal()
+    other = Signal()            # Tab: the other place to add to
     used = Signal(bool)         # whether the keyboard is here
 
     def __init__(self):
@@ -35,6 +36,12 @@ class CityField(Field):
         else:
             super().keyPressEvent(event)
 
+    def event(self, event):
+        if self.open and event.type() == event.Type.KeyPress and event.key() == Qt.Key_Tab:
+            self.other.emit()
+            return True
+        return super().event(event)
+
     def focusInEvent(self, event):
         super().focusInEvent(event)
         self.used.emit(True)
@@ -47,7 +54,7 @@ class CityField(Field):
 class CityList(Element, QWidget):
     """Matches, and a last row that looks further on the internet. It never takes the keyboard."""
     squeeze = 0.0
-    chosen = Signal(object, str)    # City, and "weather", "clock" or "" for the one that suits
+    chosen = Signal(object, str)    # City, and "weather" or "clock"
     further = Signal()
 
     def __init__(self, parent):
@@ -55,6 +62,7 @@ class CityList(Element, QWidget):
         self.rows = []              # City, or a text for a row that is not a city
         self.more = False           # whether the last row looks on the internet
         self.at = 0
+        self.use = "weather"        # where Enter adds the marked city
         self.y_ = Value(self, PAD, SLIDE)
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.NoFocus)
@@ -71,7 +79,7 @@ class CityList(Element, QWidget):
 
     def tell(self):
         row = self.rows[self.at] if self.rows else ""
-        self.setAccessibleName(f"{row.name}, {row.where}" if isinstance(row, City) else row or "No cities")
+        self.setAccessibleName(f"{row.name}, {row.where}. Add to {USES[self.use]}" if isinstance(row, City) else row or "No cities")
 
     def choose(self, at):
         if self.rows:
@@ -79,6 +87,11 @@ class CityList(Element, QWidget):
             self.y_.to(PAD + self.at * ROW)
             self.tell()
             self.update()
+
+    def switch(self):
+        self.use = "clock" if self.use == "weather" else "weather"
+        self.tell()
+        self.update()
 
     @property
     def city(self):
@@ -89,12 +102,16 @@ class CityList(Element, QWidget):
     def pills(self, at):
         """@return {use: where its button is} in a row."""
         y = PAD + at * ROW + 6
-        return {"weather": QRectF(self.width() - 162, y, 78, 26), "clock": QRectF(self.width() - 80, y, 68, 26)}
+        return {"weather": QRectF(self.width() - 216, y, 88, 26), "clock": QRectF(self.width() - 122, y, 110, 26)}
+
+    def pill_at(self, at, spot):
+        return next((use for use, box in self.pills(at).items() if box.contains(spot)), "")
 
     def mouseMoveEvent(self, event):
         at = int((event.position().y() - PAD) // ROW)
         if 0 <= at < len(self.rows) and at != self.at:
             self.choose(at)
+        self.use = self.pill_at(self.at, event.position()) or self.use
         self.update()
 
     def mouseReleaseEvent(self, event):
@@ -104,8 +121,8 @@ class CityList(Element, QWidget):
             return
         self.choose(at)
         if self.city:
-            use = next((name for name, box in self.pills(at).items() if box.contains(event.position())), "")
-            self.chosen.emit(self.city, use)
+            self.use = self.pill_at(at, event.position()) or self.use
+            self.chosen.emit(self.city, self.use)
         elif self.more:
             self.further.emit()
 
@@ -125,18 +142,14 @@ class CityList(Element, QWidget):
                 p.drawPixmap(QPointF(18, y + 12), icon("globe" if self.more else "search", 14, QUIET, 3.0))
                 self.words(p, QRectF(42, y, self.width() - 60, ROW), row, 13, WHITE if self.more else QUIET)
                 continue
-            marked = at == self.at
-            room = self.width() - (182 if marked else 110)
+            room = self.width() - 240
             wide = self.words(p, QRectF(18, y, room, ROW), row.name, 13, WHITE, QFont.DemiBold)
-            self.words(p, QRectF(18 + wide + 8, y, room - wide - 8, ROW), row.where, 12, QUIET)
-            if marked:
-                for use, spot in self.pills(at).items():
-                    over = spot.contains(QPointF(self.mapFromGlobal(self.cursor().pos())))
-                    tile(p, spot, 10, float(over), BLUE if over else None)
-                    self.words(p, spot, USES[use], 12, PAPER if over else WHITE, QFont.DemiBold, Qt.AlignHCenter)
-            else:
-                time = clock_text(now.astimezone(ZoneInfo(row.zone)))
-                self.words(p, QRectF(self.width() - 100, y, 84, ROW), time, 12, QUIET, align=Qt.AlignRight)
+            time = clock_text(now.astimezone(ZoneInfo(row.zone)))
+            self.words(p, QRectF(18 + wide + 8, y, room - wide - 8, ROW), f"{time} \u2022 {row.where}", 12, QUIET)
+            for use, spot in self.pills(at).items():
+                blue = at == self.at and use == self.use
+                tile(p, spot, 10, 0, BLUE if blue else None)
+                self.words(p, spot, f"+ {USES[use]}", 12, PAPER if blue else WHITE, QFont.DemiBold, Qt.AlignHCenter)
 
     @staticmethod
     def words(p: QPainter, box, text, size, color, weight=QFont.Normal, align=Qt.AlignLeft):
@@ -159,7 +172,7 @@ class CityFinder(QWidget):
         self.hide()                 # Only holds the parts together.
         self.cities = Cities()
         self.box, self.list = CityField(), CityList(page)
-        self.box.setPlaceholderText("Search a city \u2022 wrong spelling is fine")
+        self.box.setPlaceholderText("Search a city to add \u2022 wrong spelling is fine")
         self.box.setAccessibleName("Search a city")
         self.box.setMaxLength(80)
         self.box.setClearButtonEnabled(True)
@@ -175,8 +188,9 @@ class CityFinder(QWidget):
         self.box.textChanged.connect(self.typed)
         self.box.step.connect(self.step)
         self.box.shut.connect(self.close_list)
+        self.box.other.connect(self.list.switch)
         self.box.used.connect(self.focus_moved)
-        self.box.returnPressed.connect(lambda: self.use(""))
+        self.box.returnPressed.connect(self.use)
         self.list.chosen.connect(self.pick)
         self.list.further.connect(self.go_online)
 
@@ -216,7 +230,7 @@ class CityFinder(QWidget):
 
     def place(self):
         """The list opens above the box, because the box is at the bottom."""
-        self.list.setFixedWidth(max(500, self.box.width()))
+        self.list.setFixedWidth(self.box.width())
         self.list.move(self.box.x(), max(0, self.box.y() - self.list.height() - 6))
 
     def close_list(self):
@@ -228,8 +242,8 @@ class CityFinder(QWidget):
         elif len(self.box.text().strip()) >= 2:
             self.look()
 
-    def use(self, use):
-        """Take the marked city. @param use "weather", "clock", or "" for the one that suits."""
+    def use(self):
+        """Take the marked city, or look on the internet."""
         if not self.box.text().strip():
             self.box.setFocus()
             return
@@ -238,7 +252,7 @@ class CityFinder(QWidget):
             self.cities.load()
             self.look()
         if self.list.city:
-            self.pick(self.list.city, use)
+            self.pick(self.list.city, self.list.use)
         elif self.list.more:
             self.go_online()
 

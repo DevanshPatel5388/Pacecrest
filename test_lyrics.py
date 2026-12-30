@@ -91,10 +91,8 @@ class LyricsTest(unittest.TestCase):
         self.assertEqual(notch.h.value, small)
         self.assertEqual([pacecrest.tabs.way_to(name) for name in ("Lyrics", "Settings")], [1, 1])
         pacecrest.places.keep("clock", dict(name="Paris", lat=1.0, lon=1.0, zone="Europe/Paris"))
-        pacecrest.places.home = dict(name="Paris", lat=1.0, lon=1.0, zone="Europe/Paris")
-        pacecrest.places.asked = lyricist.now()
-        pacecrest.places.report = dict(now=3, code=61, days=[(date(2026, 12, 29), 3, 5, -1)] * 6)
-        pacecrest.places.changed.emit()
+        pacecrest.places.homes = [dict(name="Paris", lat=1.0, lon=1.0, zone="Europe/Paris")]
+        pacecrest.places.take(pacecrest.places.homes, [dict(now=3, code=61, days=[(date(2026, 12, 29), 3, 5, -1)] * 6)])
         from services.todo import Task
         todo = pacecrest.tasks.todo
         todo.put(Task("French", 120))
@@ -172,8 +170,12 @@ class PlacesTest(unittest.TestCase):
         reply = {"current": {"temperature_2m": -2.6, "weather_code": 71},
                  "daily": {"time": ["2026-12-29"], "weather_code": [3], "temperature_2m_max": [0.4],
                            "temperature_2m_min": [-6.2]}}
-        report = forecast(city, False, lambda url: asked.append(url) or reply)
-        self.assertEqual((report["now"], report["days"]), (-3, [(date(2026, 12, 29), 3, 0, -6)]))
+        report = forecast([city], lambda url: asked.append(url) or reply)[0]
+        self.assertEqual((report["now"], report["days"]), (-2.6, [(date(2026, 12, 29), 3, .4, -6.2)]))
+        self.assertEqual(len(forecast([city, city], lambda url: asked.append(url) or [reply, reply])), 2)
+        self.assertIn("latitude=43.7%2C43.7", asked[-1])
+        with self.assertRaises(ValueError):
+            forecast([city, city], lambda url: reply)
         self.assertIn("celsius", asked[-1])
         self.assertEqual(sky(71)[1], "Snow")
 

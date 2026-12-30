@@ -1,4 +1,4 @@
-"""Cities for the Today page: the weather of one, the time in a few others.
+"""Cities for the Today page: the weather in some, the time in others.
 
 Cities are found in a list that is part of Pacecrest. Only when the person asks to look
 online, the name goes to Open-Meteo's place finder. The forecast comes from Open-Meteo,
@@ -19,7 +19,8 @@ from services.cities import City
 FIND = "https://geocoding-api.open-meteo.com/v1/search?"
 FORECAST = "https://api.open-meteo.com/v1/forecast?"
 FRESH = 30 * 60     # seconds before the weather is asked for again
-MOST = 4            # clocks
+PATIENCE = 20       # seconds before the same city is asked for again
+MOST_WEATHER, MOST_CLOCKS = 12, 24
 SKIES = ((0, "sun", "Clear"), (2, "partly", "Partly cloudy"), (3, "cloud", "Cloudy"), (48, "fog", "Fog"),
          (57, "rain", "Drizzle"), (67, "rain", "Rain"), (77, "snow", "Snow"), (82, "rain", "Showers"),
          (86, "snow", "Snow showers"), (99, "storm", "Thunderstorm"))
@@ -49,16 +50,26 @@ def find(text, ask=get):
     return found
 
 
-def forecast(city, warm, ask=get):
-    """@param warm True for Fahrenheit. @return {now, code, days: [(date, code, high, low)]}."""
+def forecast(cities, ask=get):
+    """Ask for the weather of several cities at once.
+
+    @return a report for each: {now, code, days: [(date, code, high, low)]}, in Celsius.
+    """
     data = ask(FORECAST + urlencode({
-        "latitude": city["lat"], "longitude": city["lon"], "current": "temperature_2m,weather_code",
-        "daily": "weather_code,temperature_2m_max,temperature_2m_min", "forecast_days": 6, "timezone": city["zone"],
-        "temperature_unit": "fahrenheit" if warm else "celsius"}))
-    day = data["daily"]
-    return dict(now=round(data["current"]["temperature_2m"]), code=int(data["current"]["weather_code"]),
-                days=[(datetime.fromisoformat(d).date(), int(c), round(h), round(low)) for d, c, h, low in zip(
-                    day["time"], day["weather_code"], day["temperature_2m_max"], day["temperature_2m_min"])])
+        "latitude": ",".join(str(city["lat"]) for city in cities), "longitude": ",".join(str(city["lon"]) for city in cities),
+        "current": "temperature_2m,weather_code", "daily": "weather_code,temperature_2m_max,temperature_2m_min",
+        "forecast_days": 6, "timezone": ",".join(city["zone"] for city in cities), "temperature_unit": "celsius"}))
+    rows = data if isinstance(data, list) else [data]
+    if len(rows) != len(cities):
+        raise ValueError("Not every city has an answer")
+    return [dict(now=float(row["current"]["temperature_2m"]), code=int(row["current"]["weather_code"]),
+                 days=[(datetime.fromisoformat(d).date(), int(c), float(high), float(low)) for d, c, high, low in zip(
+                     row["daily"]["time"], row["daily"]["weather_code"], row["daily"]["temperature_2m_max"],
+                     row["daily"]["temperature_2m_min"])]) for row in rows]
+
+
+def key(city):
+    return city["lat"], city["lon"]
 
 
 class Places(QObject):
@@ -66,23 +77,43 @@ class Places(QObject):
     changed = Signal()
     failed = Signal(str)
     found = Signal(str, object)     # what was looked for online, a list of City, or None without an answer
-    reported = Signal(object, object)
+    reported = Signal(object, object)   # cities, their reports, or None without an answer
 
     def __init__(self, path=None, protect=None, parent=None):
         super().__init__(parent)
         self.path, self.protect = path, protect
-        self.home, self.clocks, self.report = None, [], None
-        self.asked = None
-        self.warm = QLocale.system().measurementSystem() == QLocale.ImperialUSSystem
+        self.homes, self.clocks = [], []    # cities with their weather, and those with only their time
+        self.at = 0                 # the city whose weather is shown
+        self.reports = {}           # key(city): (when it came, report)
+        self.asked = {}             # key(city): when it was asked for last
+        self.warm = QLocale.system().measurementSystem() == QLocale.ImperialUSSystem    # Fahrenheit
         self.reported.connect(self.take)
         if path and path.exists():
             try:
                 data = json.loads(protect(path.read_bytes(), True))
-                self.home, self.clocks = data["home"], data["clocks"][:MOST]
-                for city in [*self.clocks, *([self.home] if self.home else [])]:
+                # One city had the weather until version 0.22.
+                homes = data["homes"] if "homes" in data else [data["home"]] if data["home"] else []
+                clocks = data["clocks"]
+                for city in (*homes, *clocks):
                     ZoneInfo(city["zone"])
+                    str(city["name"]), float(city["lat"]), float(city["lon"])
+                self.homes, self.clocks = homes[:MOST_WEATHER], clocks[:MOST_CLOCKS]
+                self.at = max(0, min(int(data.get("at", 0)), len(self.homes) - 1))
+                self.warm = bool(data.get("warm", self.warm))
             except (OSError, ValueError, TypeError, KeyError):
-                self.home, self.clocks = None, []
+                self.homes, self.clocks, self.at = [], [], 0
+
+    @property
+    def home(self):
+        """The city whose weather is shown, or None."""
+        return self.homes[self.at] if self.homes else None
+
+    def report(self, city):
+        """@return the weather of a city, or None while it is not known."""
+        return self.reports.get(key(city), (0, None))[1]
+
+    def degrees(self, celsius):
+        return f"{round(celsius * 9 / 5 + 32 if self.warm else celsius)}\u00b0"
 
     def save(self):
         self.changed.emit()
@@ -90,7 +121,9 @@ class Places(QObject):
             return
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            raw = self.protect(json.dumps(dict(home=self.home, clocks=self.clocks)).encode())
+            # An older Pacecrest reads "home".
+            raw = self.protect(json.dumps(dict(home=self.home, homes=self.homes, at=self.at, warm=self.warm,
+                                               clocks=self.clocks)).encode())
             out = QSaveFile(str(self.path))
             if not out.open(QIODevice.WriteOnly) or out.write(raw) != len(raw) or not out.commit():
                 raise OSError("disk error")
@@ -121,43 +154,71 @@ class Places(QObject):
         self.background(work)
 
     def keep(self, use, city):
-        """@param use "weather" or "clock". @param city {name, lat, lon, zone}."""
-        if use == "weather":
-            self.home, self.report, self.asked = city, None, None
-            self.save()
-            self.refresh()
-        elif any(clock["name"] == city["name"] and clock["zone"] == city["zone"] for clock in self.clocks):
+        """Add a city. @param use "weather" or "clock". @param city {name, lat, lon, zone}. @return True when it is new."""
+        rows, most = (self.homes, MOST_WEATHER) if use == "weather" else (self.clocks, MOST_CLOCKS)
+        same = next((i for i, row in enumerate(rows) if row["name"] == city["name"] and row["zone"] == city["zone"]
+                     and abs(row["lat"] - city["lat"]) + abs(row["lon"] - city["lon"]) < .5), None)
+        if same is not None:
+            if use == "weather":
+                self.show(same)
             self.failed.emit(f"{city['name']} is already here")
-        elif len(self.clocks) >= MOST:
-            self.failed.emit(f"{MOST} clocks is the most. Remove one first.")
-        else:
-            self.clocks.append(city)
+            return False
+        if len(rows) >= most:
+            self.failed.emit(f"{most} cities is the most here. Remove one first.")
+            return False
+        rows.append(city)
+        if use == "weather":
+            self.at = len(rows) - 1
+        self.save()
+        self.refresh()
+        return True
+
+    def show(self, at):
+        """Turn to the weather of another city."""
+        at = max(0, min(at, len(self.homes) - 1))
+        if at != self.at:
+            self.at = at
+            self.save()
+
+    def set_warm(self, on):
+        """@param on True for Fahrenheit."""
+        if on != self.warm:
+            self.warm = on
             self.save()
 
     def remove(self, city):
+        """Take a clock away."""
         self.clocks = [clock for clock in self.clocks if clock is not city]
         self.save()
 
     def stop_weather(self):
-        self.home = self.report = self.asked = None
-        self.save()
+        """Take the shown city away. The one before it takes its place."""
+        if self.homes:
+            self.homes.pop(self.at)
+            self.at = max(0, min(self.at, len(self.homes) - 1))
+            self.save()
 
     def refresh(self):
-        """Ask again when the last answer is old. Called when the notch opens."""
+        """Ask again where the last answer is old. Called when the page opens."""
         now = time.monotonic()
-        if not self.home or (self.asked is not None and now - self.asked < FRESH):
+        old = [city for city in self.homes
+               if (key(city) not in self.reports or now - self.reports[key(city)][0] >= FRESH)
+               and now - self.asked.get(key(city), -PATIENCE) >= PATIENCE]
+        if not old:
             return
-        self.asked, city = now, self.home
+        self.asked.update({key(city): now for city in old})
 
         def work():
             try:
-                self.reported.emit(city, forecast(city, self.warm))
-            except Exception:
-                self.asked = None
+                self.reported.emit(old, forecast(old))
+            except RuntimeError:
+                raise
+            except Exception:       # Replies come from outside.
+                self.reported.emit(old, None)
                 raise
         self.background(work)
 
-    def take(self, city, report):
-        if city is self.home:
-            self.report = report
-            self.changed.emit()
+    def take(self, cities, reports):
+        for city, report in zip(cities, reports or ()):
+            self.reports[key(city)] = time.monotonic(), report
+        self.changed.emit()

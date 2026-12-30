@@ -50,7 +50,7 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 | **Screen snips** with redaction, and text from pictures | **Calendar** events at a glance |
 | **Shelf** for files, PDFs and pictures | **Snippets** and **Projects** |
 | **One search box** to find, run, work out or ask | **Quick actions** for copied text and pictures |
-| **Synced lyrics** on the notch and on their own page | **Today:** weather, world clocks and your progress |
+| **Synced lyrics** on the notch and on their own page | **Today:** weather in several cities, world clocks and your progress |
 | **Ask** an AI you choose, with your own key or on your PC | **Translate** between 29 languages |
 | **Phone link:** files, photos and text, both ways, no app | **Several AIs** that take over from each other |
 | **Event reminders** with a button to join the meeting | **Quick timers:** type `10 min` in the search |
@@ -140,15 +140,16 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 
 ### Today
 
-<img src="docs/today.png" alt="The Today page with the weather, four world clocks and a ring that shows progress on the to-do list" width="860">
+<img src="docs/today.png" alt="The Today page with the weather in one of four cities, a world clock that scrolls and a ring that shows progress on the to-do list" width="860">
 
-- **Weather:** now and the next five days for a city you choose.
-- **World clock:** the time in up to four cities.
-- **Find a city as you type.** A list opens with the best matches, their region and their time. Choose **Weather** or **Clock** beside a city, or use <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>Enter</kbd>.
+- **Weather:** now and the next five days, for up to 12 cities. Swipe the card to go to the next city, like on a phone. You can also drag it, turn the mouse wheel over it, or click a dot.
+- **°C or °F:** one click on the card changes between Celsius and Fahrenheit.
+- **World clock:** the time in up to 24 cities. A longer list scrolls.
+- **Find a city as you type.** A list opens with the best matches, their time and their region. Beside each one, choose **+ Weather** or **+ World clock**. With the keyboard, <kbd>↑</kbd> <kbd>↓</kbd> choose a city, <kbd>Tab</kbd> changes where it goes, and <kbd>Enter</kbd> adds it.
 - **Wrong spelling is fine:** "Tornto" finds Toronto and "Ahemdabad" finds Ahmedabad. Older names and other scripts work too, such as Bombay or मुंबई. Add a country or region to be exact: `London, Canada`.
 - The list has 34,000 cities and is part of Pacecrest, so typing sends nothing. For a smaller place, choose **Search online**.
 
-<img src="docs/cities.png" alt="The Today page while a misspelled city is typed, with a list that offers Ahmedabad for the weather or the clock" width="860">
+<img src="docs/cities.png" alt="The Today page while a misspelled city is typed, with a list that offers to add Ahmedabad to the weather or to the world clock" width="860">
 
 - **To-do today:** how much of your plan is done, and what comes next.
 
@@ -347,7 +348,7 @@ Pacecrest has no account, no ads and no tracking.
 - During focus mode, Pacecrest reads the address bar of your browser, never the page. It keeps only the sites that you add.
 - Pacecrest uses the internet for what you add or turn on: your calendar link, the icon of a site when you add it to quick launch, lyrics, weather and AI. Besides that, it asks GitHub once a day whether there is a newer version. Turn that off in **Settings > Privacy and backup**.
 - **Lyrics** are off until you turn them on. Then the title and artist of what you play, videos under 15 minutes included, go to lrclib.net.
-- **Weather** sends the coordinates of the city you choose to open-meteo.com. The world clock sends nothing. The name you type is sent there only when you choose **Search online**. Pacecrest does not read your location.
+- **Weather** sends the coordinates of the cities you add to it to open-meteo.com. The world clock sends nothing. The name you type is sent there only when you choose **Search online**. Pacecrest does not read your location.
 - **Voice:** the microphone is on only between your click and the next one, or until you close the notch. With **This PC**, your voice never leaves your computer. With **My connected AI**, the recording goes to that service under its own terms. Pacecrest keeps no recording.
 - **Ask and Translate** do nothing until you connect a service. Then what you ask or translate, and the earlier messages of that chat, go straight to that service under its own terms. Google may use what you send on its free tier to improve its products. If you connect several, the next one gets the conversation when one cannot answer. Each has its own rules about what it keeps. With Ollama or LM Studio, nothing leaves your PC. Your keys are saved encrypted, and conversations are not saved.
 - **Phone:** the link is off until you start it. Your PC then serves one page inside your own network, to one device. Only the files and text that you add to it can be opened. Nothing goes over the internet.

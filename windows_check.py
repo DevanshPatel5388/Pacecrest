@@ -438,12 +438,12 @@ def check_online(pacecrest):
         print("online lyrics failed:", repr(error))
     try:
         city = find("Toronto")[0].saved()
-        report = forecast(city, False)
+        report = forecast([city, find("Lyon")[0].saved()])[0]
         print("online weather:", city["name"], city["zone"], report["now"], sky(report["code"])[1], len(report["days"]))
         pacecrest.places.path = None
         pacecrest.places.keep("clock", city)
-        pacecrest.places.home, pacecrest.places.report = city, report
-        pacecrest.places.changed.emit()
+        pacecrest.places.homes = [city]
+        pacecrest.places.take([city], [report])
     except Exception as error:
         print("online weather failed:", repr(error))
     from services.assistant import SERVICES, Trouble, models

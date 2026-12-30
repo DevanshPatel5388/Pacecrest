@@ -306,6 +306,28 @@ def check_phone(pacecrest, check, shoot):
     QTest.qWait(700)
 
 
+def check_words(pacecrest, check):
+    """Read the words in a picture with the text recognition of Windows, and write the time as Windows does."""
+    from datetime import datetime
+    from PySide6.QtGui import QColor, QFont, QImage, QPainter
+    from services.moments import clock_text
+    image = QImage(700, 160, QImage.Format_RGB32)
+    image.fill(QColor("white"))
+    p = QPainter(image)
+    p.setPen(QColor("black"))
+    p.setFont(QFont("Segoe UI", 40))
+    p.drawText(image.rect(), 0x84, "Platform four")
+    p.end()
+    pacecrest.read_words(image)
+    end = time.monotonic() + 60
+    while pacecrest.reader.process.state() != pacecrest.reader.process.ProcessState.NotRunning and time.monotonic() < end:
+        QTest.qWait(100)
+    QTest.qWait(300)
+    said = QApplication.clipboard().text()
+    print("read:", repr(said), "time:", repr(clock_text(datetime(2026, 1, 2, 20, 5))))
+    check("words in a picture are copied", "platform" in said.lower())
+
+
 def check_documents(pacecrest, check, shoot):
     """Convert real files, and edit the result in the real window."""
     import tempfile
@@ -336,7 +358,10 @@ def check_documents(pacecrest, check, shoot):
         while bot.busy and time.monotonic() < end + 200:
             QTest.qWait(100)
         check("a PDF becomes a Word file", (folder / "Plan & notes (2).docx").exists())
-    QTest.qWait(400)
+    check_words(pacecrest, check)
+    pacecrest.open_page("Documents")
+    pacecrest.notch.expand()
+    QTest.qWait(700)
     shoot("2-documents")
     pacecrest.edit_pdf([str(path.with_suffix(".pdf")) for path in files])
     QTest.qWait(1200)

@@ -5,7 +5,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QApplication
 
 import windows
-from services.agenda import clock_text
+from services.moments import clock_text
 from services.countdown import Countdown
 from services.countdown import spell as length
 from services.focus import Focus

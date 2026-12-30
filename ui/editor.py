@@ -5,7 +5,8 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QIntValidator
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout
 
-from services.todo import COLORS, Task, spell_time
+from services.moments import spell_time
+from services.todo import COLORS, Task
 from ui.elements import RED, Button, Choice, Switch
 from ui.focus import AllowedList
 from ui.window import GlassWindow, centred

@@ -454,6 +454,8 @@ class Notch(QWidget):
     def closeEvent(self, event):
         """Nothing here moves any more, so the clock can let go of it."""
         super().closeEvent(event)
+        for timer in (self.quiet, self.resting, self.watch, self.ear, self.scenery):
+            timer.stop()
         for value in (self.w, self.h, self.x_, self.radius, self.amount):
             clock.active.pop(id(value), None)
 

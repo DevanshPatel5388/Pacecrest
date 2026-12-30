@@ -389,9 +389,3 @@ def spell(seconds):
     if hours and minutes:
         return f"{hours} h {minutes} min"
     return f"{hours} h" if hours else f"{minutes} min"
-
-
-def spell_time(value):
-    """Format "20:00" as 8:00 PM."""
-    hour, minute = (int(part) for part in value.split(":"))
-    return f"{hour % 12 or 12}:{minute:02} {'PM' if hour >= 12 else 'AM'}"

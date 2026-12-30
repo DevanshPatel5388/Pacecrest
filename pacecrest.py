@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QFileDialog, Q
 
 from bundle import bundle
 from desktop import Desktop, app_icon, light_theme
-from extras import extras
 from history import Clip, History
 from project_store import decode, encode, protect
 from projects import Projects
@@ -39,6 +38,7 @@ from services.notes import Notes
 from services.phone import PhoneLink
 from services.places import Places
 from services.power import Power
+from services.reader import Reader
 from services.reminders import Reminders
 from services.single import Only, call_other
 from services.updates import PAGE, Updates
@@ -71,7 +71,7 @@ from windows import Hotkeys, excluded, keep_clipboard, zoom
 
 HEADER, FOOTER, SIDE = 46, 30, 24
 HEIGHTS = {"Home": 304, "Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 420,
-           "Tools": 412, "More": 408, "Phone": 432, "Settings": 412, "Notes": 372, "Welcome": 404, "Lyrics": 324, "Today": 326,
+           "More": 334, "Phone": 432, "Settings": 412, "Notes": 372, "Welcome": 404, "Lyrics": 324, "Today": 326,
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
 SEARCH_WIDTH = 640
@@ -102,6 +102,9 @@ class Pacecrest(QWidget):
         self.reminders = Reminders(self.agenda, self)
         self.camera = Camera(self)
         self.region = None
+        self.reader = Reader(self)
+        self.reader.done.connect(self.words_read)
+        self.reader.failed.connect(lambda why: self.tell(why, "text", 1))
         self.browse = QDesktopServices.openUrl
 
         self.tabs = Pages()
@@ -136,7 +139,6 @@ class Pacecrest(QWidget):
         self.tabs.addTab(self.snippet_page, "Snippets")
         if self.library.broken:
             QTimer.singleShot(0, lambda: self.status.setText("Shelf and snippets cannot be read \u2022 changes are not saved this time"))
-        extras(self.tabs, self.cb, self.write, self.history, self.status)
         self.projects = Projects(self)
         self.tabs.addTab(self.projects, "Projects")
         self.notes = Notes(folder / "notes.dat" if self.windows else None, protect, self)
@@ -205,6 +207,8 @@ class Pacecrest(QWidget):
         for keys, way in (("Ctrl+Tab", 1), ("Ctrl+Shift+Tab", -1)):
             QShortcut(QKeySequence(keys), self, lambda w=way: self.tabs.step(w), context=Qt.WindowShortcut)
         self.tabs.currentChanged.connect(self.page_changed)
+        self.tabs.settled.connect(self.page_settled)
+        QApplication.instance().focusChanged.connect(self.keep_focus)
         self.page_changed("Home")
         self.bar.chosen.connect(self.open_page)
         for area in self.findChildren(QAbstractScrollArea):
@@ -284,7 +288,7 @@ class Pacecrest(QWidget):
         line.addWidget(self.undo)
 
     def build_clipboard(self):
-        page = ClipboardPage(
+        page = self.clip_page = ClipboardPage(
             lambda row: self.visible_clips[row] if row < len(self.visible_clips) else None,
             lambda clip: (self.history.selected.index(clip) + 1 if clip in self.history.selected else 0,
                           clip in self.pins))
@@ -300,7 +304,9 @@ class Pacecrest(QWidget):
         self.cards.itemClicked.connect(self.toggle)
         for button, action in ((page.capture.toggled, self.mode), (page.delete.clicked, self.remove_clips),
                                (page.enqueue.clicked, self.prepare), (page.together.clicked, self.copy_together), (page.next.clicked, self.advance),
-                               (page.clear.clicked, self.clear), (page.pin.clicked, self.pin)):
+                               (page.clear.clicked, self.clear), (page.pin.clicked, self.pin),
+                               (page.read.clicked, lambda: self.read_words(self.history.selected[0].value)),
+                               (page.save.clicked, lambda: self.save_picture(self.history.selected[0].value))):
             button.connect(action)
 
     def build_settings(self):
@@ -418,6 +424,20 @@ class Pacecrest(QWidget):
         box = {"Search": self.finder.box, "Ask": self.ask.box, "Translate": self.translate.source,
                "Notes": self.note_page.paper, "Snippets": self.snippet_page.paper}.get(self.tabs.name)
         (box if box and box.isVisible() else self).setFocus()
+
+    def keep_focus(self, old, new):
+        """Take the keyboard from a part that is hidden. Qt would give it to the next one, which then shows a ring."""
+        if not new or not self.isAncestorOf(new):
+            return
+        if old is None and self.head.isAncestorOf(new):     # The window came to the front, and Qt chose for itself.
+            self.take_focus()
+        elif old and not old.isVisible() and self.isAncestorOf(old):
+            self.setFocus()
+
+    def page_settled(self):
+        """A page has slid in. Give it the keyboard, unless something else is being used."""
+        if self.is_open and self.hasFocus():
+            self.take_focus()
 
     def rested(self):
         """The notch is closing. The camera must be off by the time it has closed."""
@@ -724,9 +744,34 @@ class Pacecrest(QWidget):
         self.region.saved = self.read_picture
 
     def read_picture(self):
-        self.open_page("Tools")
-        self.open_panel()
-        self.tabs.page("Tools").scan.click()
+        self.read_words(self.cb.image())
+
+    def read_words(self, image):
+        """Copy the words that are in a picture."""
+        if image.isNull():
+            self.status.setText("Copy a picture first")
+        elif self.reader.read(image):
+            self.tell("Reading the text\u2026", "text", 0)
+        else:
+            self.tell("Still reading the last picture", "text", 0)
+
+    def words_read(self, text):
+        if not text:
+            self.tell("No text found", "text", 0)
+        elif self.write(text):
+            if self.capture.isChecked():
+                self.history.add(Clip(text, text, len(text.encode("utf-8"))))
+                self.refresh()
+            self.tell("Text copied \u2022 Ctrl+V", "text", 0)
+
+    def save_picture(self, image):
+        if image.isNull():
+            self.status.setText("Copy a picture first")
+            return
+        target, _ = QFileDialog.getSaveFileName(self, "Save the picture", str(Path.home() / "Pictures" / "Picture.png"),
+                                                "PNG (*.png);;JPEG (*.jpg);;WebP (*.webp)")
+        if target:
+            self.status.setText(f"{Path(target).name} is saved" if image.save(target) else "This kind of picture cannot be saved")
 
     def save_capture(self, image):
         if self.write(image) and self.capture.isChecked():
@@ -876,6 +921,7 @@ class Pacecrest(QWidget):
         self.updates.timer.stop()
         self.reminders.timer.stop()
         self.phone.stop()
+        self.reader.stop()
         clock.active.clear()
         self.notes.stop()
         self.snippets.stop()
@@ -904,8 +950,11 @@ class Pacecrest(QWidget):
         self.refresh()
 
     def pin(self):
-        for clip in self.history.selected:
-            self.pins.symmetric_difference_update([clip])
+        chosen = set(self.history.selected)
+        if chosen <= self.pins:
+            self.pins -= chosen
+        else:
+            self.pins |= chosen
         self.history.selected.clear()
         self.refresh()
 
@@ -986,12 +1035,8 @@ class Pacecrest(QWidget):
         if self.cards.itemDelegate().picking:
             self.cards.setCurrentRow(0)
         scroll.setValue(position)
-        self.together.setText(f"Copy {len(h.selected)} together" if h.selected else "Copy together")
-        self.together.setEnabled(bool(h.selected))
-        self.enqueue.setText(f"Queue {len(h.selected)}")
-        self.enqueue.setEnabled(bool(h.selected))
-        self.next.setText(f"Copy next ({len(h.queue)})")
-        self.next.setEnabled(bool(h.queue))
+        chosen = h.selected
+        self.clip_page.offer(chosen, len(h.queue), bool(chosen) and all(clip in self.pins for clip in chosen), bool(h.items))
 
     def pick(self, way):
         """Choose the next or previous card with the keyboard."""

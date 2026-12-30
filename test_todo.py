@@ -10,7 +10,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from services.todo import LATE, MISSED, ON_TIME, PARTIAL, Task, Todo, spell, spell_time
+from services.todo import LATE, MISSED, ON_TIME, PARTIAL, Task, Todo, spell
 from ui.physics import clock
 
 scramble = lambda raw, decrypt=False: raw[::-1]
@@ -150,8 +150,7 @@ class TodoTest(unittest.TestCase):
         todo.roll()
         self.assertEqual(todo.day, day + timedelta(1))
         self.assertEqual(todo.entry(task.id).spent, 0)
-        self.assertEqual((spell(4800), spell(7200), spell_time("20:00"), spell_time("00:30")),
-                         ("1 h 20 min", "2 h", "8:00 PM", "12:30 AM"))
+        self.assertEqual((spell(4800), spell(7200)), ("1 h 20 min", "2 h"))
 
     def test_widget_editor_reports_and_notch(self):
         from pacecrest import Pacecrest

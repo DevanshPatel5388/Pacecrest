@@ -13,6 +13,8 @@ INDEX = 1.5      # refractive index of window glass
 BEZEL = 18.0     # width of the curved edge in pixels
 DEPTH = 26.0     # thickness of the glass in pixels
 RINGS = 9
+GRAIN = 10       # screen units that become one pixel while the backdrop is softened
+REACH = 14       # how many of those pixels flow into each other
 
 
 def lens(depth):
@@ -56,17 +58,45 @@ def notch_path(rect, radius, ear, inset=0.0):
     return path
 
 
-def blur(image, strength=5):
-    """Soften an image by halving it repeatedly and growing it back."""
+def spread(small, across):
+    """Soften a small picture in one direction with a bell curve.
+
+    The outer pixels are repeated beyond the edge, so the border does not get darker.
+    """
+    wide, tall = small.width(), small.height()
+    room = QImage(wide + 2 * REACH, tall, QImage.Format_RGBA64_Premultiplied) if across else \
+        QImage(wide, tall + 2 * REACH, QImage.Format_RGBA64_Premultiplied)
+    x, y = (REACH, 0) if across else (0, REACH)
+    p = QPainter(room)
+    p.drawImage(x, y, small)
+    for far in (False, True):
+        if across:
+            p.drawImage(QRect(wide + REACH if far else 0, 0, REACH, tall), small, QRect(wide - 1 if far else 0, 0, 1, tall))
+        else:
+            p.drawImage(QRect(0, tall + REACH if far else 0, wide, REACH), small, QRect(0, tall - 1 if far else 0, wide, 1))
+    p.end()
+    out = QImage(small.size(), QImage.Format_RGBA64_Premultiplied)
+    p = QPainter(out)
+    total = 0.0
+    for step in range(-REACH, REACH + 1):   # Each copy is mixed in with its share, so the sum stays exact.
+        weight = math.exp(-.5 * (step * 2.4 / REACH) ** 2)
+        total += weight
+        p.setOpacity(weight / total)
+        p.drawImage(-x + (step if across else 0), -y + (0 if across else step), room)
+    p.end()
+    return out
+
+
+def blur(image, ratio=1.0):
+    """Soften an image until windows, text and their edges melt into colour.
+
+    @param ratio pixels per screen unit, so that every display gets the same softness.
+    """
     size = image.size()
-    small = image
-    for _ in range(strength):
-        small = small.scaled(max(1, small.width() // 2), max(1, small.height() // 2),
-                             Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-    while small.width() * 2 < size.width():
-        small = small.scaled(small.width() * 2, small.height() * 2,
-                             Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
-    return small.scaled(size, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+    small = image.scaled(max(2, round(size.width() / ratio / GRAIN)), max(2, round(size.height() / ratio / GRAIN)),
+                         Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+    small = spread(spread(small.convertToFormat(QImage.Format_RGBA64_Premultiplied), True), False)
+    return small.scaled(size, Qt.IgnoreAspectRatio, Qt.SmoothTransformation).convertToFormat(QImage.Format_RGB32)
 
 
 def brightness(image):
@@ -125,7 +155,7 @@ class Glass:
             p = QPainter(image)
             p.drawImage(box, row)
             p.end()
-        soft = blur(image)
+        soft = blur(image, ratio)
         p = QPainter(soft)  # Livelier colour, as light scattered through frosted glass.
         p.setCompositionMode(QPainter.CompositionMode_SoftLight)
         p.setOpacity(0.6)

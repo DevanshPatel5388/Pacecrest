@@ -105,7 +105,7 @@ class LyricsTest(unittest.TestCase):
         pacecrest.open_page("Today")     # Drawn while it slides in.
         clock.settle()
         self.assertFalse(pacecrest.today.grab().isNull())
-        pacecrest.open_page("Tools")
+        pacecrest.open_page("Projects")
         self.assertEqual(pacecrest.tabs.way_to("Home"), -1)
         pacecrest.tabs.step(1)
         self.assertEqual(pacecrest.tabs.name, "Settings")

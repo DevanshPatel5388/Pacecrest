@@ -2,14 +2,20 @@
 import json
 import os
 import unittest
+from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
+from PySide6.QtCore import QLocale, Qt
+from PySide6.QtGui import QColor, QImage, QPainter
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from history import Clip
 from pacecrest import Pacecrest, style
+from services import moments
 from services.library import Library, Snippets
+from ui.material import blur
 from ui.physics import clock
 
 
@@ -45,6 +51,33 @@ class LibraryTests(unittest.TestCase):
             library.texts = ["x"]
             library.save()
             self.assertEqual(path.read_bytes(), b"nonsense")
+
+
+class SmallTests(unittest.TestCase):
+    def test_time_follows_windows(self):
+        for name, evening, night in (("en_US", "8:00 PM", "12:30 AM"), ("en_GB", "20:00", "00:30")):
+            with patch.object(moments.QLocale, "system", staticmethod(lambda n=name: QLocale(n))):
+                self.assertEqual((moments.spell_time("20:00"), moments.spell_time("00:30")), (evening, night))
+                self.assertEqual(moments.clock_text(datetime(2026, 1, 2, 20, 0, 59)), evening)
+
+    def test_blur_is_even_and_keeps_the_light(self):
+        plain = QImage(400, 300, QImage.Format_RGB32)
+        plain.fill(QColor(120, 60, 200))
+        soft = blur(plain)
+        for x, y in ((0, 0), (399, 0), (200, 150), (399, 299)):
+            self.assertEqual(soft.pixelColor(x, y).name(), plain.pixelColor(x, y).name())
+        half = QImage(800, 600, QImage.Format_RGB32)
+        half.fill(QColor("white"))
+        p = QPainter(half)
+        p.fillRect(400, 0, 400, 600, QColor("black"))
+        p.end()
+        for ratio in (1, 2):
+            soft = blur(half, ratio)
+            row = [soft.pixelColor(x, 300).lightness() for x in range(800)]
+            self.assertEqual(soft.size(), half.size())
+            self.assertLessEqual(max(abs(a - b) for a, b in zip(row, row[1:])), 4 // ratio + 1)    # No edge is left.
+            self.assertGreater(row[0], 215)
+            self.assertLess(row[-1], 40)
 
 
 class PageTests(unittest.TestCase):
@@ -130,6 +163,67 @@ class PageTests(unittest.TestCase):
         self.assertEqual(self.shown(page.clips, page.files), ["Add 1 clip"])
         page.clips.click()
         self.assertEqual((len(page.items), self.shown(page.clips)), (2, []))
+
+    def test_clipboard_shows_only_what_can_be_done(self):
+        v, page = self.v, self.v.clip_page
+        v.open_page("Clipboard")
+        buttons = (page.together, page.enqueue, page.next, page.read, page.save, page.pin, page.delete, page.clear)
+        self.assertEqual(self.shown(*buttons), [])
+        image = QImage(20, 20, QImage.Format_RGB32)
+        image.fill(0)
+        picture, text = Clip("Image", image, 1600), Clip("one", "one", 3)
+        for clip in (text, picture):
+            v.history.add(clip)
+        v.refresh()
+        self.assertEqual(self.shown(*buttons), ["Clear history"])
+        v.history.toggle(picture)
+        v.refresh()
+        self.assertEqual(self.shown(*buttons), ["Copy", "Read text", "Save picture\u2026", "Pin", "Remove"])
+        v.history.toggle(text)
+        v.refresh()
+        self.assertEqual(self.shown(*buttons), ["Copy 2 together", "Paste one by one", "Pin", "Remove"])
+        page.enqueue.click()
+        self.assertEqual(self.shown(*buttons), ["Copy next (2 left)", "Clear history"])
+        v.history.toggle(picture)
+        page.pin.click()
+        v.history.toggle(picture)
+        v.refresh()
+        self.assertEqual(page.pin.text(), "Unpin")
+        page.pin.click()
+        self.assertFalse(v.pins)
+
+    def test_words_in_a_picture_are_copied(self):
+        v = self.v
+        v.words_read("Platform 4")
+        self.assertEqual(v.cb.text(), "Platform 4")
+        self.assertFalse(v.history.items)           # Capture is off.
+        v.capture.setChecked(True)
+        v.words_read("Platform 5")
+        self.assertEqual([clip.value for clip in v.history.items], ["Platform 5"])
+        v.words_read("")
+        self.assertEqual(v.cb.text(), "Platform 5")
+        self.assertNotIn("Tools", v.tabs.items)
+        self.assertIn("Copy as plain text", v.actions)
+
+    def test_no_tab_gets_a_ring_by_itself(self):
+        v = self.v
+        v.notch.activateWindow()
+        self.app.processEvents()
+        self.assertTrue(v.isActiveWindow())
+        for name in ("Notes", "More", "Shelf", "Snippets", "Projects", "Phone", "Home"):
+            v.open_page(name)
+            clock.settle()
+            self.app.processEvents()
+            self.assertIn(self.app.focusWidget(), (v, v.note_page.paper, v.snippet_page.paper), name)
+        v.open_page("Notes")
+        clock.settle()
+        self.assertTrue(v.note_page.paper.hasFocus())
+        v.open_page("Shelf")
+        v.shelf.addItem("/a.pdf")
+        v.shelf.item(0).setSelected(True)
+        clock.settle()
+        QTest.mouseClick(v.shelf_page.drop, Qt.LeftButton)      # The button hides itself.
+        self.assertFalse(any(tab.hasFocus() for tab in v.bar.tabs.values()))
 
     def test_clipboard_history_can_always_be_on(self):
         v = self.v

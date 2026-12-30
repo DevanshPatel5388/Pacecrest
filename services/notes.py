@@ -6,6 +6,8 @@ from datetime import datetime
 
 from PySide6.QtCore import QIODevice, QObject, QSaveFile, QTimer, Signal
 
+from services.moments import clock_text
+
 SOON = 500              # ms after the last key until a note is saved
 
 
@@ -24,9 +26,9 @@ class Note:
         at, now = datetime.fromisoformat(self.at), now or datetime.now()
         days = (now.date() - at.date()).days
         if days <= 0:
-            return f"Today {at:%H:%M}"
+            return f"Today {clock_text(at)}"
         if days == 1:
-            return f"Yesterday {at:%H:%M}"
+            return f"Yesterday {clock_text(at)}"
         return f"{at.day} {at:%B}" + ("" if at.year == now.year else f" {at.year}")
 
 

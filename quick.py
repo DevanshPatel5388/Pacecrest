@@ -1,5 +1,8 @@
 import json
-from ui.elements import Button
+
+from PySide6.QtCore import Qt
+
+MOST = 1200         # pixels on the longer side of a picture that was made smaller
 
 
 def transform(name, text):
@@ -28,10 +31,25 @@ def quick_actions(panel):
         text = panel.cb.text()
         panel.status.setText(f"{len(text.split())} words \u2022 {len(text)} characters" if text else "Copy text first")
 
+    def plain():
+        text = panel.cb.text()
+        panel.write(text) if text else panel.status.setText("Copy text first")
+
+    def shrink():
+        image = panel.cb.image()
+        if image.isNull():
+            panel.status.setText("Copy a picture first")
+        else:
+            big = max(image.width(), image.height()) > MOST
+            panel.write(image.scaled(MOST, MOST, Qt.KeepAspectRatio, Qt.SmoothTransformation) if big else image)
+
     def lead_to(name):
         return lambda: panel.open_page(name)
 
     actions = {"Snip the screen": panel.snip, "Read text from the screen": panel.read_screen,
+               "Read text in the copied picture": lambda: panel.read_words(panel.cb.image()),
+               "Save the copied picture as a file": lambda: panel.save_picture(panel.cb.image()),
+               f"Shrink the copied picture to {MOST} pixels": shrink, "Copy as plain text": plain,
                "New note": panel.open_note, "Send files to or from my phone": lead_to("Phone"), "Add a task": panel.tasks.add,
                "Start a 10 minute timer": lambda: panel.start_timer(600, ""),
                "Start a 25 minute timer": lambda: panel.start_timer(1500, ""), "Open reports": panel.tasks.reports.open,
@@ -48,11 +66,4 @@ def quick_actions(panel):
                "Paste the current project one by one": panel.projects.start}
     for name in ("Format JSON", "Trim lines", "Remove duplicate lines"):
         actions[f"{name} in copied text"] = lambda n=name: apply(n)
-    for button in panel.tabs.page("Tools").findChildren(Button):
-        if button.text() in ("Copy as plain text", "Fit clipboard image within 1200 \u00d7 1200",
-                             "Extract text", "Export image\u2026"):
-            def tool(b=button):
-                panel.open_page("Tools")
-                b.click()
-            actions[button.text()] = tool
     return actions

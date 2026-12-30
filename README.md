@@ -49,7 +49,7 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 | **Documents:** convert, read scans, make PDFs smaller | **PDF editor:** order, rotate, merge, split, add text, lock |
 | **Screen snips** with redaction, and text from pictures | **Calendar** events at a glance |
 | **Shelf** for files, PDFs and pictures | **Snippets** and **Projects** |
-| **One search box** to find, run, work out or ask | **Tools** for clipboard text and images |
+| **One search box** to find, run, work out or ask | **Quick actions** for copied text and pictures |
 | **Synced lyrics** on the notch and on their own page | **Today:** weather, world clocks and your progress |
 | **Ask** an AI you choose, with your own key or on your PC | **Translate** between 29 languages |
 | **Phone link:** files, photos and text, both ways, no app | **Several AIs** that take over from each other |
@@ -70,7 +70,7 @@ Rest the pointer on the notch, click it, or pull it down. Home shows:
 
 Swipe sideways on a touchpad, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, to slide to the next page. Messages appear at the bottom for a moment. Beside them is the charge of your laptop, and of connected headphones that report it.
 
-**Tabs:** Home, Today, Ask, Clipboard and Shelf are always there. **More** holds Notes, Phone, Documents, Snippets, Projects, Tools and Reports. Pin one to give it a tab, and drag tabs to change their order.
+**Tabs:** Home, Today, Ask, Clipboard and Shelf are always there. **More** holds Notes, Phone, Documents, Snippets, Projects and Reports. Point at one and choose **Pin** to give it a tab, and drag tabs to change their order.
 
 <img src="docs/more.png" alt="The More page with seven cards, each with a Pin button" width="860">
 
@@ -226,8 +226,9 @@ Move photos, videos, files, text and links between your PC and an iPhone or Andr
 
 - Turn on **Enable capture** to keep the texts and images you copy, up to 24 items, until you exit.
 - To have it on every time, choose **Always keep my clipboard history** in the welcome tour, or in **Settings > Privacy and backup**. The history itself is never written to disk, except what you pin.
-- Select several cards, choose **Copy together**, and paste them all with one <kbd>Ctrl</kbd>+<kbd>V</kbd>. Pasting images needs a program that accepts them.
-- Or queue them, and paste one after another.
+- Select several cards, choose **Copy together** and paste them all with one <kbd>Ctrl</kbd>+<kbd>V</kbd>. Pasting images needs a program that accepts them.
+- Or choose **Paste one by one**, and paste them one after another.
+- Select a picture to read its text or to save it as PNG, JPEG or WebP.
 - Clips are sorted into text, links, colours and images. A colour such as `#0A84FF` shows its shade.
 - Type to search, pick with <kbd>↑</kbd> <kbd>↓</kbd> and copy with <kbd>Enter</kbd>.
 - Pin what you use often. Pinned clips stay after a restart, and when you clear the history.
@@ -244,7 +245,7 @@ Move photos, videos, files, text and links between your PC and an iPhone or Andr
 
 - Drag to capture part of the screen, then redact, highlight, or add arrows and boxes. **Copy** puts the result on your clipboard.
 - Press <kbd>1</kbd> to <kbd>4</kbd> to pick a tool, <kbd>Ctrl</kbd>+<kbd>Z</kbd> or <kbd>Backspace</kbd> to undo, <kbd>Space</kbd> to hide the toolbar, <kbd>Enter</kbd> to copy and <kbd>Esc</kbd> to cancel.
-- **Read text** copies the words out of any part of the screen. It works on your computer, without the internet.
+- **Read text** copies the words out of any part of the screen, ready to paste. It works on your computer, without the internet.
 
 ### Shelf
 
@@ -254,16 +255,6 @@ Move photos, videos, files, text and links between your PC and an iPhone or Andr
 - Sort them into named collections.
 - Drag files back out into any app.
 - Select files to see what you can do with them: copy the files or their paths, take them off the Shelf, merge PDFs, split a PDF into pages, or convert pictures to PNG.
-
-### Tools
-
-<img src="docs/tools.png" alt="The Tools page with text read from a picture, ready to review" width="860">
-
-- Copy formatted text as plain text.
-- Join selected text cards from the clipboard into one, on separate lines.
-- Shrink a copied picture to fit within 1200 x 1200.
-- Read the text in a copied picture, check it, and copy it.
-- Save a copied picture as PNG, JPEG or WebP.
 
 ### Snippets
 

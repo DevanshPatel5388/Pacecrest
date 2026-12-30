@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication
 from pacecrest import Pacecrest, style
 from services import backup
 from services.media import Track
+from services.moments import clock_text
 from services.notes import Note, Notes
 from services.power import Battery, Device, Nodes, Power, devices
 from services.shortcuts import ACTIONS, parse, spell
@@ -83,7 +84,7 @@ class Daily(unittest.TestCase):
         self.assertEqual(Notes(path, secret).rows, [])
         self.assertTrue(path.with_suffix(".unreadable").exists())
         now = datetime(2026, 3, 2, 9)
-        self.assertEqual(Note("1", "a", "2026-03-01T08:05:00").when(now), "Yesterday 08:05")
+        self.assertEqual(Note("1", "a", "2026-03-01T08:05:00").when(now), f"Yesterday {clock_text(datetime(2026, 3, 1, 8, 5))}")
         self.assertEqual(Note("1", "a", "2025-12-31T08:05:00").when(now), "31 December 2025")
 
     def test_power_speaks_once(self):

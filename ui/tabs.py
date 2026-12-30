@@ -10,14 +10,13 @@ from ui.physics import SLIDE, Value
 from ui.ink import PAPER, veil
 
 ICONS = {"Home": "home", "Today": "sun", "Ask": "ask", "Clipboard": "clipboard", "Shelf": "shelf",
-         "Snippets": "lines", "Projects": "folder", "Tools": "wrench", "Reports": "chart", "Documents": "file",
+         "Snippets": "lines", "Projects": "folder", "Reports": "chart", "Documents": "file",
          "Notes": "pencil", "Phone": "phone", "More": "down"}
 MORE = {"Notes": ("Write it down before you forget", "#8a6a10"),
         "Phone": ("Send files to and from your phone", "#2c6e9e"),
         "Documents": ("Convert, scan, edit and shrink files", "#1d5fb0"),
         "Snippets": ("Texts you type often", "#6a43a8"),
         "Projects": ("Clips, notes and files by topic", "#a85a18"),
-        "Tools": ("Tidy copied text and pictures", "#1f7f7a"),
         "Reports": ("Your week and month at a glance", "#23774a")}
 GLYPH = 15
 DRAG = 8            # pixels before a press on a tab becomes a drag
@@ -240,7 +239,7 @@ class SearchDoor(Element, QPushButton):
 
 
 class PinButton(Element, QPushButton):
-    """Gives a page its own tab, or takes it away."""
+    """Gives a page its own tab, or takes it away. It shows while its card is pointed at."""
 
     def __init__(self, name, parent):
         super().__init__(parent)
@@ -251,7 +250,14 @@ class PinButton(Element, QPushButton):
 
     def paintEvent(self, event):
         p = self.begin()
-        on = self.isChecked()
+        on, card = self.isChecked(), self.parentWidget()
+        shown = 1.0 if self.hasFocus() or card.hasFocus() else min(1.0, card.lift.value)
+        if on and shown < 1:            # At rest, a pinned page keeps only a small mark.
+            p.setOpacity(1 - shown)
+            p.drawPixmap(QPointF(self.width() - 26, 10), icon("pin", 14, QUIET, 3.0))
+        if shown <= .01:
+            return
+        p.setOpacity(shown)
         tile(p, QRectF(self.rect()).adjusted(1, 1, -1, -1), 16, self.lift.value, BLUE if on else None)
         if self.hasFocus():
             p.setPen(veil(170))
@@ -277,6 +283,18 @@ class PageCard(Element, QPushButton):
 
     def sizeHint(self):
         return QSize(380, 66)
+
+    def on_frame(self):
+        super().on_frame()
+        self.pin.update()
+
+    def focusInEvent(self, event):
+        super().focusInEvent(event)
+        self.pin.update()
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
+        self.pin.update()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -320,7 +338,7 @@ class MorePage(QWidget):
             card.pin.clicked.connect(lambda on, n=name: self.pinned.emit(n, on))
             grid.addWidget(card, i // 2, i % 2)
         column.addLayout(grid)
-        note = QLabel("Pin a page to give it a tab. Drag tabs to change their order. Everything here is also in search.")
+        note = QLabel("Point at a page to pin it as a tab. Drag tabs to change their order. Everything here is also in search.")
         note.setObjectName("hint")
         column.addWidget(note)
         column.addStretch()

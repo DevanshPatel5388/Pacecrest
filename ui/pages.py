@@ -1,7 +1,7 @@
 """Named pages with a blended change between them."""
 from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtGui import QPixmap, QRegion
-from PySide6.QtWidgets import QStackedLayout, QWidget
+from PySide6.QtWidgets import QApplication, QStackedLayout, QWidget
 
 from ui.elements import Crossfade
 from ui.physics import clock
@@ -20,6 +20,7 @@ def picture(widget):
 class Pages(QWidget):
     """Holds one widget per name. The notch follows heightChanged."""
     currentChanged = Signal(str)
+    settled = Signal()          # the page has slid in, or was changed at once
 
     def __init__(self):
         super().__init__()
@@ -47,6 +48,9 @@ class Pages(QWidget):
         way = self.way_to(name)
         self.fade.finish()
         self.name = name
+        used = QApplication.focusWidget()
+        if used and self.isAncestorOf(used):    # Else Qt puts a ring on the first button of the new page.
+            self.parentWidget().setFocus()
         self.stack.setCurrentWidget(self.items[name])
         self.currentChanged.emit(name)
         page = self.items[name]
@@ -56,7 +60,9 @@ class Pages(QWidget):
             new = picture(page)
             self.fade.setGeometry(self.rect())
             page.hide()
-            self.fade.run(old, new, page.show, way)
+            self.fade.run(old, new, lambda: (page.show(), self.settled.emit()), way)
+        else:
+            self.settled.emit()
 
     def way_to(self, name):
         """@return 1 when the page lies to the right, -1 to the left, 0 when it has no place."""

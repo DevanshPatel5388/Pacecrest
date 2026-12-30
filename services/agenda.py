@@ -12,6 +12,8 @@ from urllib.request import Request, urlopen
 
 from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
+from services.moments import clock_text
+
 LIMIT = 10 * 1024**2
 MEETINGS = ("zoom.us", "meet.google.com", "teams.microsoft.com", "teams.live.com", "webex.com", "whereby.com",
             "meet.jit.si", "gotomeeting.com", "goto.com")
@@ -44,10 +46,6 @@ def meeting_link(row):
             if any(host == place or host.endswith("." + place) for place in MEETINGS):
                 return link
     return ""
-
-
-def clock_text(moment):
-    return moment.strftime("%I:%M %p").lstrip("0")
 
 
 def local(value):

@@ -115,8 +115,8 @@ class LayoutTest(unittest.TestCase):
         clock.settle()
         self.assertEqual(kept[-1][0], "Projects")
         self.assertEqual(v.tabs.order[:2], ["Projects", "Home"])
-        v.restore_tabs('["Shelf", "Nonsense", "Tools", "Shelf", 3]')
-        self.assertEqual(v.bar.names, ["Shelf", "Tools", "Home", "Today", "Ask", "Clipboard", "More"])
+        v.restore_tabs('["Shelf", "Nonsense", "Tools", "Notes", "Shelf", 3]')
+        self.assertEqual(v.bar.names, ["Shelf", "Notes", "Home", "Today", "Ask", "Clipboard", "More"])
         v.restore_tabs("broken")
         for name in ("Snippets", "Projects", "Reports"):
             v.set_pin(name, True)
@@ -130,7 +130,7 @@ class LayoutTest(unittest.TestCase):
         from ui.elements import font
         for scale in (1.12, 1.6, 2.5):
             with patch.object(ui.tabs, "font", lambda size, weight=400: font(round(size * scale), weight)):
-                self.v.set_tabs(["Snippets", "Projects", "Tools", "Reports"])
+                self.v.set_tabs(["Snippets", "Projects", "Documents", "Reports"])
                 self.assertFalse(self.v.bar.grab().isNull())
             self.assertLessEqual(self.v.bar.width() + self.v.door.width() + 46, 812, scale)
 

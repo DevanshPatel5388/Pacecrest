@@ -7,7 +7,8 @@ from PySide6.QtWidgets import (QApplication, QLabel, QPushButton, QScrollArea, Q
                                QWidget)
 
 import windows
-from services.todo import spell, spell_time
+from services.moments import spell_time
+from services.todo import spell
 from ui.elements import (GREEN, ORANGE, QUIET, WHITE, Button, Crossfade, Element, Glide, IconButton, font)
 from ui.material import tile, wall_picture
 from ui.pages import picture

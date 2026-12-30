@@ -55,14 +55,43 @@ class ClipboardPage(QWidget):
         self.together.setToolTip("Copy every selected card, then press Ctrl+V once to paste them all in order")
         self.enqueue.setToolTip("Paste the selected cards one at a time")
         self.next.setObjectName("next")
-        self.pin, self.delete, self.clear = Button("Pin / unpin"), Button("Remove"), Button("Clear history")
-        for button in (self.together, self.enqueue, self.next):
+        self.read, self.save = Button("Read text"), Button("Save picture\u2026")
+        self.read.setToolTip("Copies the words in the picture")
+        self.pin, self.delete, self.clear = Button("Pin"), Button("Remove"), Button("Clear history")
+        self.hint = QLabel()
+        self.hint.setObjectName("hint")
+        row.addWidget(self.hint)
+        for button in (self.together, self.enqueue, self.next, self.read, self.save):
             row.addWidget(button)
         row.addStretch()
         for button in (self.pin, self.delete, self.clear):
             row.addWidget(button)
-        layout.addLayout(row)
+        row.setContentsMargins(0, 0, 0, 0)
+        bar = QWidget()                 # Always as tall as a button, so nothing jumps.
+        bar.setFixedHeight(32)
+        bar.setLayout(row)
+        layout.addWidget(bar)
         layout.addStretch()
+
+    def offer(self, chosen, queue, pinned, full):
+        """Show only what can be done now.
+
+        @param chosen the selected clips. @param queue how many wait to be pasted one by one.
+        @param pinned whether every selected clip is pinned. @param full whether there is any clip.
+        """
+        count = len(chosen)
+        picture = count == 1 and chosen[0].kind() == "Images"
+        self.together.setText(f"Copy {count} together" if count > 1 else "Copy")
+        self.enqueue.setText("Paste one by one")
+        self.next.setText(f"Copy next ({queue} left)")
+        self.pin.setText("Unpin" if pinned else "Pin")
+        for button, on in ((self.together, count > 0), (self.enqueue, count > 1), (self.next, queue > 0 and not count),
+                           (self.read, picture), (self.save, picture), (self.pin, count > 0), (self.delete, count > 0),
+                           (self.clear, full and not count)):
+            button.setVisible(on)
+            button.updateGeometry()
+        self.hint.setVisible(full and not count and not queue)
+        self.hint.setText("Click a card to copy it. Click its circle to select it.")
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

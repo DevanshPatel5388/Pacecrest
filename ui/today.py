@@ -2,10 +2,11 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from PySide6.QtCore import QLocale, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPen
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QVBoxLayout, QWidget
 
+from services.moments import clock_text
 from services.places import sky
 from services.todo import spell
 from ui.elements import BLUE, GREEN, QUIET, WHITE, Button, Element, IconButton, font
@@ -123,7 +124,7 @@ class ClockCard(Card):
             days = (there.date() - here.date()).days
             when = {0: "Today", 1: "Tomorrow", -1: "Yesterday"}[days]
             y = self.TOP + i * self.ROW
-            time = QLocale.system().toString(there.time(), QLocale.ShortFormat)
+            time = clock_text(there)
             self.words(p, QRectF(16, y, self.width() - 126, 18), city["name"], 13, WHITE, QFont.DemiBold)
             self.words(p, QRectF(16, y + 17, self.width() - 126, 14), when, 11, QUIET)
             self.words(p, QRectF(self.width() - 114, y, 78, 34), time, 15, WHITE, QFont.DemiBold, Qt.AlignRight)

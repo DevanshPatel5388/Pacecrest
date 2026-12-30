@@ -5,10 +5,12 @@ connects one, and then only what they ask, translate or choose to send. When the
 service is overloaded or out of free use, the next one in the list answers. Keys are stored
 encrypted for this Windows user. Conversations stay in memory.
 """
+import base64
 import json
 import re
 import threading
 import time
+import uuid
 from dataclasses import asdict, dataclass, field, replace
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -70,6 +72,14 @@ SERVICES = {
                    "Any service that speaks the OpenAI chat format. Paste its address, such as "
                    "https://api.example.com/v1, and its key."),
 }
+EARS = {                                    # services that write down speech, and the models for it
+    "groq": ("whisper-large-v3-turbo", "whisper-large-v3"),
+    "mistral": ("voxtral-mini-transcribe-3", "voxtral-mini-latest"),
+    "openai": ("gpt-4o-mini-transcribe", "whisper-1"),
+    "gemini": (),                           # its chat models listen
+}
+HEAR = ("Write down exactly what is said in this recording, in the language that is spoken. Do not translate, answer "
+        "or explain. Reply with the words only. If nobody speaks, reply with [nothing].")
 PER_MODEL = ("gemini", "groq")              # each model has a limit of its own
 FREE = (*PER_MODEL, "openrouter", "mistral", "cerebras")   # changing the model here costs nothing
 
@@ -126,14 +136,26 @@ def own_address(text):
     return text if good and (parts.scheme == "https" or parts.scheme == "http" and local(text)) else ""
 
 
-def call(service, path, key, body=None, timeout=60):
-    """Open a request. @param body sent as JSON, or None to only read."""
+def as_form(fields, name, data):
+    """Pack fields and one sound file for sending. @return (bytes, content type)."""
+    mark = uuid.uuid4().hex
+    parts = [f'--{mark}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
+             for key, value in fields.items()]
+    parts.append(f'--{mark}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+                 "Content-Type: audio/wav\r\n\r\n".encode() + data + b"\r\n")
+    return b"".join(parts) + f"--{mark}--\r\n".encode(), f"multipart/form-data; boundary={mark}"
+
+
+def call(service, path, key, body=None, timeout=60, form=None):
+    """Open a request. @param body sent as JSON, or None to only read. @param form sent instead, from as_form."""
     headers = {"Content-Type": "application/json", "User-Agent": "Pacecrest"}
     if key and "api.anthropic.com" in service.base and body is None:
         headers.update({"x-api-key": key, "anthropic-version": "2023-06-01"})
     elif key:
         headers["Authorization"] = f"Bearer {key}"
     data = json.dumps(body).encode() if body is not None else None
+    if form:
+        data, headers["Content-Type"] = form
     here = local(service.base)
     try:
         return build_opener(Stay, *([ProxyHandler({})] if here else [])).open(
@@ -517,6 +539,43 @@ class Assistant(QObject):
             return text
         return "None of your AIs could answer. " + " ".join(str(trouble).split(". ")[0].rstrip(".") + "."
                                                              for trouble in last.values())
+
+    # Speech
+
+    def ears(self):
+        """@return the connected services that can write down speech, in order."""
+        return [replace(link) for link in self.links if link.kind in EARS]
+
+    def listen(self, sound, tongue, links):
+        """Write down a recording. Run it in the background.
+
+        @param sound a WAV file. @param tongue language code, or empty to find it. @param links from ears().
+        """
+        tried = []
+        for link in links:
+            for model in EARS[link.kind] or (link.model, *spares(link)):
+                try:
+                    if link.kind == "gemini":
+                        return self.hear_in_chat(link, model, sound)
+                    fields = {"model": model, "response_format": "json"} if link.kind != "mistral" else {"model": model}
+                    if tongue:
+                        fields["language"] = tongue
+                    with call(link.service, "/audio/transcriptions", link.key, timeout=90,
+                              form=as_form(fields, "said.wav", sound)) as reply:
+                        return str(json.loads(reply.read(4 * 1024 ** 2)).get("text") or "")
+                except Trouble as error:
+                    tried.append((link, error))
+                    if error.why == "key":
+                        break
+        raise Trouble(self.sum_up(tried) if tried else "Connect Groq, Gemini, Mistral or OpenAI first")
+
+    @staticmethod
+    def hear_in_chat(link, model, sound):
+        content = [dict(type="text", text=HEAR),
+                   dict(type="input_audio", input_audio=dict(data=base64.b64encode(sound).decode("ascii"), format="wav"))]
+        with call(link.service, "/chat/completions", link.key,
+                  dict(model=model, messages=[dict(role="user", content=content)], stream=True), 90) as reply:
+            return "".join(pieces(reply))
 
     def stop(self, number):
         """Keep what has arrived and ignore the rest."""

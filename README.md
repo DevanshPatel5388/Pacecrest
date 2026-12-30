@@ -116,6 +116,17 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 - Find it again with the search, by any word in it.
 - Deleted one by mistake? **Undo delete** brings it back.
 
+### Speak instead of typing
+
+<img src="docs/voice.png" alt="The Notes page while the microphone listens, with a red microphone button" width="860">
+
+- Click the microphone on **Ask**, **Translate** or **Notes**, and speak. A question is sent, and a text is translated, as soon as you stop speaking.
+- Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd> anywhere to speak a note. Press it again when you are done. Take your time: a note waits through pauses, for up to 5 minutes.
+- Choose who writes it down in **Settings > Voice**:
+  - **This PC:** free and private. It needs one download of 57 MB, and your voice never leaves your computer.
+  - **My connected AI:** Groq, Gemini, Mistral or OpenAI. More accurate, above all in other languages. Your voice is sent to that service.
+- Pacecrest listens only after you click, and stops when you click again or close the notch. Recordings are not kept.
+
 ### Dark, light and in between
 
 <img src="docs/light.png" alt="The Home page in the light look, tinted by the album cover" width="860">
@@ -217,9 +228,10 @@ Move photos, videos, files, text and links between your PC and an iPhone or Andr
 - **The page does not open?**
   1. On the PC, choose **Allow in firewall** on the Phone page, then **Yes**. This adds one rule, for devices in your own network only.
   2. On the phone, turn off mobile data and any VPN. Do not use a guest Wi-Fi, because it keeps devices apart.
-  3. On Android 17, allow Chrome to reach your network: **Settings > Apps > Chrome > Permissions > Nearby devices**.
-  4. Still nothing? Some routers keep devices apart. Turn on the hotspot of your phone, connect the PC to it, and scan the new code.
-  5. If the PC shows several networks under the code, choose the one your phone is in.
+  3. On an iPhone or iPad, open the page in Safari, which needs no permission. For Chrome or another browser, turn it on in **Settings > Privacy & Security > Local Network**. A VPN app must be off, or allow the local network.
+  4. On Android 17, allow Chrome to reach your network: **Settings > Apps > Chrome > Permissions > Nearby devices**.
+  5. Still nothing? Some routers keep devices apart. Turn on the hotspot of your phone (iPhone: **Settings > Personal Hotspot > Allow Others to Join**), connect the PC to it, and scan the new code.
+  6. If the PC shows several networks under the code, choose the one your phone is in.
 - The link is not encrypted, so use a Wi-Fi that you trust. Its address holds a random key, only one device can use it, and it ends when you stop it or after 15 minutes without use.
 
 ### Clipboard with bulk paste
@@ -302,6 +314,7 @@ More detail: [Projects and actions](PROJECTS.md).
 | <kbd>Esc</kbd> | Close it |
 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Next page. Add <kbd>Shift</kbd> to go back |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> | Write a quick note |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd> | Speak a note, and stop |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> | Hide or show the notch |
 | Your choice | Paste the next queued item. Off until you choose keys for it. |
 

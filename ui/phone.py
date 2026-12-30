@@ -1,6 +1,6 @@
 """The Phone page: a code to scan, files for the phone, and what came from it."""
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QStackedLayout, QVBoxLayout, QWidget)
 
@@ -12,11 +12,18 @@ from ui.ink import dress
 from ui.qr import QrCode
 from utilities import Shelf
 
-HELP = ("No phone has reached this PC yet. Does the page not open?\n"
-        "1.  Choose Allow in firewall above, then Yes. Turn off mobile data and VPN on the phone.\n"
-        "2.  Android 17: Settings > Apps > Chrome > Permissions > Nearby devices > Allow.\n"
-        "3.  Still nothing? The router may keep devices apart. Turn on the hotspot of your phone and "
-        "connect this PC to it. A new code appears here.")
+HELP = {
+    "iPhone": ("No phone has reached this PC yet. Does the page not open?\n"
+               "1.  Choose Allow in firewall above, then Yes. Turn off mobile data and VPN on the iPhone.\n"
+               "2.  Open the page in Safari. For Chrome, first turn it on in Settings > Privacy & Security > Local Network.\n"
+               "3.  Still nothing? The router may keep devices apart. On the iPhone, open Settings > Personal Hotspot, turn on "
+               "Allow Others to Join, and connect this PC to it. A new code appears here."),
+    "Android": ("No phone has reached this PC yet. Does the page not open?\n"
+                "1.  Choose Allow in firewall above, then Yes. Turn off mobile data and VPN on the phone.\n"
+                "2.  Android 17: Settings > Apps > Chrome > Permissions > Nearby devices > Allow.\n"
+                "3.  Still nothing? The router may keep devices apart. Turn on the hotspot of your phone and "
+                "connect this PC to it. A new code appears here."),
+}
 SILENT = ("This PC cannot open its own page. A security app may be blocking Pacecrest. Allow Pacecrest there, "
           "then stop the link and start it again.")
 OLD = "A device reached this PC, but not with this code. Scan the code on the left again."
@@ -137,8 +144,16 @@ class PhonePage(QWidget):
         self.allow = Button("Allow in firewall")
         self.allow.setToolTip("Lets devices in your own network reach Pacecrest. Windows asks you first.")
         self.allow.clicked.connect(self.open_firewall)
+        self.kinds = {name: Button(name) for name in HELP}      # Whose steps are shown while nothing works yet.
+        for name, button in self.kinds.items():
+            button.setCheckable(True)
+            button.setAutoExclusive(True)
+            button.setFocusPolicy(Qt.TabFocus)
+            button.setAccessibleName(f"Help for {name}")
+            button.clicked.connect(self.refresh)
+        self.kinds["iPhone"].setChecked(True)
         for name, buttons, things, empty in (("To your phone", (files, text, drop), self.offers, "Drop files here"),
-                                             ("From your phone", (self.allow, show), self.results, "Nothing yet")):
+                                             ("From your phone", (*self.kinds.values(), self.allow, show), self.results, "Nothing yet")):
             line = QHBoxLayout()
             line.setSpacing(6)
             line.addWidget(self.head(name), 1)
@@ -200,10 +215,14 @@ class PhonePage(QWidget):
         self.offers.note.setText("Text is waiting on your phone" if link.text and not rows else "Drop files here")
         self.offers.note.setVisible(not rows)
         self.allow.setVisible(not link.guest)
+        steps = next(HELP[name] for name, button in self.kinds.items() if button.isChecked())
         self.results.note.setText("Nothing yet" if link.guest else SILENT if link.answers is False
-                                  else OLD if link.knocked else HELP)
+                                  else OLD if link.knocked else steps)
+        for button in self.kinds.values():
+            button.setVisible(self.results.note.text() in HELP.values() and not self.came)
         self.results.note.setAlignment(Qt.AlignCenter if link.guest else Qt.AlignVCenter | Qt.AlignLeft)
         self.results.note.setVisible(not self.came)
+        QTimer.singleShot(0, self, self.fit)    # The lists get their size after this.
 
     def offer(self, paths):
         count = self.link.offer(paths)

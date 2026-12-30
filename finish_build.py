@@ -38,6 +38,12 @@ def finish(target: Path) -> None:
         if not (target / "_internal" / source.name).exists():
             shutil.copy(source, target / "_internal")
             print("added", source)
+    if Path("voice/whisper-cli.exe").exists():
+        reader = target / "_internal" / "voice" / "whisper-cli.exe"
+        ran = subprocess.run([str(reader), "-h"], capture_output=True, timeout=60)
+        print("speech reader:", ran.returncode, reader.stat().st_size)
+        if b"--language" not in ran.stdout + ran.stderr:
+            raise SystemExit("The speech reader does not run")
     with tempfile.TemporaryDirectory() as folder:
         report = Path(folder) / "report.txt"
         subprocess.run([str(target / "Pacecrest.exe"), "--self-check", str(report)], timeout=180)

@@ -42,6 +42,7 @@ from services.reader import Reader
 from services.reminders import Reminders
 from services.single import Only, call_other
 from services.updates import PAGE, Updates
+from services.voice import TONGUES, Voice
 from tasks import Tasks
 from ui.ask import AskPage, TranslatePage
 from ui.clipboard import ClipboardPage
@@ -66,12 +67,13 @@ from ui.status import Gauges, StatusLine
 from ui.style import style
 from ui.tabs import MORE, MorePage, SearchDoor, TabBar
 from ui.today import TodayPage
+from ui.voice import MicButton
 from ui.welcome import WelcomePage
 from windows import Hotkeys, excluded, keep_clipboard, zoom
 
 HEADER, FOOTER, SIDE = 46, 30, 24
 HEIGHTS = {"Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 420,
-           "More": 334, "Phone": 432, "Settings": 412, "Notes": 372, "Welcome": 404, "Lyrics": 324, "Today": 326,
+           "More": 334, "Phone": 432, "Settings": 436, "Notes": 372, "Welcome": 404, "Lyrics": 324, "Today": 326,
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
 SEARCH_WIDTH = 640
@@ -169,6 +171,15 @@ class Pacecrest(QWidget):
             self.tabs.addTab(page, name)
             page.go.connect(self.open_page)
             page.copy.connect(self.copy_text)
+        self.voice = Voice(folder if self.windows else None, self.assistant, self)
+        self.ask.line.insertWidget(1, MicButton(self.voice, "Ask", "Ask with your voice"))
+        self.translate.line.insertWidget(1, MicButton(self.voice, "Translate", "Translate your voice"))
+        self.mic = MicButton(self.voice, "Notes", "Speak your note", patient=True)
+        self.note_page.line.insertWidget(1, self.mic)
+        self.voice.said.connect(self.voice_said)
+        self.voice.heard.connect(self.words_heard)
+        self.voice.unready.connect(self.choose_voice)
+        self.voice.changed.connect(self.voice_moved)
         self.converter = Converter(folder / "documents.dat" if self.windows else None, protect, self)
         self.documents = DocumentsPage(self.converter)
         self.tabs.addTab(self.documents, "Documents")
@@ -345,19 +356,88 @@ class Pacecrest(QWidget):
         page.bluetooth.toggled.connect(self.set_bluetooth)
         self.power.said.connect(self.tell)
         page.quit.clicked.connect(QApplication.quit)
+        page.writer.currentIndexChanged.connect(lambda i: self.voice.set_with_ai(i == 1))
+        page.tongue.currentTextChanged.connect(lambda name: setattr(self.voice, "tongue", TONGUES[name]))
+        page.get_voice.clicked.connect(self.load_voice)
+        page.drop_voice.clicked.connect(self.voice.forget_model)
+        page.connect_ai.clicked.connect(lambda: self.open_page("Ask"))
+        page.mic_access.clicked.connect(lambda: self.browse(QUrl("ms-settings:privacy-microphone")))
+        self.voice.loaded.connect(page.show_load)
+        for signal in (self.voice.changed, self.assistant.changed):
+            signal.connect(self.show_voice)
+        self.show_voice()
         page.use.clicked.connect(self.use_calendar)
         page.backup.clicked.connect(self.save_backup)
         page.restore.clicked.connect(self.choose_backup)
         page.password.textEdited.connect(page.asking.hide)
         page.sure.clicked.connect(self.bring_backup)
         self.found = None       # a backup that was opened and waits for a yes
-        self.key = Hotkeys(self, {"search": self.open_search, "note": self.open_note,
+        self.key = Hotkeys(self, {"search": self.open_search, "note": self.open_note, "speak": self.speak_note,
                                   "hide": lambda: self.desktop.hide_notch()})
         for box in page.keys.values():
             box.waiting.connect(self.key.pause)
         QApplication.instance().installNativeEventFilter(self.key)
         QApplication.instance().aboutToQuit.connect(self.key.stop)
         self.desktop = Desktop(self, page)
+
+    # Voice
+
+    def show_voice(self):
+        self.options.show_voice(self.voice, [link.service.name for link in self.assistant.ears()])
+
+    def load_voice(self):
+        if self.voice.loading:
+            self.voice.stop_loading = True
+        else:
+            self.voice.load()
+
+    def choose_voice(self):
+        """A microphone was clicked, but nobody can write yet."""
+        self.open_page("Settings")
+        self.options.show_group("Voice")
+        self.notch.expand()
+        self.status.setText("Choose who writes down what you say, then click the microphone again")
+
+    def voice_moved(self):
+        if self.voice.listening:
+            self.note_page.expect_words()
+
+    def voice_said(self, text):
+        if self.is_open:
+            self.status.setText(text)
+        elif text and not self.voice.writing:
+            self.tell(text, "mic", 1)
+
+    def words_heard(self, who, text):
+        """Put spoken words where they belong, also when the notch has closed meanwhile."""
+        if who == "Notes":
+            self.note_page.hear_words(text)
+            if not self.is_open:
+                self.tell("Note written", "mic", 0)
+        elif who == "Ask":
+            self.ask.hear_words(text, self.options.speak_send.isChecked() and self.is_open)
+        else:
+            self.translate.hear_words(text)
+
+    def speak_note(self):
+        """Start an empty note and listen, or stop and write it down."""
+        if self.voice.listening:
+            self.voice.finish()
+            return
+        self.desktop.hidden = False
+        self.open_page("Notes")
+        self.notch.expand()
+        if not self.voice.writing:
+            self.note_page.start()
+        self.voice.toggle("Notes", True)
+
+    def speak_to(self, page):
+        self.open_page(page)
+        self.notch.expand()
+        if self.assistant.ready:
+            self.voice.toggle(page)
+        elif page == "Translate":
+            self.open_page("Ask")
 
     # Documents
 
@@ -446,6 +526,7 @@ class Pacecrest(QWidget):
 
     def rested(self):
         """The notch is closing. The camera must be off by the time it has closed."""
+        self.voice.finish()         # Nothing listens while the notch is closed. What was said is kept.
         self.home.rest()
         if self.tabs.name == "Search":  # Next time the notch is clicked, it opens on Home.
             self.tabs.open("Home")
@@ -928,6 +1009,7 @@ class Pacecrest(QWidget):
         self.reminders.timer.stop()
         self.phone.stop()
         self.reader.stop()
+        self.voice.stop()
         clock.active.clear()
         self.notes.stop()
         self.snippets.stop()

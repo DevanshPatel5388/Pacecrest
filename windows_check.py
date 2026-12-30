@@ -328,6 +328,51 @@ def check_words(pacecrest, check):
     check("words in a picture are copied", "platform" in said.lower())
 
 
+def check_voice(pacecrest, check, shoot):
+    """Let Windows speak a sentence, and let the speech reader of this PC write it down."""
+    import tempfile
+    import wave
+    from services.voice import RATE
+    voice, page = pacecrest.voice, pacecrest.options
+    check("the speech reader is here", voice.engine.is_file())
+    pacecrest.mic.click()
+    QTest.qWait(700)
+    check("a microphone asks for a choice first", pacecrest.tabs.name == "Settings" and page.get_voice.isVisible())
+    shoot("2-voice-settings")
+    page.get_voice.click()
+    end = time.monotonic() + 240
+    while voice.loading and time.monotonic() < end:
+        QTest.qWait(200)
+    check("the speech model is downloaded", voice.ready)
+    file = Path(tempfile.mkdtemp()) / "speech.wav"
+    say = ("Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+           "$f = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, 'Sixteen', 'Mono'); "
+           f"$s.SetOutputToWaveFile('{file}', $f); $s.Speak('Please buy fresh bread and call the doctor on Monday.'); $s.Dispose()")
+    subprocess.run(["powershell", "-NoProfile", "-Command", say])
+    with wave.open(str(file)) as sound:
+        raw = sound.readframes(sound.getnframes())
+    voice.ear.start = lambda: True      # The build server has no microphone.
+    pacecrest.speak_note()
+    check("the notch listens", voice.listening and pacecrest.tabs.name == "Notes")
+    for at in range(0, len(raw), RATE // 5):
+        voice.hear(raw[at:at + RATE // 5])
+    QTest.qWait(300)
+    shoot("2-voice-listening")
+    began = time.monotonic()
+    pacecrest.speak_note()
+    while voice.writing and time.monotonic() < began + 90:
+        QTest.qWait(50)
+    said = pacecrest.note_page.paper.toPlainText()
+    print("spoken note:", repr(said), "seconds", round(time.monotonic() - began, 1), "sound", round(len(raw) / 2 / RATE, 1))
+    check("speech becomes a note", "bread" in said.lower() and "monday" in said.lower())
+    check("no recording is left", not (voice.folder / "said.wav").exists())
+    del voice.ear.start
+    print("microphone on this PC:", voice.ear.start())
+    voice.ear.stop()
+    voice.forget_model()
+    check("the model can be deleted", not voice.has_model and not voice.ready)
+
+
 def check_documents(pacecrest, check, shoot):
     """Convert real files, and edit the result in the real window."""
     import tempfile
@@ -359,6 +404,7 @@ def check_documents(pacecrest, check, shoot):
             QTest.qWait(100)
         check("a PDF becomes a Word file", (folder / "Plan & notes (2).docx").exists())
     check_words(pacecrest, check)
+    check_voice(pacecrest, check, shoot)
     pacecrest.open_page("Documents")
     pacecrest.notch.expand()
     QTest.qWait(700)

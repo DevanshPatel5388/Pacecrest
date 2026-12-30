@@ -53,6 +53,7 @@ class NotesPage(QWidget):
         super().__init__()
         self.notes = notes
         self.key = ""               # the note on the paper, or empty for a new one
+        self.spoken = ""            # the note that spoken words go to
         self.busy = False
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 4, 0, 0)
@@ -91,6 +92,7 @@ class NotesPage(QWidget):
         self.drop.clicked.connect(self.remove)
         line.addWidget(self.copy_all)
         line.addWidget(self.drop)
+        self.line = line
         right.addLayout(line)
         row.addLayout(right, 1)
         notes.changed.connect(self.refresh)
@@ -115,10 +117,28 @@ class NotesPage(QWidget):
     def write(self):
         if not self.busy:
             self.busy = True
-            self.key = self.notes.put(self.key, self.paper.toPlainText())
+            before, self.key = self.key, self.notes.put(self.key, self.paper.toPlainText())
+            if not before and not self.spoken:      # Typing while speaking has just begun this note.
+                self.spoken = self.key
             self.busy = False
             self.refresh()
         self.describe()
+
+    def expect_words(self):
+        """Somebody begins to speak. The words belong to the note that is open now."""
+        self.spoken = self.key
+
+    def hear_words(self, text):
+        """Write spoken words into the note that was open when the speaking began."""
+        key = self.spoken
+        if key == self.key or not key and not self.paper.toPlainText().strip():
+            cursor = self.paper.textCursor()
+            before = self.paper.toPlainText()[:cursor.position()]
+            cursor.insertText((" " if before and not before[-1].isspace() else "") + text)
+            self.paper.setTextCursor(cursor)
+        else:                           # Another note is open by now.
+            note = self.notes.get(key)
+            self.notes.put(key if note else "", f"{note.text.rstrip()} {text}" if note else text)
 
     def refresh(self):
         """Show the list as it is now, with the open note marked."""

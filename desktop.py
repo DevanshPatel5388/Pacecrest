@@ -85,7 +85,8 @@ class Desktop:
         self.fresh = bool(self.settings) and not self.settings.allKeys()    # Pacecrest was never used here.
         if self.settings:
             for key, box in [('theme', form.themes), ('look', form.mode), ('size', form.scale), ('position', self.anchor), ('screen', self.display),
-                             ('translate', panel.translate.language)]:
+                             ('translate', panel.translate.language),
+                             ('voice', form.writer), ('tongue', form.tongue)]:
                 index = box.findText(self.settings.value(key, ''))
                 if index >= 0:
                     box.setCurrentIndex(index)
@@ -96,7 +97,7 @@ class Desktop:
                              ('lyrics', panel.find_lyrics), ('strip', panel.strip),
                              ('tint', form.tint), ('contrast', form.strong), ('battery', form.battery),
                              ('bluetooth', form.bluetooth), ('updates', form.updates), ('over', form.over),
-                             ('remind', form.remind), ('capture', form.always)]:
+                             ('remind', form.remind), ('capture', form.always), ('speaksend', form.speak_send)]:
                 box.setChecked(self.settings.value(key, box.isChecked(), type=bool))
                 box.toggled.connect(lambda value, k=key: self.settings.setValue(k, value))
             panel.tasks.restore(self.settings)
@@ -121,6 +122,7 @@ class Desktop:
             self.entries = {"search": self.menu.addAction("Search or ask", panel.open_search),
                             "note": self.menu.addAction("Quick note", panel.open_note),
                             "hide": self.menu.addAction("Hide or show the notch", self.hide_notch)}
+            self.entries["speak"] = self.menu.addAction("Speak a note", panel.speak_note)
             self.show_keys()
             self.menu.addSeparator()
             self.menu.addAction("Add a task", panel.tasks.add)

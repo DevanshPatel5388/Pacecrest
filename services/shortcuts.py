@@ -3,6 +3,7 @@
 ACTIONS = {     # name: (what it does, the keys it starts with). No keys means off.
     "search": ("Search or ask", "Ctrl+Alt+Space"),
     "note": ("Write a quick note", "Ctrl+Alt+N"),
+    "speak": ("Speak a note", "Ctrl+Alt+M"),
     "hide": ("Hide or show the notch", "Ctrl+Alt+H"),
     "paste": ("Paste the next queued item", ""),
 }

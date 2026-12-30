@@ -355,6 +355,7 @@ class AskPage(QWidget):
         self.act.clicked.connect(lambda: self.halt() if self.number else self.send())
         line.addWidget(self.box, 1)
         line.addWidget(self.act)
+        self.line = line
         column.addLayout(line)
         self.stack.addWidget(work)
         self.form = ConnectForm(assistant)
@@ -394,6 +395,13 @@ class AskPage(QWidget):
         if text and not self.number:
             self.box.clear()
             self.put(text)
+
+    def hear_words(self, text, send):
+        """Take a question that was spoken. @param send ask it now, or leave it in the box."""
+        self.box.setText(f"{self.box.text().strip()} {text}".strip())
+        self.box.setFocus()
+        if send:
+            self.send()
 
     def work_on_copy(self, job):
         text = QApplication.clipboard().text().strip()
@@ -543,6 +551,7 @@ class TranslatePage(QWidget):
         self.act.clicked.connect(lambda: self.halt() if self.number else self.send())
         self.take = Button("Copy")
         self.take.clicked.connect(lambda: self.copy.emit(self.result.toPlainText().strip()))
+        self.line = line
         line.addWidget(self.count, 1)
         for part in (paste, self.act, self.take):
             line.addWidget(part)
@@ -572,6 +581,12 @@ class TranslatePage(QWidget):
             self.halt()
             self.source.setPlainText(text)
             self.send()
+
+    def hear_words(self, text):
+        """Translate what was spoken."""
+        self.halt()
+        self.source.setPlainText(text)
+        self.send()
 
     def turn(self):
         """Put the translation on the left, and aim for the language it came from."""

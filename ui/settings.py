@@ -5,14 +5,16 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPus
                                QStackedLayout, QVBoxLayout, QWidget)
 
 from services.shortcuts import ACTIONS, KEYS, spell
+from services.voice import MODEL_SIZE, TONGUES
 from ui.elements import QUIET, WHITE, Button, Choice, Element, IconButton, Switch, font
 from ui.icons import icon
 from ui.ink import veil
 from version import VERSION
 
-GROUPS = {"Look": "sun", "Notch": "home", "Music and calendar": "note", "Shortcuts": "keys",
+GROUPS = {"Look": "sun", "Notch": "home", "Music and calendar": "note", "Voice": "mic", "Shortcuts": "keys",
           "Privacy and backup": "shield"}
 SIZES = {"Normal size": 1.0, "Larger": 1.15, "Largest": 1.3}
+WRITERS = ("This PC", "My connected AI")
 LOOKS = ("Dark", "Light", "Same as Windows")
 
 
@@ -163,6 +165,7 @@ class SettingsPage(QWidget):
         self.build_look(self.columns["Look"])
         self.build_notch(self.columns["Notch"])
         self.build_media(self.columns["Music and calendar"])
+        self.build_voice(self.columns["Voice"])
         self.build_keys(self.columns["Shortcuts"])
         self.build_data(self.columns["Privacy and backup"])
         for column in self.columns.values():
@@ -254,6 +257,56 @@ class SettingsPage(QWidget):
         self.line(column, self.calendar, choose, self.use)
         self.remind = self.switch(column, "Remind me 5 minutes before an event", True)
         self.hint(column, "The link opens your calendar. Pacecrest stores it encrypted and only reads from it.")
+
+    def build_voice(self, column):
+        self.hint(column, "Click a microphone on Ask, Translate or Notes, then speak. Pacecrest listens only then. It stops "
+                          "when you click again or close the notch, and after 5 minutes. Recordings are not kept.")
+        self.writer, self.tongue = Choice(), Choice()
+        self.writer.addItems(WRITERS)
+        self.tongue.addItems(TONGUES)
+        self.writer.setAccessibleName("Who writes down what you say")
+        self.tongue.setAccessibleName("The language you speak")
+        self.line(column, "Written down by", self.writer, None)
+        self.line(column, "Language", self.tongue, None)
+        self.about_voice = self.hint(column, "")
+        self.get_voice, self.drop_voice = Button(f"Download ({MODEL_SIZE} MB)"), Button("Delete the download")
+        self.get_voice.setObjectName("primary")
+        self.connect_ai = Button("Connect an AI")
+        self.connect_ai.setObjectName("primary")
+        self.mic_access = Button("Microphone access in Windows")
+        self.line(column, self.get_voice, self.connect_ai, self.drop_voice, self.mic_access, None)
+        self.speak_send = self.switch(column, "Send my question as soon as I stop speaking", True,
+                                      "When this is off, your words wait in the box until you press Enter.")
+
+    def show_voice(self, voice, names):
+        """Say what the voice needs. @param names the connected AIs that can listen."""
+        ai = voice.with_ai
+        if ai:
+            text = (f"{names[0]} writes it down, so your voice is sent there. More accurate, above all in other languages."
+                    if names else "Groq, Gemini and Mistral can do this for free, OpenAI for a small price. Connect one first.")
+        elif not voice.engine.is_file():
+            text = "This copy of Pacecrest has no speech reader. Choose your AI instead."
+        elif voice.has_model:
+            text = "Ready. Free and private: your voice never leaves this PC."
+        else:
+            text = ("Free and private: your voice never leaves this PC. It needs one download from huggingface.co. "
+                    "Good for clear speech; your AI is more accurate in other languages.")
+        self.about_voice.setText(text)
+        self.get_voice.setVisible(not ai and not voice.has_model and voice.engine.is_file())
+        self.drop_voice.setVisible(not ai and voice.has_model)
+        self.connect_ai.setVisible(ai and not names)
+        if not voice.loading:
+            self.get_voice.setText(f"Download ({MODEL_SIZE} MB)")
+            self.get_voice.updateGeometry()
+
+    def show_load(self, percent, trouble):
+        if trouble:
+            self.said.emit(trouble)
+        elif percent < 100:
+            self.get_voice.setText(f"{percent}% \u2022 Stop")
+            self.get_voice.updateGeometry()
+        else:
+            self.said.emit("Ready. Click a microphone and speak.")
 
     def build_keys(self, column):
         self.hint(column, "These keys work in every app. Click a box, then press the new keys. "

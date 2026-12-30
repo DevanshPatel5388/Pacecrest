@@ -17,6 +17,7 @@ SHAPES = {
     "wrench": f'<path d="M20.500 7.500a5 5 0 0 1-6.700 6L7 20.300 3.700 17l6.800-6.800a5 5 0 0 1 6-6.700L13.500 6.500l1 3 3 1z" {STROKE}/>',
     "up": f'<path d="M5 15l7-7 7 7" {STROKE}/>',
     "down": f'<path d="M5 9l7 7 7-7" {STROKE}/>',
+    "mic": f'<rect x="9" y="2.500" width="6" height="11.500" rx="3" {STROKE}/><path d="M5 11.500a7 7 0 0 0 14 0M12 18.500V22" {STROKE}/>',
     "pin": f'<path d="M8.500 3h7l-1 7 3.500 4H6l3.500-4z" fill="C"/><path d="M12 14v7" {STROKE}/>',
     "check": f'<path d="M4 13l5 5L20 6" {STROKE}/>',
     "globe": f'<circle cx="12" cy="12" r="9" {STROKE}/><path d="M3 12h18M12 3c3.500 3 3.500 15 0 18M12 3c-3.500 3-3.500 15 0 18" {STROKE}/>',

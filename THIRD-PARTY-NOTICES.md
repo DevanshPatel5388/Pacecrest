@@ -17,6 +17,12 @@ You may replace the Qt and PySide6 libraries with your own compatible builds. Th
 
 The Qt Multimedia module includes FFmpeg libraries under the GNU Lesser General Public License, version 2.1 or later (`licenses/LGPL-2.1.txt`). Source and details: https://ffmpeg.org/ and https://doc.qt.io/qt-6/qtmultimedia-index.html
 
+## whisper.cpp (writes down speech on this PC)
+
+`_internal\voice\whisper-cli.exe` is built from whisper.cpp 1.9.2 with ggml, copyright The ggml authors, under the MIT License (`licenses/whisper.cpp-MIT.txt`). Source: https://github.com/ggml-org/whisper.cpp
+
+The speech model is not part of Pacecrest. When you choose to download it, it comes from https://huggingface.co/ggerganov/whisper.cpp. It is OpenAI's Whisper "base" model in the format of whisper.cpp, under the MIT License.
+
 ## Python packages
 
 | Package | License | Source |

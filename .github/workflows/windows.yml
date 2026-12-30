@@ -17,6 +17,27 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Keep the speech reader between builds
+        id: voice
+        uses: actions/cache@v4
+        with:
+          path: voice
+          key: voice-306c88f4d1286aec1bf96e544632897886af5501-1
+      - name: Make the speech reader from the source of whisper.cpp 1.9.2
+        if: steps.voice.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          git init -q speech
+          git -C speech fetch -q --depth 1 https://github.com/ggml-org/whisper.cpp 306c88f4d1286aec1bf96e544632897886af5501
+          git -C speech checkout -q FETCH_HEAD
+          # One file that needs nothing else on the PC: no OpenMP, no separate runtime.
+          cmake -S speech -B speech/build -A x64 -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DGGML_NATIVE=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          cmake --build speech/build --config Release --target whisper-cli -j 4
+          if ($LASTEXITCODE) { throw 'The speech reader was not built' }
+          New-Item -ItemType Directory -Force voice | Out-Null
+          Copy-Item speech/build/bin/Release/whisper-cli.exe voice
+          Remove-Item -Recurse -Force speech
       - name: Build per-user installer
         shell: cmd
         run: call Build-Pacecrest.cmd

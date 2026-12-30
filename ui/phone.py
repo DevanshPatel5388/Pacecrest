@@ -4,15 +4,18 @@ from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QStackedLayout, QVBoxLayout, QWidget)
 
-from services.phone import addresses
+from services import firewall
+from services.phone import networks
 from ui.documents import Results
 from ui.elements import Button, Choice
 from ui.ink import dress
 from ui.qr import QrCode
 from utilities import Shelf
 
-HELP = ("Phone cannot open the page? Check that both use the same Wi-Fi, not a guest one. When Windows asks, allow "
-        "Pacecrest in the firewall. No shared Wi-Fi? Connect this PC to the hotspot of your phone.")
+HELP = ("Page does not open on the phone?\n"
+        "1.  Choose Allow in firewall above, then Yes.\n"
+        "2.  Turn off mobile data and any VPN on the phone, and do not use a guest Wi-Fi.\n"
+        "3.  Android 17: Settings > Apps > Chrome > Permissions > Nearby devices > Allow.")
 
 
 class Offers(Shelf):
@@ -99,7 +102,7 @@ class PhonePage(QWidget):
         self.nets.setFixedWidth(214)
         self.nets.setAccessibleName("Network address of this PC")
         self.nets.setToolTip("This PC has several networks. Choose the one your phone is in.")
-        self.nets.activated.connect(lambda i: self.start(self.nets.itemText(i)))
+        self.nets.activated.connect(lambda i: self.start(self.nets.itemData(i)))
         left.addWidget(self.nets)
         left.addStretch()
         line = QHBoxLayout()
@@ -126,8 +129,11 @@ class PhonePage(QWidget):
         drop.clicked.connect(self.withdraw)
         show = Button("Open folder")
         show.clicked.connect(self.open_folder)
+        self.allow = Button("Allow in firewall")
+        self.allow.setToolTip("Lets devices in your own network reach Pacecrest. Windows asks you first.")
+        self.allow.clicked.connect(self.open_firewall)
         for name, buttons, things, empty in (("To your phone", (files, text, drop), self.offers, "Drop files here"),
-                                             ("From your phone", (show,), self.results, "Nothing yet")):
+                                             ("From your phone", (self.allow, show), self.results, "Nothing yet")):
             line = QHBoxLayout()
             line.setSpacing(6)
             line.addWidget(self.head(name), 1)
@@ -161,22 +167,26 @@ class PhonePage(QWidget):
             return
         self.said.emit("This PC is not in a network. Connect it to your Wi-Fi first.")
 
+    def open_firewall(self):
+        self.said.emit("Allowed. Now scan the code again." if firewall.allow() else "The firewall was not changed")
+
     def refresh(self):
         link = self.link
         self.stack.setCurrentIndex(int(link.on))
         self.code.show_text(link.url)
         if link.on:
-            there = addresses()
+            there = networks()
             self.nets.setVisible(len(there) > 1 and not link.guest)
             self.nets.clear()
-            self.nets.addItems(there)
-            self.nets.setCurrentText(link.address)
+            for address, name in there:
+                self.nets.addItem(f"{name}  {address}", address)
+            self.nets.setCurrentIndex(self.nets.findData(link.address))
             if link.here:
                 self.state.setText(f"{link.device} is connected")
             elif link.guest:
                 self.state.setText(f"{link.device} is away. Open the page on it again.")
             else:
-                self.state.setText("Scan this with the camera of your phone, then open the link.")
+                self.state.setText(f"Scan this with the camera of your phone. It opens {link.address}.")
             dress(self.state, "font-weight:600;color:%s;" % ("{green}" if link.here else "{ink}"))
         rows = [str(path) for path in link.files.values()]
         if rows != [self.offers.item(i).text() for i in range(self.offers.count())]:
@@ -184,7 +194,9 @@ class PhonePage(QWidget):
             self.offers.addItems(rows)
         self.offers.note.setText("Text is waiting on your phone" if link.text and not rows else "Drop files here")
         self.offers.note.setVisible(not rows)
+        self.allow.setVisible(not link.guest)
         self.results.note.setText("Nothing yet" if link.guest else HELP)
+        self.results.note.setAlignment(Qt.AlignCenter if link.guest else Qt.AlignVCenter | Qt.AlignLeft)
         self.results.note.setVisible(not self.came)
 
     def offer(self, paths):

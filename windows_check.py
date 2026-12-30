@@ -253,8 +253,17 @@ def check_scan(bot, folder, trouble, check):
 def check_phone(pacecrest, check, shoot):
     """Start the link on the real network address and send a file as a phone would."""
     from urllib.request import ProxyHandler, Request, build_opener
-    from services.phone import addresses
-    print("addresses:", addresses())
+    from services import firewall
+    from services.phone import networks, way_out
+    print("networks:", networks(), "way out:", way_out())
+    check("the network that leads out comes first", networks()[0][0] == way_out())
+    clear, add = firewall.commands(sys.executable)
+    subprocess.run(f'cmd.exe /d /c "{clear} & {add}"', capture_output=True)
+    rule = subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={firewall.RULE}", "verbose"],
+                          capture_output=True, text=True).stdout
+    print(rule)
+    check("the firewall lets the own network in", "LocalSubnet" in rule and "Allow" in rule)
+    subprocess.run(["netsh", "advfirewall", "firewall", "delete", "rule", f"name={firewall.RULE}"], capture_output=True)
     pacecrest.open_page("Phone")
     pacecrest.notch.expand()
     if not pacecrest.phone.start():

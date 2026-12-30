@@ -69,6 +69,7 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `services/backup.py`, `services/again.py` | Backup and restore, and starting again. A new data file must be added to `FILES` |
 | `ui/welcome.py` | The tour on the first start |
 | `services/updates.py`, `version.py` | Asks GitHub for a newer version |
+| `services/firewall.py` | The rule that lets a phone in. Windows asks for administrator rights |
 | `services/countdown.py`, `services/reminders.py` | Quick timers, and reminders before calendar events |
 | `services/maths.py` | Works out a typed sum without running code |
 | `services/former.py` | Brings over what was saved under the old name |

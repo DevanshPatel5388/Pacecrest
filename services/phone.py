@@ -11,6 +11,7 @@ import json
 import re
 import secrets
 import shutil
+import socket
 import sys
 import threading
 import time
@@ -36,24 +37,42 @@ NAMES = {"CON", "PRN", "AUX", "NUL", *(f"{port}{n}" for port in ("COM", "LPT") f
 PAGE = Path(__file__).resolve().parent.parent / "assets" / "phone.html"
 
 
-def addresses():
-    """@return the addresses of this PC in its own network, the most likely one first."""
+def way_out():
+    """@return the address this PC uses to reach other networks. Nothing is sent to find out."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect(("192.0.2.1", 9))
+            return probe.getsockname()[0]
+        except OSError:
+            return ""
+
+
+def order(places, out):
+    """Put the network that a phone at home shares first.
+
+    A PC can have several, such as its own hotspot, a VPN, or those of virtual machines. The one
+    that leads to the router is right.
+    @param places (address, name, whether it is virtual, whether it is Wi-Fi) of each network.
+    """
+    return sorted(places, key=lambda place: (place[2], place[0] != out, not place[3], place[0]))
+
+
+def networks():
+    """@return (address, name) of this PC in each of its networks, the most likely one first."""
     found = []
     for place in QNetworkInterface.allInterfaces():
-        flags = place.flags()
+        flags, name = place.flags(), place.humanReadableName()
         if not (flags & QNetworkInterface.IsUp and flags & QNetworkInterface.IsRunning) or flags & QNetworkInterface.IsLoopBack:
             continue
-        kind = place.type()
-        rank = (bool(VIRTUAL.search(place.humanReadableName())) or kind == QNetworkInterface.Virtual,
-                kind != QNetworkInterface.Wifi, kind != QNetworkInterface.Ethernet)
         for entry in place.addressEntries():
             address = entry.ip()
             if address.protocol() == QAbstractSocket.IPv4Protocol:
                 text = address.toString()
                 where = ipaddress.ip_address(text)
                 if where.is_private and not where.is_link_local:
-                    found.append((rank, text))
-    return [text for _, text in sorted(found)]
+                    found.append((text, name, bool(VIRTUAL.search(name)) or place.type() == QNetworkInterface.Virtual,
+                                  place.type() == QNetworkInterface.Wifi))
+    return [(address, name) for address, name, *_ in order(found, way_out())]
 
 
 def folder():
@@ -284,9 +303,9 @@ class PhoneLink(QObject):
         return f"http://{self.address}:{self.server.server_port}/{self.token}/" if self.server else ""
 
     def start(self, address=""):
-        """Open the door. @param address one of addresses(). @return False when there is no network."""
+        """Open the door. @param address one of networks(). @return False when there is no network."""
         self.stop()
-        address = address or next(iter(addresses()), "")
+        address = address or next((address for address, _ in networks()), "")
         if not address:
             return False
         self.folder = self.where()

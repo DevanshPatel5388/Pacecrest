@@ -14,7 +14,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from services import phone
+from services import firewall, phone
 from services.phone import PhoneLink, device_of, safe_name
 
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)"
@@ -131,6 +131,19 @@ class PhoneTest(unittest.TestCase):
         time.sleep(.5)
         with self.assertRaises(OSError):
             self.call(key=token)
+
+    def test_the_right_network_comes_first(self):
+        home, hotspot = ("192.168.2.14", "Wi-Fi", False, True), ("192.168.137.1", "Local Area Connection* 10", False, True)
+        machine, cable = ("172.20.0.1", "vEthernet (WSL)", True, False), ("10.0.0.5", "Ethernet", False, False)
+        self.assertEqual(phone.order([hotspot, machine, home], home[0])[0], home)
+        self.assertEqual(phone.order([hotspot, home, cable], cable[0])[0], cable)
+        self.assertEqual(phone.order([machine, home], machine[0])[0], home)     # A VPN or virtual network leads out.
+
+    def test_firewall_rule(self):
+        clear, add = firewall.commands(r"C:\A & B\Pacecrest.exe")
+        self.assertIn(r'program="C:\A & B\Pacecrest.exe"', clear)
+        self.assertIn("remoteip=localsubnet", add)
+        self.assertIn("protocol=TCP", add)
 
     def test_names(self):
         for name, clean in (("a/b\\c.png", "c.png"), ("con.txt", "_con.txt"), ("  .. ", "File"), ("a\u202egnp.exe", "a_gnp.exe"),

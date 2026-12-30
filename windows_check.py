@@ -448,7 +448,7 @@ def check_online(pacecrest):
         print("online weather failed:", repr(error))
     from services.assistant import SERVICES, Trouble, models
     for kind, service in SERVICES.items():
-        if kind == "own":
+        if not service.base:        # Its address is typed by the person, or made when Qwen starts.
             continue
         try:
             print("online AI:", kind, models(service, "not-a-real-key", kind))

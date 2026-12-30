@@ -216,7 +216,8 @@ Move photos, videos, files, text and links between your PC and an iPhone or Andr
   1. On the PC, choose **Allow in firewall** on the Phone page, then **Yes**. This adds one rule, for devices in your own network only.
   2. On the phone, turn off mobile data and any VPN. Do not use a guest Wi-Fi, because it keeps devices apart.
   3. On Android 17, allow Chrome to reach your network: **Settings > Apps > Chrome > Permissions > Nearby devices**.
-  4. If the PC shows several networks under the code, choose the one your phone is in.
+  4. Still nothing? Some routers keep devices apart. Turn on the hotspot of your phone, connect the PC to it, and scan the new code.
+  5. If the PC shows several networks under the code, choose the one your phone is in.
 - The link is not encrypted, so use a Wi-Fi that you trust. Its address holds a random key, only one device can use it, and it ends when you stop it or after 15 minutes without use.
 
 ### Clipboard with bulk paste

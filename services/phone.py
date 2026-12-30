@@ -6,6 +6,7 @@ and the first device that opens it is the only one that may use it. The page is 
 encrypted, because phones refuse certificates that a PC makes for itself, so the person is
 told to use a Wi-Fi they trust.
 """
+import http.client
 import ipaddress
 import json
 import re
@@ -109,6 +110,10 @@ class Door(ThreadingHTTPServer):
     def __init__(self, where, link):
         self.link = link
         super().__init__(where, Guest)
+
+    def verify_request(self, request, client_address):
+        self.link.knock(client_address[0])
+        return True
 
     def handle_error(self, request, client_address):
         pass                    # A phone that leaves in the middle is ordinary.
@@ -273,6 +278,7 @@ class PhoneLink(QObject):
     file_came = Signal(str)
     text_came = Signal(str)
     seen = Signal()
+    news = Signal()                     # the self-test ended, or a device knocked
 
     def __init__(self, parent=None, folder=folder):
         super().__init__(parent)
@@ -283,6 +289,9 @@ class PhoneLink(QObject):
         self.guest, self.device = "", ""
         self.last = 0.0                 # when the phone was heard last
         self.on = self.here = False
+        self.answers = None             # whether this PC can open its own page, None until that is known
+        self.knocked = False            # whether any other device has reached this PC
+        self.closing = None
         self.files = {}                 # id: path of the files offered to the phone
         self.text = ""                  # text offered to the phone
         self.lock = threading.Lock()
@@ -309,6 +318,8 @@ class PhoneLink(QObject):
         if not address:
             return False
         self.folder = self.where()
+        if self.closing:
+            self.closing.join(2)        # The usual port is free again then.
         for port in (PORT, 0):
             try:
                 self.server = Door((address, port), self)
@@ -320,10 +331,26 @@ class PhoneLink(QObject):
         self.token, self.address = secrets.token_urlsafe(16), address
         self.guest = self.device = ""
         self.on, self.here, self.last = True, False, time.monotonic()
+        self.answers, self.knocked = None, False
         threading.Thread(target=self.server.serve_forever, kwargs=dict(poll_interval=.2), daemon=True).start()
+        threading.Thread(target=self.try_out, args=(self.server,), daemon=True).start()
         self.watch.start()
         self.changed.emit()
         return True
+
+    def try_out(self, server):
+        """Knock on the own door, to tell a fault of this PC from one of the network."""
+        line = http.client.HTTPConnection(*server.server_address[:2], timeout=6)
+        try:
+            line.request("GET", "/")
+            good = line.getresponse().status == 404
+        except (OSError, http.client.HTTPException):
+            good = False
+        finally:
+            line.close()
+        if server is self.server:
+            self.answers = good
+            self.tell(self.news)
 
     def stop(self):
         """Close the door. The address never works again."""
@@ -337,7 +364,8 @@ class PhoneLink(QObject):
             def close():
                 server.shutdown()
                 server.server_close()
-            threading.Thread(target=close, daemon=True).start()
+            self.closing = threading.Thread(target=close, daemon=True)
+            self.closing.start()
             self.changed.emit()
 
     def look(self):
@@ -346,11 +374,19 @@ class PhoneLink(QObject):
         here = bool(self.guest) and away < HERE
         if self.on and away > IDLE:
             self.stop()
+        elif self.on and not self.guest and not self.address.startswith("127.") and self.address not in dict(networks()):
+            self.start()                # The PC moved to another network, such as the hotspot of the phone.
         elif here != self.here:
             self.here = here
             self.changed.emit()
 
     # Called by the server's threads
+
+    def knock(self, address):
+        """Some device opened a connection, with the right code or not."""
+        if address != self.address and not self.knocked:
+            self.knocked = True
+            self.tell(self.news)
 
     def welcome(self, address, agent):
         """Let the first device in, and nobody else."""

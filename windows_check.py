@@ -270,7 +270,8 @@ def check_phone(pacecrest, check, shoot):
         print("no network for the phone link")
         return
     print("phone link:", pacecrest.phone.url.rsplit("/", 2)[0])
-    QTest.qWait(700)
+    QTest.qWait(1500)
+    check("the self-test of the phone link works", pacecrest.phone.answers is True)
     shoot("2-phone-waiting")
     web = build_opener(ProxyHandler({}))
     head = {"User-Agent": "Mozilla/5.0 (iPhone)"}

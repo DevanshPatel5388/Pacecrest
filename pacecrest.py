@@ -39,6 +39,7 @@ from services.phone import PhoneLink
 from services.places import Places
 from services.power import Power
 from services.reminders import Reminders
+from services.single import Only, call_other
 from services.updates import PAGE, Updates
 from tasks import Tasks
 from ui.ask import AskPage, TranslatePage
@@ -502,6 +503,11 @@ class Pacecrest(QWidget):
         self.update_.setVisible(bool(version))
         if version:
             self.notch.say("Update available", loud=True)
+
+    def show_again(self):
+        """The person started Pacecrest although it runs already."""
+        self.desktop.hidden = False
+        self.notch.expand()
 
     def open_note(self):
         """Open an empty note, or close the notes when they are already there."""
@@ -1176,7 +1182,11 @@ if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--self-check":
         self_check(sys.argv[2])
         sys.exit()
+    if call_other():
+        sys.exit()
     app.setQuitOnLastWindowClosed(False)
     app.setStyleSheet(style())
+    only = Only(app)
     pacecrest = Pacecrest()
+    only.called.connect(pacecrest.show_again)
     app.exec()

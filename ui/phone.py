@@ -12,10 +12,14 @@ from ui.ink import dress
 from ui.qr import QrCode
 from utilities import Shelf
 
-HELP = ("Page does not open on the phone?\n"
-        "1.  Choose Allow in firewall above, then Yes.\n"
-        "2.  Turn off mobile data and any VPN on the phone, and do not use a guest Wi-Fi.\n"
-        "3.  Android 17: Settings > Apps > Chrome > Permissions > Nearby devices > Allow.")
+HELP = ("No phone has reached this PC yet. Does the page not open?\n"
+        "1.  Choose Allow in firewall above, then Yes. Turn off mobile data and VPN on the phone.\n"
+        "2.  Android 17: Settings > Apps > Chrome > Permissions > Nearby devices > Allow.\n"
+        "3.  Still nothing? The router may keep devices apart. Turn on the hotspot of your phone and "
+        "connect this PC to it. A new code appears here.")
+SILENT = ("This PC cannot open its own page. A security app may be blocking Pacecrest. Allow Pacecrest there, "
+          "then stop the link and start it again.")
+OLD = "A device reached this PC, but not with this code. Scan the code on the left again."
 
 
 class Offers(Shelf):
@@ -42,6 +46,7 @@ class PhonePage(QWidget):
         self.stack.addWidget(self.intro())
         self.stack.addWidget(self.live())
         link.changed.connect(self.refresh)
+        link.news.connect(self.refresh)
         link.file_came.connect(self.take)
         self.refresh()
 
@@ -146,7 +151,7 @@ class PhonePage(QWidget):
             things.note.setObjectName("hint")
             things.note.setAlignment(Qt.AlignCenter)
             things.note.setWordWrap(True)
-            things.note.setContentsMargins(24, 0, 24, 0)
+            things.note.setContentsMargins(14, 0, 14, 0)
             things.note.setAttribute(Qt.WA_TransparentForMouseEvents)
         return page
 
@@ -195,7 +200,8 @@ class PhonePage(QWidget):
         self.offers.note.setText("Text is waiting on your phone" if link.text and not rows else "Drop files here")
         self.offers.note.setVisible(not rows)
         self.allow.setVisible(not link.guest)
-        self.results.note.setText("Nothing yet" if link.guest else HELP)
+        self.results.note.setText("Nothing yet" if link.guest else SILENT if link.answers is False
+                                  else OLD if link.knocked else HELP)
         self.results.note.setAlignment(Qt.AlignCenter if link.guest else Qt.AlignVCenter | Qt.AlignLeft)
         self.results.note.setVisible(not self.came)
 

@@ -139,6 +139,34 @@ class PhoneTest(unittest.TestCase):
         self.assertEqual(phone.order([hotspot, home, cable], cable[0])[0], cable)
         self.assertEqual(phone.order([machine, home], machine[0])[0], home)     # A VPN or virtual network leads out.
 
+    def test_says_where_it_stops(self):
+        self.assertTrue(until(lambda: self.link.answers))
+        self.assertFalse(self.link.knocked)         # The own test does not count as a phone.
+        self.link.knock("192.168.2.20")
+        self.assertTrue(self.link.knocked)
+        port = urlsplit(self.link.url).port
+        with patch.object(phone, "PORT", port):
+            self.link.start("127.0.0.1")
+        self.assertEqual(urlsplit(self.link.url).port, port)
+        self.assertFalse(self.link.knocked)
+
+    def test_follows_to_another_network(self):
+        with patch.object(phone, "networks", lambda: [("127.0.0.1", "Hotspot")]):
+            old, self.link.address = self.link.token, "192.168.2.251"
+            self.link.look()
+        self.assertEqual(self.link.address, "127.0.0.1")
+        self.assertNotEqual(self.link.token, old)
+
+    def test_one_copy(self):
+        from services.single import Only, call_other
+        place = f"Pacecrest-test-{os.getpid()}"
+        self.assertFalse(call_other(place))
+        only, called = Only(place=place), []
+        only.called.connect(lambda: called.append(1))
+        self.assertTrue(call_other(place))
+        self.assertTrue(until(lambda: called))
+        only.server.close()
+
     def test_firewall_rule(self):
         clear, add = firewall.commands(r"C:\A & B\Pacecrest.exe")
         self.assertIn(r'program="C:\A & B\Pacecrest.exe"', clear)

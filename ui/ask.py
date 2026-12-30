@@ -70,6 +70,9 @@ def as_html(markdown):
     return re.sub(r"font-size:\d+pt;|font-family:'(?!mono)[^;]*;", "", body[1]) if body else html.escape(markdown)
 
 
+REPORT = "https://github.com/DevanshPatel5388/Pacecrest/issues/new?title=Report%20an%20AI%20reply"
+
+
 def usage_link(text):
     """A line with a link to the page where a person sees and limits what Pacecrest used."""
     label = QLabel(f'{text}<a href="{USAGE}" style="color:{LINK.name()};">Manage usage</a>')
@@ -490,6 +493,12 @@ class AskPage(QWidget):
         self.take.setFixedHeight(28)
         self.take.clicked.connect(self.copy_answer)
         jobs.addWidget(self.take)
+        report = Button("Report")       # The Store asks for a way to report what an AI wrote.
+        report.setFixedHeight(28)
+        report.setToolTip("Tell the maker of Pacecrest about a reply that is wrong or harmful. "
+                          "Opens a public page on GitHub; nothing of your chat is sent.")
+        report.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(REPORT)))
+        jobs.addWidget(report)
         column.addLayout(jobs)
         line = QHBoxLayout()
         line.setSpacing(7)

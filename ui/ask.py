@@ -1,7 +1,7 @@
 """The Ask and Translate pages, and the form that connects an AI service."""
 import html
 import re
-from datetime import date
+from datetime import date, datetime
 
 from PySide6.QtCore import QRectF, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QPainter, QTextDocument
@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QPl
 
 from services.assistant import SERVICES, claude_link, has_claude
 from services.chatgpt import USAGE
+from services.chats import Chats
 from services.local import MODELS, memory, suggest
 from ui.elements import Button, Choice, IconButton, Switch
 from ui.ink import LINK, QUIET, RED, dress, look
@@ -246,7 +247,7 @@ class ConnectForm(QWidget):
         column.addLayout(row)
         self.note = QLabel()
         self.safe = safe = QLabel("Pacecrest sends only what you ask or translate, straight to the service that answers. Your keys and "
-                      "sign-in are saved encrypted on this PC. Conversations are not saved.")
+                      "sign-in are saved encrypted on this PC, and so is your chat history.")
         for label in (self.note, safe):
             label.setWordWrap(True)
             label.setObjectName("hint")
@@ -416,14 +417,16 @@ class ConnectForm(QWidget):
 
 
 class AskPage(QWidget):
-    """A short conversation. It is gone when Pacecrest closes."""
+    """A conversation with the AI the person chose, and the earlier ones."""
     go = Signal(str)
     copy = Signal(str)
 
-    def __init__(self, assistant):
+    def __init__(self, assistant, chats=None):
         super().__init__()
         self.assistant = assistant
-        self.talk = []          # {"role", "content"}, plus "shown" for shortened questions
+        self.chats = chats or Chats()
+        self.talk = self.chats.current["talk"]  # {"role", "content"}, plus "shown" for shortened questions
+        self.waiting = None     # (question, shown) that needs a yes before it goes online
         self.number = 0         # the running request
         self.trouble = ""
         self.news = ""          # why another AI answered
@@ -434,19 +437,43 @@ class AskPage(QWidget):
         column.setSpacing(8)
         top = switcher("Ask", self.go.emit)
         top.addStretch()
+        self.ai = Choice()
+        self.ai.setToolTip("The AI that answers")
+        self.ai.setAccessibleName("AI")
+        self.ai.setFixedWidth(118)
+        self.ai.activated.connect(lambda i: self.switch(self.ai.itemData(i)))
         self.model = Choice()
         self.model.setToolTip("The AI model that answers")
-        self.model.activated.connect(lambda i: assistant.choose(self.model.itemText(i)))
+        self.model.setAccessibleName("Model")
+        self.model.setFixedWidth(156)
+        self.model.activated.connect(lambda i: self.switch(self.assistant.links[0].id, self.model.itemText(i)))
+        self.past = Button("History")
+        self.past.clicked.connect(self.show_history)
         self.fresh = Button("New chat")
         self.fresh.clicked.connect(self.clear)
         setup = Button("Connections")
         setup.clicked.connect(lambda: self.stack.setCurrentIndex(1))
-        self.plan = usage_link("Using ChatGPT plan \u2022 ")
-        for part in (self.plan, self.model, self.fresh, setup):
+        self.plan = usage_link("ChatGPT plan \u2022 ")
+        for part in (self.plan, self.ai, self.model, self.past, self.fresh, setup):
             top.addWidget(part)
         column.addLayout(top)
         self.paper = Paper()
         column.addWidget(self.paper, 1)
+        self.gate = QWidget()
+        row = QHBoxLayout(self.gate)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(7)
+        warning = QLabel("This chat stayed on your PC. Sending now also sends its earlier messages online.")
+        warning.setWordWrap(True)
+        warning.setObjectName("hint")
+        allow, apart = Button("Send it online"), Button("Ask in a new chat")
+        allow.clicked.connect(self.allow)
+        apart.clicked.connect(self.ask_apart)
+        row.addWidget(warning, 1)
+        row.addWidget(allow)
+        row.addWidget(apart)
+        self.gate.hide()
+        column.addWidget(self.gate)
         jobs = QHBoxLayout()
         jobs.setSpacing(6)
         note = QLabel("With copied text:")
@@ -487,6 +514,7 @@ class AskPage(QWidget):
         self.form = ConnectForm(assistant)
         self.form.done.connect(self.start)
         self.stack.addWidget(self.form)
+        self.stack.addWidget(self.history_page())
         self.redraw = QTimer(self)      # Draws a streaming answer a few times a second, not per word.
         self.redraw.setSingleShot(True)
         self.redraw.setInterval(70)
@@ -499,12 +527,139 @@ class AskPage(QWidget):
         self.refresh()
         self.draw()
 
+    def history_page(self):
+        page = QWidget()
+        column = QVBoxLayout(page)
+        column.setContentsMargins(0, 2, 0, 0)
+        column.setSpacing(8)
+        top = QHBoxLayout()
+        head = QLabel("Your chats")
+        head.setStyleSheet("font-size:19px;font-weight:700;")
+        note = QLabel("Saved encrypted on this PC only")
+        note.setObjectName("hint")
+        self.wipe = Button("Delete all")
+        self.wipe.clicked.connect(self.delete_all)
+        back = Button("Back")
+        back.clicked.connect(self.start)
+        top.addWidget(head)
+        top.addWidget(note)
+        top.addStretch()
+        top.addWidget(self.wipe)
+        top.addWidget(back)
+        column.addLayout(top)
+        rows = QWidget()
+        self.list = QVBoxLayout(rows)
+        self.list.setContentsMargins(0, 0, 4, 0)
+        self.list.setSpacing(6)
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QScrollArea.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        area.setWidget(rows)
+        column.addWidget(area, 1)
+        return page
+
+    def show_history(self):
+        self.fill_history()
+        self.stack.setCurrentIndex(2)
+
+    def fill_history(self):
+        while self.list.count():
+            thing = self.list.takeAt(0).widget()
+            if thing:
+                thing.hide()
+                thing.deleteLater()
+        for chat in self.chats.kept:
+            row = QWidget()
+            line = QHBoxLayout(row)
+            line.setContentsMargins(0, 0, 0, 0)
+            line.setSpacing(6)
+            when = datetime.fromtimestamp(chat["when"])
+            day = "Today" if when.date() == date.today() else when.strftime("%d %b")
+            pick = Button(f"{day}  \u2022  {self.chats.title(chat)}".replace("&", "&&"))
+            pick.clicked.connect(lambda checked=False, i=chat["id"]: self.open_chat(i))
+            drop = IconButton("trash", "Delete this chat", 28, 13)
+            drop.clicked.connect(lambda checked=False, i=chat["id"]: self.delete_chat(i))
+            line.addWidget(pick, 1)
+            line.addWidget(drop)
+            self.list.addWidget(row)
+        if not self.chats.kept:
+            empty = QLabel("No chats yet.")
+            empty.setObjectName("hint")
+            self.list.addWidget(empty)
+        self.list.addStretch()
+        self.wipe.setText("Delete all")
+        self.wipe.setVisible(bool(self.chats.kept))
+
+    def show_chat(self):
+        """Show the chat that is open in the store."""
+        self.talk = self.chats.current["talk"]
+        self.trouble = self.news = ""
+        self.hold(None)
+        self.draw(True)
+
+    def open_chat(self, ident):
+        self.halt()
+        self.chats.open(ident)
+        self.show_chat()
+        self.start()
+
+    def delete_chat(self, ident):
+        if ident == self.chats.current["id"]:
+            self.halt()
+        self.chats.delete(ident)
+        self.show_chat()
+        self.fill_history()
+
+    def delete_all(self):
+        """The first click asks, the second one deletes."""
+        if self.wipe.text() == "Delete all":
+            self.wipe.setText("Click again to delete all")
+            return
+        self.halt()
+        self.chats.delete()
+        self.show_chat()
+        self.fill_history()
+
+    def switch(self, ident, model=""):
+        self.assistant.use(ident, model)
+        self.assistant.warm()
+
+    def hold(self, question):
+        """Show or hide the question that waits for a yes."""
+        self.waiting = question
+        self.gate.setVisible(bool(question))
+
+    def allow(self):
+        if self.waiting:
+            text, shown = self.waiting
+            self.chats.current["here"] = False
+            if self.box.text().strip() == text:
+                self.box.clear()
+            self.hold(None)
+            self.put(text, shown)
+
+    def ask_apart(self):
+        if self.waiting:
+            text, shown = self.waiting
+            if self.box.text().strip() == text:
+                self.box.clear()
+            self.clear()
+            self.put(text, shown)
+
     def refresh(self):
+        links = self.assistant.links
+        self.ai.clear()
+        for link in links:
+            self.ai.addItem("Qwen" if link.kind == "qwen" else link.service.name, link.id)
         self.model.clear()
         self.model.addItems(self.assistant.models)
         self.model.setCurrentText(self.assistant.model)
         ready = self.assistant.ready
-        self.plan.setVisible(ready and self.assistant.links[0].kind == "chatgpt")
+        self.ai.setVisible(len(links) > 1)
+        if ready and links[0].kind == "qwen":
+            self.hold(None)
+        self.plan.setVisible(ready and links[0].kind == "chatgpt" and len(links) == 1)
         for part in (self.model, self.fresh, self.act):
             part.setVisible(ready)
         self.show_claude()
@@ -581,11 +736,20 @@ class AskPage(QWidget):
                 self.box.setText(text)
             return
         self.trouble = self.news = ""
+        local = self.assistant.links[0].kind == "qwen"
+        if self.talk and self.chats.current["here"] and not local:
+            if not self.box.text():
+                self.box.setText("" if shown else text)
+            self.hold((text, shown))
+            return
+        self.hold(None)
+        self.chats.current["here"] = local
         self.talk.append(dict(role="user", content=text, shown=shown or text))
         recent = [dict(role=m["role"], content=m["content"]) for m in self.talk[-KEPT:]]
         self.talk.append(dict(role="assistant", content=""))
         system = dict(role="system", content=SYSTEM.format(day=date.today().strftime("%A, %d %B %Y")))
         self.number = self.assistant.ask([system, *recent])
+        self.chats.keep()
         self.draw(True)
 
     def hear(self, number, text):
@@ -607,6 +771,7 @@ class AskPage(QWidget):
             question = self.talk.pop()
             if question["shown"] == question["content"] and not self.box.text():
                 self.box.setText(question["content"])
+        self.chats.keep()
         self.draw()
 
     def halt(self):
@@ -617,8 +782,8 @@ class AskPage(QWidget):
 
     def clear(self):
         self.halt()
-        self.talk, self.trouble, self.news = [], "", ""
-        self.draw()
+        self.chats.start()
+        self.show_chat()
 
     def answer(self):
         return next((m["content"] for m in reversed(self.talk) if m["role"] == "assistant" and m["content"]), "")
@@ -630,6 +795,7 @@ class AskPage(QWidget):
         self.act.setText("Stop" if self.number else "Send")
         self.take.setVisible(bool(self.answer()) and not self.number)
         self.fresh.setEnabled(bool(self.talk))
+        self.past.setVisible(self.assistant.ready or bool(self.chats.kept))
         parts = []
         for m in self.talk:
             if m["role"] == "user":

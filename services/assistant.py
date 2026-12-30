@@ -570,6 +570,18 @@ class Assistant(QObject):
             self.links[at].model = model
             self.save()
 
+    def use(self, ident, model=""):
+        """Ask this one first from now on, with this model or the one it had."""
+        link = next((link for link in self.links if link.id == ident), None)
+        if not link:
+            return
+        model = model if model in link.models else link.model
+        if link is not self.links[0] or model != link.model:
+            self.links.remove(link)
+            self.links.insert(0, link)
+            link.model = model
+            self.save()
+
     def raise_link(self, at):
         """Ask this one a place earlier."""
         if 0 < at < len(self.links):

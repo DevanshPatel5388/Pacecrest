@@ -23,6 +23,7 @@ from quick import quick_actions
 from services import again, backup
 from services.agenda import Agenda
 from services.assistant import Assistant
+from services.chats import Chats
 from services.local import Engine
 from services.camera import Camera
 from services.convert import OFFICE, PDF, Converter, fits
@@ -169,7 +170,8 @@ class Pacecrest(QWidget):
         self.assistant = Assistant(folder / "assistant.dat" if self.windows else None, protect, self, self.engine)
         QApplication.instance().aboutToQuit.connect(self.engine.stop)
         self.assistant.failed.connect(self.status.setText)
-        self.ask, self.translate = AskPage(self.assistant), TranslatePage(self.assistant)
+        chats = Chats(folder / "chats.dat" if self.windows else None, protect)
+        self.ask, self.translate = AskPage(self.assistant, chats), TranslatePage(self.assistant)
         for page, name in ((self.ask, "Ask"), (self.translate, "Translate")):
             self.tabs.addTab(page, name)
             page.go.connect(self.open_page)

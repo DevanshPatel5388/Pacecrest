@@ -4,7 +4,7 @@ from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit,
                                QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
 
-from ui.elements import BLUE, PAPER, QUIET, WHITE, Button, font
+from ui.elements import BLUE, PAPER, QUIET, WHITE, Blank, Button, font
 from ui.ink import veil
 
 
@@ -15,6 +15,7 @@ class NoteRow(QStyledItemDelegate):
     def sizeHint(self, option, index):
         size = super().sizeHint(option, index)
         size.setHeight(self.TALL)
+        size.setWidth(0)                # A long title is cut off, not scrolled to.
         return size
 
     def paint(self, p, option, index):
@@ -36,10 +37,17 @@ class NoteRow(QStyledItemDelegate):
         p.restore()
 
 
+class Rows(Blank, QListWidget):
+    """The list on the left."""
+
+
 class NotesPage(QWidget):
     """Writing here saves by itself."""
     copy = Signal(str)
     removed = Signal(object)        # carries a function that brings the note back
+    NEW, LIST, PAPER = "New note", "Notes", "Note"
+    ASK = "Write something. It is saved as you type."
+    NONE = ("pencil", "No notes yet", "What you write shows up here")
 
     def __init__(self, notes):
         super().__init__()
@@ -51,15 +59,16 @@ class NotesPage(QWidget):
         row.setSpacing(14)
         left = QVBoxLayout()
         left.setSpacing(8)
-        self.new = Button("New note")
+        self.new = Button(self.NEW)
         self.new.setObjectName("primary")
         self.new.clicked.connect(self.start)
-        self.list = QListWidget()
+        self.list = Rows()
+        self.list.none = self.NONE
         self.list.setItemDelegate(NoteRow(self.list))
         self.list.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.list.setMouseTracking(True)
         self.list.setFixedWidth(248)
-        self.list.setAccessibleName("Notes")
+        self.list.setAccessibleName(self.LIST)
         self.list.currentItemChanged.connect(self.choose)
         left.addWidget(self.new)
         left.addWidget(self.list, 1)
@@ -67,8 +76,8 @@ class NotesPage(QWidget):
         right = QVBoxLayout()
         right.setSpacing(8)
         self.paper = QPlainTextEdit()
-        self.paper.setPlaceholderText("Write something. It is saved as you type.")
-        self.paper.setAccessibleName("Note")
+        self.paper.setPlaceholderText(self.ASK)
+        self.paper.setAccessibleName(self.PAPER)
         self.paper.setStyleSheet("QPlainTextEdit{font-size:15px;padding:10px;}")
         self.paper.textChanged.connect(self.write)
         right.addWidget(self.paper, 1)

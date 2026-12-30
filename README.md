@@ -225,6 +225,7 @@ Move photos, videos, files, text and links between your PC and an iPhone or Andr
 <img src="docs/clipboard.png" alt="The clipboard page with two selected cards and a button to copy them together" width="860">
 
 - Turn on **Enable capture** to keep the texts and images you copy, up to 24 items, until you exit.
+- To have it on every time, choose **Always keep my clipboard history** in the welcome tour, or in **Settings > Privacy and backup**. The history itself is never written to disk, except what you pin.
 - Select several cards, choose **Copy together**, and paste them all with one <kbd>Ctrl</kbd>+<kbd>V</kbd>. Pasting images needs a program that accepts them.
 - Or queue them, and paste one after another.
 - Clips are sorted into text, links, colours and images. A colour such as `#0A84FF` shows its shade.
@@ -247,12 +248,12 @@ Move photos, videos, files, text and links between your PC and an iPhone or Andr
 
 ### Shelf
 
-<img src="docs/shelf.png" alt="The Shelf page with five files, two of them selected, and buttons to copy, merge, split and convert" width="860">
+<img src="docs/shelf.png" alt="The Shelf page with five files, two of them selected, and buttons to merge, copy and remove them" width="860">
 
 - Drop files on the notch to keep them at hand, or add files you have copied.
 - Sort them into named collections.
-- Drag files back out, or copy the files or their paths.
-- Merge PDFs, split a PDF into pages, or convert many pictures to PNG.
+- Drag files back out into any app.
+- Select files to see what you can do with them: copy the files or their paths, take them off the Shelf, merge PDFs, split a PDF into pages, or convert pictures to PNG.
 
 ### Tools
 
@@ -268,14 +269,14 @@ Move photos, videos, files, text and links between your PC and an iPhone or Andr
 
 <img src="docs/snippets.png" alt="The Snippets page with three saved texts" width="860">
 
-Save the texts you type often and copy them with two clicks. Snippets stay after a restart.
+Keep the texts you type often, such as an address or a reply. Write on the right, and it is saved as you type. Double-click a snippet to copy it. Snippets stay after a restart.
 
 ### Projects
 
 <img src="docs/projects.png" alt="A project named Trip planning with two notes and a file" width="860">
 
 - Collect clips, notes, links and files for one topic, and put them in order.
-- Start a queue and paste the items one after another.
+- Choose **Paste one by one**, and paste the items one after another.
 - Save a project to open it later on the same Windows account, or export it as a folder of readable notes and pictures. The export is not encrypted.
 
 More detail: [Projects and actions](PROJECTS.md).

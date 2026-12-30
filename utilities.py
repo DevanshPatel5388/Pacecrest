@@ -3,10 +3,10 @@ from PySide6.QtCore import QMimeData, QUrl, Qt, QProcess, QBuffer, QIODevice
 from PySide6.QtGui import QDrag, QImage
 from PySide6.QtWidgets import (QListWidget, QListView, QAbstractItemView,
     QPlainTextEdit, QHBoxLayout, QLineEdit, QInputDialog, QFileDialog)
-from ui.elements import Button, FileTile
+from ui.elements import Blank, Button, FileTile
 
 
-class Shelf(QListWidget):
+class Shelf(Blank, QListWidget):
     def __init__(self):
         super().__init__()
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)

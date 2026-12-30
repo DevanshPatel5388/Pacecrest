@@ -96,7 +96,7 @@ class Desktop:
                              ('lyrics', panel.find_lyrics), ('strip', panel.strip),
                              ('tint', form.tint), ('contrast', form.strong), ('battery', form.battery),
                              ('bluetooth', form.bluetooth), ('updates', form.updates), ('over', form.over),
-                             ('remind', form.remind)]:
+                             ('remind', form.remind), ('capture', form.always)]:
                 box.setChecked(self.settings.value(key, box.isChecked(), type=bool))
                 box.toggled.connect(lambda value, k=key: self.settings.setValue(k, value))
             panel.tasks.restore(self.settings)

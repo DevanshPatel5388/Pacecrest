@@ -225,8 +225,11 @@ class WelcomePage(QWidget):
         head = QLabel("Choose what you want")
         head.setStyleSheet("font-size:24px;font-weight:700;")
         column.addWidget(head)
+        self.always = Switch("Always keep my clipboard history")
         self.lyrics, self.updates = Switch("Lyrics that follow the song"), Switch("Tell me about new versions")
-        for box, note in ((self.lyrics, "Sends the title and artist of what you play to lrclib.net, a free lyrics library."),
+        for box, note in ((self.always, "Your last 24 copies, in memory only and gone when you exit. Pinned ones stay. "
+                                        "Password managers are left out."),
+                          (self.lyrics, "Sends the title and artist of what you play to lrclib.net, a free lyrics library."),
                           (self.updates, "Asks GitHub once a day. Nothing is installed without you.")):
             column.addWidget(box)
             column.addWidget(self.hint(note))
@@ -240,8 +243,7 @@ class WelcomePage(QWidget):
             line.addWidget(button)
             line.addWidget(self.hint(note, 0), 1)
             column.addLayout(line)
-        column.addWidget(self.hint("Everything else stays on this PC. Clipboard capture is off until you turn it on. "
-                                   "You can change all of this in Settings.", 0))
+        column.addWidget(self.hint("Everything else stays on this PC. You can change all of this in Settings.", 0))
         column.addStretch()
         return page
 

@@ -1,9 +1,8 @@
 from pathlib import Path
 from tempfile import mkdtemp
 from PySide6.QtGui import QImageReader
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout
-from PySide6.QtCore import QThread, Signal
-from ui.elements import Button
+from PySide6.QtWidgets import QApplication, QFileDialog
+from PySide6.QtCore import QObject, QThread, Signal
 
 
 def convert(paths, destination, kind):
@@ -43,34 +42,26 @@ class Conversion(QThread):
             self.result.emit("Conversion failed • check files and partial output")
 
 
-def add_batch(layout, shelf, status):
-    row = QHBoxLayout()
-    layout.addLayout(row)
+class Batch(QObject):
+    """Runs one conversion at a time for the files that are selected on the Shelf."""
+    busy = Signal(bool)
 
-    def run(kind):
-        paths = shelf.paths()
-        if not paths or (kind == "Split PDF" and len(paths) != 1):
-            status.setText("Select one PDF to split or select files to merge or convert")
+    def __init__(self, shelf, say):
+        super().__init__(shelf)
+        self.shelf, self.say = shelf, say
+        self.worker = Conversion(shelf)
+        self.worker.result.connect(say)
+        self.worker.finished.connect(lambda: self.busy.emit(False))
+        QApplication.instance().aboutToQuit.connect(lambda: self.worker.wait())
+
+    def start(self, kind):
+        """@param kind Merge PDFs, Split PDF or Batch PNG."""
+        paths = self.shelf.paths()
+        if not paths or self.worker.isRunning():
             return
-        if kind != "Batch PNG" and any(Path(p).suffix.lower() != ".pdf" for p in paths):
-            status.setText("Select PDF files only")
-            return
-        target = QFileDialog.getExistingDirectory(shelf, "Choose destination for a new output folder")
+        target = QFileDialog.getExistingDirectory(self.shelf, "Choose where the new folder goes")
         if target:
-            worker.job = (paths, target, kind)
-            status.setText("Processing files…")
-            for button in buttons:
-                button.setEnabled(False)
-            worker.start()
-
-    worker = Conversion(shelf)
-    buttons = []
-    worker.result.connect(status.setText)
-    from PySide6.QtWidgets import QApplication
-    QApplication.instance().aboutToQuit.connect(lambda: worker.wait())
-    worker.finished.connect(lambda: [b.setEnabled(True) for b in buttons])
-    for name in ("Merge PDFs", "Split PDF", "Batch PNG"):
-        button = Button(name)
-        button.clicked.connect(lambda checked=False, action=name: run(action))
-        buttons.append(button)
-        row.addWidget(button)
+            self.worker.job = (paths, target, kind)
+            self.say("Processing files\u2026")
+            self.busy.emit(True)
+            self.worker.start()

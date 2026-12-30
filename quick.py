@@ -45,7 +45,7 @@ def quick_actions(panel):
                "Make a PDF smaller": lambda: (panel.open_page("Documents"), panel.documents.small.choose()),
                "Show the welcome tour": panel.show_tour, "Open settings": lead_to("Settings"),
                "Count words and characters in copied text": count,
-               "Start current project queue": panel.projects.start}
+               "Paste the current project one by one": panel.projects.start}
     for name in ("Format JSON", "Trim lines", "Remove duplicate lines"):
         actions[f"{name} in copied text"] = lambda n=name: apply(n)
     for button in panel.tabs.page("Tools").findChildren(Button):

@@ -11,8 +11,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QIODevice, QMimeData, QPoint, QSaveFile, QSettings, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon, QImage, QKeySequence, QPixmap, QShortcut
-from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QFileDialog, QHBoxLayout, QListWidget, QListWidgetItem,
-                               QPlainTextEdit, QWidget)
+from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QFileDialog, QHBoxLayout, QListWidgetItem,
+                               QWidget)
 
 from bundle import bundle
 from desktop import Desktop, app_icon, light_theme
@@ -31,6 +31,7 @@ from services.finder import Row, find
 from services.former import bring_all, data_folder
 from services.lastplayed import LastPlayed
 from services.launch import Launch
+from services.library import Library, Snippets
 from services.lyrics import Lyricist
 from services.maths import answer
 from services.media import MediaWorker
@@ -59,17 +60,18 @@ from ui.phone import PhonePage
 from ui.physics import clock
 from ui.search import SearchPage
 from ui.settings import LOOKS, SIZES, SettingsPage
+from ui.shelf import ShelfPage
+from ui.snippets import SnippetsPage
 from ui.status import Gauges, StatusLine
 from ui.style import style
 from ui.tabs import MORE, MorePage, SearchDoor, TabBar
 from ui.today import TodayPage
 from ui.welcome import WelcomePage
-from utilities import Shelf
 from windows import Hotkeys, excluded, keep_clipboard, zoom
 
 HEADER, FOOTER, SIDE = 46, 30, 24
-HEIGHTS = {"Home": 304, "Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 440,
-           "Tools": 412, "More": 408, "Phone": 432, "Settings": 412, "Notes": 372, "Welcome": 356, "Lyrics": 324, "Today": 326,
+HEIGHTS = {"Home": 304, "Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 420,
+           "Tools": 412, "More": 408, "Phone": 432, "Settings": 412, "Notes": 372, "Welcome": 404, "Lyrics": 324, "Today": 326,
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
 SEARCH_WIDTH = 640
@@ -119,8 +121,22 @@ class Pacecrest(QWidget):
         self.sites.edit.connect(self.site_editor.open)
         self.home.add_below(self.sites)
         self.build_clipboard()
-        extras(self.tabs, self.cb, self.write, self.history, self.status, self.offer_undo)
-        self.shelf = self.tabs.page("Shelf").findChild(Shelf)     # The Documents page has a list like it.
+        self.library = Library(folder / "library.dat" if self.windows else None, protect, self)
+        self.library.failed.connect(self.status.setText)
+        self.shelf_page = ShelfPage(self.library, self.cb)
+        self.shelf_page.copy.connect(self.write)
+        self.shelf_page.said.connect(self.status.setText)
+        self.shelf_page.removed.connect(self.offer_undo)
+        self.shelf = self.shelf_page.files
+        self.tabs.addTab(self.shelf_page, "Shelf")
+        self.snippets = Snippets(self.library, self)
+        self.snippet_page = SnippetsPage(self.snippets)
+        self.snippet_page.copy.connect(self.write)
+        self.snippet_page.removed.connect(lambda back: self.offer_undo(back, "Undo delete"))
+        self.tabs.addTab(self.snippet_page, "Snippets")
+        if self.library.broken:
+            QTimer.singleShot(0, lambda: self.status.setText("Shelf and snippets cannot be read \u2022 changes are not saved this time"))
+        extras(self.tabs, self.cb, self.write, self.history, self.status)
         self.projects = Projects(self)
         self.tabs.addTab(self.projects, "Projects")
         self.notes = Notes(folder / "notes.dat" if self.windows else None, protect, self)
@@ -217,6 +233,8 @@ class Pacecrest(QWidget):
         self.kept = []          # the pinned clips as they were saved last
         self.load_pins()
         self.mode(False)
+        self.options.always.toggled.connect(self.capture.setChecked)
+        self.capture.setChecked(self.options.always.isChecked())
         self.place()
         app.primaryScreen().availableGeometryChanged.connect(self.place)
         self.notch.show()
@@ -398,7 +416,7 @@ class Pacecrest(QWidget):
     def take_focus(self):
         """The notch is open and has the keyboard. Give it to the box people came to type in."""
         box = {"Search": self.finder.box, "Ask": self.ask.box, "Translate": self.translate.source,
-               "Notes": self.note_page.paper}.get(self.tabs.name)
+               "Notes": self.note_page.paper, "Snippets": self.snippet_page.paper}.get(self.tabs.name)
         (box if box and box.isVisible() else self).setFocus()
 
     def rested(self):
@@ -483,6 +501,7 @@ class Pacecrest(QWidget):
     def show_tour(self):
         """Start the welcome tour from its first step."""
         self.welcome.lyrics.setChecked(self.find_lyrics.isChecked())
+        self.welcome.always.setChecked(self.options.always.isChecked())
         self.welcome.updates.setChecked(self.options.updates.isChecked())
         self.welcome.start(self.key.keys)
         self.open_page("Welcome")
@@ -491,6 +510,7 @@ class Pacecrest(QWidget):
     def welcomed(self, page):
         """The tour has ended, or was skipped. Do what was chosen."""
         self.find_lyrics.setChecked(self.welcome.lyrics.isChecked())
+        self.options.always.setChecked(self.welcome.always.isChecked())
         self.options.updates.setChecked(self.welcome.updates.isChecked())
         self.desktop.tour_seen()
         self.open_page(page)
@@ -551,12 +571,14 @@ class Pacecrest(QWidget):
 
     def show_note(self):
         """What the bottom line says while there is no message."""
-        on = self.capture.isChecked()
+        on, always = self.capture.isChecked(), self.options.always.isChecked()
         self.status.set_rest({
+            "Projects": "Projects last until you exit, unless you save them",
             "Phone": "Files from your phone go to Downloads \u2192 From phone",
             "Documents": "Drop files on a tile. Anywhere else keeps them on the Shelf.",
             "Clipboard": "Capturing new text and images \u2022 pause before copying secrets" if on
-            else "Capture off \u2022 enable to collect new copies until exit",
+            else "Paused \u2022 starts again with Pacecrest" if always
+            else "Capture is off \u2022 Settings, Privacy and backup can keep it on",
             "Search": "\u2191 \u2193 choose  \u2022  Enter do it  \u2022  Tab see all pages  \u2022  Esc close"}.get(self.tabs.name, ""))
 
     def open_panel(self):
@@ -628,12 +650,11 @@ class Pacecrest(QWidget):
             self.tasks.todo.start(key)
             self.notch.collapse()
 
-        snippets = self.tabs.page("Snippets").findChild(QListWidget)
         shelf = self.shelf
         found = [Row("Clipboard", clip.label, "Copy", "clipboard", BLUE, lambda c=clip: self.write(c.value))
                  for clip in self.history.items]
         found += [Row("Snippets", text, "Copy", "lines", "#6a43a8", lambda t=text: self.write(t))
-                  for text in (snippets.item(i).text() for i in range(snippets.count()))]
+                  for text in (row.text for row in self.snippets.rows)]
         found += [Row("Notes", note.title, "Open", "pencil", "#8a6a10", lambda k=note.id: open_note(k), note.text)
                   for note in self.notes.rows]
         found += [Row("Tasks", entry.name, "Start the timer", "timer", "#a85a18", lambda k=key: begin(k))
@@ -751,6 +772,7 @@ class Pacecrest(QWidget):
 
     def start_again(self):
         self.notes.stop()
+        self.snippets.stop()
         if not again.restart():
             self.status.setText("Close Pacecrest and start it again to finish")
 
@@ -766,6 +788,7 @@ class Pacecrest(QWidget):
                                                 "Pacecrest backup (*.pacecrest)")
         if target:
             self.notes.stop()
+            self.snippets.stop()
             try:
                 backup.save(target, page.password.text(), self.folder, protect, self.desktop.settings)
                 self.status.setText(f"{Path(target).name} is saved \u2022 keep the password safe")
@@ -855,6 +878,7 @@ class Pacecrest(QWidget):
         self.phone.stop()
         clock.active.clear()
         self.notes.stop()
+        self.snippets.stop()
         self.converter.stop()
         self.editor.close()
         if self.windows and self.cb.ownsClipboard():
@@ -986,7 +1010,7 @@ class Pacecrest(QWidget):
 
     def new_snippet(self):
         self.open_page("Snippets")
-        self.tabs.page("Snippets").findChild(QPlainTextEdit).setFocus()
+        self.snippet_page.start()
 
     def load_pins(self):
         """Bring back the pinned clips of last time."""

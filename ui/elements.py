@@ -604,6 +604,29 @@ class ClipCard(QStyledItemDelegate):
         p.restore()
 
 
+class Blank:
+    """Put before a list class. While the list is empty, it says what belongs there."""
+    none = None         # (icon, words, smaller words)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if self.count() or not self.none:
+            return
+        mark, words, more = self.none
+        p = QPainter(self.viewport())
+        p.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing | QPainter.SmoothPixmapTransform)
+        box = QRectF(self.viewport().rect())
+        lines = more.count("\n") + 1
+        top = box.center().y() - (54 + 17 * lines) / 2
+        p.drawPixmap(QPointF(box.center().x() - 12, top), icon(mark, 24, QUIET, 3.0))
+        p.setPen(QColor(WHITE))
+        p.setFont(font(13, QFont.DemiBold))
+        p.drawText(QRectF(0, top + 32, box.width(), 18), Qt.AlignCenter, words)
+        p.setPen(QColor(QUIET))
+        p.setFont(font(12))
+        p.drawText(QRectF(0, top + 54, box.width(), 17 * lines), Qt.AlignCenter, more)
+
+
 class FileTile(QStyledItemDelegate):
     """Draws one shelf file as a tile with its Windows icon and name."""
 

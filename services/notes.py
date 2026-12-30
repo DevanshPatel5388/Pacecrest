@@ -34,6 +34,7 @@ class Notes(QObject):
     """All notes, the newest first."""
     changed = Signal()
     failed = Signal(str)
+    kind = Note
 
     def __init__(self, path, protect, parent=None):
         """@param path file to keep them in, or None to keep them in memory only."""
@@ -89,7 +90,7 @@ class Notes(QObject):
             return ""
         now = datetime.now().isoformat(timespec="seconds")
         if row is None:
-            row = Note(uuid.uuid4().hex, text, now)
+            row = self.kind(uuid.uuid4().hex, text, now)
             self.rows.insert(0, row)
         elif row.text != text:
             row.text, row.at = text, now

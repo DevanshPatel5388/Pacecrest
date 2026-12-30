@@ -1,10 +1,11 @@
 from pathlib import Path
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
-    QLineEdit, QListWidget, QListWidgetItem, QFileDialog, QInputDialog)
+    QLineEdit, QListWidgetItem, QFileDialog, QInputDialog)
 from PySide6.QtGui import QImage, QIcon, QPixmap
 from PySide6.QtCore import Qt, QSize
 from project_store import decode, save_project, load_project, export_notes
 from ui.elements import Button, Choice
+from ui.notes import Rows
 
 
 class Projects(QWidget):
@@ -16,39 +17,77 @@ class Projects(QWidget):
         layout.setContentsMargins(0, 2, 0, 0)
         layout.setSpacing(8)
 
+        def button(label, action, tip=""):
+            made = Button(label)
+            made.setToolTip(tip)
+            made.clicked.connect(lambda: self.run(action))
+            return made
+
         def row(*parts):
             line = QHBoxLayout()
+            line.setSpacing(8)
             for part in parts:
-                if isinstance(part, tuple):
-                    label, action = part
-                    part = Button(label)
-                    if label == "Start queue":
-                        part.setObjectName("primary")
-                    if label in ("↑", "↓"):
-                        part.setToolTip("Move up" if label == "↑" else "Move down")
-                    part.clicked.connect(lambda checked=False, fn=action: self.run(fn))
-                line.addWidget(part)
-            layout.addLayout(line)
+                line.addStretch() if part is None else line.addWidget(part, isinstance(part, QLineEdit))
+            return line
 
         self.combo = Choice()
+        self.combo.setAccessibleName("Project")
         self.combo.addItem("Research")
         self.combo.currentTextChanged.connect(self.render)
-        row(self.combo, ("New", self.new), ("Open", self.open_saved),
-            ("Save", self.save), ("Export", self.export))
-        self.list = QListWidget()
+        self.save_as = button("Save\u2026", self.save, "Only you can open the file, on this PC")
+        self.send_out = button("Export\u2026", self.export, "A folder that anyone can read, with your notes and pictures")
+        layout.addLayout(row(self.combo, button("New project", self.new), button("Open\u2026", self.open_saved),
+                             None, self.save_as, self.send_out))
+        self.list = Rows()
         self.list.setObjectName("recipes")
+        self.list.setAccessibleName("In this project")
         self.list.setIconSize(QSize(64, 42))
-        layout.addWidget(self.list)
+        self.list.none = ("folder", "Collect everything on one topic",
+                          "Write a note below. To add clips or files, select them on\n"
+                          "Clipboard or Shelf first, then come back here.")
+        self.list.itemSelectionChanged.connect(self.offer)
+        layout.addWidget(self.list, 1)
         self.note = QLineEdit()
-        self.note.setPlaceholderText("Add a note, quote or source URL")
+        self.note.setPlaceholderText("Add a note, a quote or a link")
         self.note.returnPressed.connect(self.add_note)
-        row(self.note, ("Add", self.add_note))
-        row(("Add selected clips", self.add_selected), ("Add shelf files", self.add_files),
-            ("↑", lambda: self.move_item(-1)), ("↓", lambda: self.move_item(1)),
-            ("Remove", self.remove))
-        row(("Start queue", self.start), ("Copy selected", self.copy))
-
+        self.clips = button("", self.add_selected)
+        self.files = button("", self.add_files)
+        layout.addLayout(row(self.note, button("Add", self.add_note), self.clips, self.files))
+        self.begin = button("Paste one by one", self.start,
+                            "Copies the first one. Paste it, choose Copy next, and go on until the end.")
+        self.take = button("Copy", self.copy)
+        self.up = button("Move up", lambda: self.move_item(-1))
+        self.down = button("Move down", lambda: self.move_item(1))
+        self.drop = button("Remove", self.remove)
+        self.bar = QWidget()            # Always as tall as a button, so nothing jumps.
+        self.bar.setFixedHeight(32)
+        line = row(self.begin, None, self.up, self.down, self.drop, self.take)
+        line.setContentsMargins(0, 0, 0, 0)
+        self.bar.setLayout(line)
+        self.take.setObjectName("next")
+        layout.addWidget(self.bar)
         self.render()
+
+    def offer(self):
+        """Show only what can be done now."""
+        at, count = self.list.currentRow(), len(self.items)
+        chosen = bool(self.list.selectedItems()) and 0 <= at < count
+        for part in (self.save_as, self.send_out, self.begin):
+            part.setVisible(count > 0)
+        for part in (self.up, self.down, self.drop, self.take):
+            part.setVisible(chosen)
+        self.up.setEnabled(at > 0)
+        self.down.setEnabled(at < count - 1)
+        clips = len(self.panel.history.selected)
+        files = len(self.panel.shelf.paths())
+        for part, number, word in ((self.clips, clips, "clip"), (self.files, files, "file")):
+            part.setText(f"Add {number} {word}" + ("" if number == 1 else "s"))
+            part.updateGeometry()
+            part.setVisible(number > 0)
+
+    def showEvent(self, event):
+        self.offer()                    # Other clips or files may be selected by now.
+        super().showEvent(event)
 
     @property
     def items(self):
@@ -97,19 +136,18 @@ class Projects(QWidget):
         elif self.add(selected):
             selected.clear()
             self.panel.refresh()
+            self.offer()
 
     def add_files(self):
         paths = self.panel.shelf.paths()
         if not paths:
             self.panel.status.setText("Select files on the Shelf first")
-        self.add([decode(("file", p)) for p in paths])
+        elif self.add([decode(("file", p)) for p in paths]):
+            self.panel.shelf.clearSelection()
+            self.offer()
 
     def render(self):
         self.list.clear()
-        if not self.items:
-            hint = QListWidgetItem("Add a note below or select clips and files from the other tabs.")
-            hint.setFlags(Qt.NoItemFlags)
-            self.list.addItem(hint)
         for i, clip in enumerate(self.items, 1):
             value = clip.value
             label = " ".join(clip.label.split())[:65]
@@ -125,6 +163,7 @@ class Projects(QWidget):
             if isinstance(clip.value, QImage):
                 item.setIcon(QIcon(QPixmap.fromImage(clip.value.scaled(64, 48, Qt.KeepAspectRatio))))
             self.list.addItem(item)
+        self.offer()
 
     def move_item(self, delta):
         index = self.list.currentRow()
@@ -135,9 +174,15 @@ class Projects(QWidget):
             self.list.setCurrentRow(dest)
 
     def remove(self):
-        if 0 <= self.list.currentRow() < len(self.items):
-            self.items.pop(self.list.currentRow())
+        at = self.list.currentRow()
+        if 0 <= at < len(self.items):
+            clip, items = self.items.pop(at), self.items
             self.render()
+
+            def restore():
+                items.insert(min(at, len(items)), clip)
+                self.render()
+            self.panel.offer_undo(restore, "Undo remove")
 
     def copy(self):
         if 0 <= self.list.currentRow() < len(self.items):
@@ -151,7 +196,7 @@ class Projects(QWidget):
             self.panel.kind.setCurrentText("Queue")
             self.panel.open_page("Clipboard")
             self.panel.refresh()
-            self.panel.status.setText("Recipe ready • Copy next or use your enabled shortcut")
+            self.panel.status.setText("Choose Copy next, then press Ctrl+V. Repeat for each one.")
 
     def save(self):
         path, _ = QFileDialog.getSaveFileName(self, "Save for this Windows account", "Project.pacecrest", "Pacecrest (*.pacecrest)")

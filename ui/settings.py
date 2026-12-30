@@ -297,7 +297,10 @@ class SettingsPage(QWidget):
         column.addSpacing(6)
         self.updates = self.switch(column, f"Tell me about new versions (this is {VERSION})", True,
                                    "Asks GitHub once a day. Nothing is downloaded or installed by itself.")
-        self.head(column, "Private apps")
+        self.head(column, "Clipboard and private apps")
+        self.always = self.switch(column, "Always keep my clipboard history",
+                                  tip="Capture starts by itself every time Pacecrest starts.")
+        self.hint(column, "Your last 24 copies stay in memory and are gone when you exit. Pinned clips stay.")
         self.hint(column, "Pacecrest never captures copies from these apps, and never pastes into them.")
         self.exclusions = QLineEdit("keepass.exe, keepassxc.exe, 1password.exe, bitwarden.exe")
         self.exclusions.setAccessibleName("Private apps")

@@ -155,6 +155,16 @@ def check_daily(pacecrest, check, shoot):
     check("typing goes into the note", pacecrest.note_page.paper.toPlainText().lower() == "tea")
     pacecrest.notes.stop()
     check("notes are saved encrypted", b"tea" not in pacecrest.notes.path.read_bytes().lower())
+    pacecrest.snippets.put("", "Harbour street 12")
+    pacecrest.shelf.addItem(str(Path(__file__).resolve()))
+    pacecrest.snippets.stop()
+    raw = pacecrest.library.path.read_bytes()
+    check("snippets and shelf are saved encrypted", b"harbour" not in raw.lower() and b"windows_check" not in raw)
+    from services.library import Library
+    again = Library(pacecrest.library.path, pacecrest.library.protect)
+    check("snippets and shelf come back", again.texts[0] == "Harbour street 12"
+          and again.folders["Inbox"] == [str(Path(__file__).resolve())])
+    pacecrest.shelf.clear()
     shoot("2-notes")
     press(0x11, 0x12, ord("N"))
     check("the note shortcut closes it", not pacecrest.is_open)

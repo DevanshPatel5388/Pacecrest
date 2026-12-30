@@ -4,7 +4,7 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QListWidget
+from PySide6.QtWidgets import QApplication
 
 from history import Clip
 from services.finder import Row, find
@@ -69,7 +69,7 @@ class LayoutTest(unittest.TestCase):
     def test_search_finds_and_does(self):
         v = self.v
         v.history.add(Clip("Bring the trip tickets", "Bring the trip tickets", 22))
-        v.tabs.page("Snippets").findChild(QListWidget).addItem("Office address")
+        v.snippets.put("", "Office address")
         v.projects.create("Trip planning", [])
         v.tasks.todo.put(Task("Practise", 30))
         v.open_search()

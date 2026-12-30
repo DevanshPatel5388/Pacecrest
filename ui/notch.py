@@ -543,7 +543,7 @@ class Notch(QWidget):
         while window and not busy:
             busy = window is self
             window = window.parentWidget()
-        if self.is_open and not busy:
+        if self.is_open and self.isVisible() and not busy:     # Pacecrest may be ending.
             self.collapse(give_back=False)
 
     def check(self):

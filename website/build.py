@@ -60,7 +60,7 @@ def main():
             f'<meta property="og:image" content="{SITE}img/social.jpg">'
             '<noscript><style>[style*="opacity:0"]{opacity:1!important;transform:none!important}</style></noscript>')
     html = html.replace("</head>", head + "</head>", 1)
-    html = html.replace("</body>", f'<script src="./assets/{loader_name}" defer></script></body>', 1)
+    html = html.replace("</body>", f'<script src="./assets/{loader_name}" defer></script><script src="./sound.js" defer></script></body>', 1)
     (DIST / "index.html").write_text(html, encoding="utf-8")
 
     (DIST / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITE}sitemap.xml\n")

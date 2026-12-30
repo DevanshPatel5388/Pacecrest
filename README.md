@@ -382,6 +382,8 @@ Open an [issue](../../issues) and describe what you did, what you expected and w
 
 ## Third-party software
 
+Pacecrest is free and open source under the [MIT License](LICENSE).
+
 Pacecrest uses Qt and Qt for Python (PySide6) under the GNU LGPL version 3, and other open-source software. See [third-party notices](THIRD-PARTY-NOTICES.md) for licenses and source links. Setup installs the same notices and license texts with the program.
 
 ## For developers

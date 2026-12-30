@@ -74,7 +74,7 @@ Swipe sideways on a touchpad, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, to slide 
 
 **Tabs:** Home, Today, Ask, Clipboard and Shelf are always there. **More** holds Notes, Phone, Documents, Snippets, Projects and Reports. Point at one and choose **Pin** to give it a tab, and drag tabs to change their order.
 
-<img src="docs/more.png" alt="The More page with seven cards, each with a Pin button" width="860">
+<img src="docs/more.png" alt="The More page with six cards" width="860">
 
 ### Search
 

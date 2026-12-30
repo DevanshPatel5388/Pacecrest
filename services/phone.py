@@ -141,6 +141,20 @@ class Guest(BaseHTTPRequestHandler):
         """End the connection too, because the rest of the request was not read."""
         self.close_connection = True
         self.reply(code, json.dumps(dict(trouble=text)).encode(), more=(("Connection", "close"),))
+        # Hanging up while something is still coming in can destroy the answer on its way. So say that
+        # nothing more follows, and let a little of the rest arrive.
+        try:
+            self.wfile.flush()
+            self.connection.shutdown(socket.SHUT_WR)
+            self.connection.settimeout(1)
+            until, left = time.monotonic() + 2, 8 * 1024 ** 2
+            while left > 0 and time.monotonic() < until:
+                data = self.connection.recv(CHUNK)
+                if not data:
+                    break
+                left -= len(data)
+        except OSError:
+            pass
 
     def path_of(self):
         """@return the parts after the key, or None when this visitor may not come in."""

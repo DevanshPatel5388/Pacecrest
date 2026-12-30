@@ -70,7 +70,7 @@ from ui.welcome import WelcomePage
 from windows import Hotkeys, excluded, keep_clipboard, zoom
 
 HEADER, FOOTER, SIDE = 46, 30, 24
-HEIGHTS = {"Home": 304, "Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 420,
+HEIGHTS = {"Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 420,
            "More": 334, "Phone": 432, "Settings": 412, "Notes": 372, "Welcome": 404, "Lyrics": 324, "Today": 326,
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
@@ -122,7 +122,6 @@ class Pacecrest(QWidget):
         self.site_editor = LaunchEditor(self.launch, self.glass)
         self.sites.opened.connect(self.open_site)
         self.sites.edit.connect(self.site_editor.open)
-        self.home.add_below(self.sites)
         self.build_clipboard()
         self.library = Library(folder / "library.dat" if self.windows else None, protect, self)
         self.library.failed.connect(self.status.setText)
@@ -148,6 +147,11 @@ class Pacecrest(QWidget):
         self.note_page.removed.connect(self.note_gone)
         self.tabs.addTab(self.note_page, "Notes")
         self.tasks = Tasks(folder / "todo.dat" if self.windows else None, protect, self.notch, self.status.setText)
+        self.home.add_below(self.sites, self.tasks.todo, self.notes)
+        self.home.add_task.connect(self.tasks.add)
+        self.home.open_today.connect(lambda: self.open_page("Today"))
+        self.home.open_note.connect(self.show_paper)
+        self.home.resized.connect(self.notch.grow)
         self.reminders.due.connect(self.tasks.event_soon)
         self.tasks.join.connect(self.open_site)
         self.tasks.later.connect(self.reminders.at_start)
@@ -401,7 +405,7 @@ class Pacecrest(QWidget):
     def open_height(self):
         if self.tabs.name == "Search":
             return self.finder.tall() + FOOTER + 6
-        return HEIGHTS[self.tabs.name]
+        return self.home.tall() if self.tabs.name == "Home" else HEIGHTS[self.tabs.name]
 
     def open_width(self):
         return SEARCH_WIDTH if self.tabs.name == "Search" else OPEN_WIDTH
@@ -429,9 +433,10 @@ class Pacecrest(QWidget):
         """Take the keyboard from a part that is hidden. Qt would give it to the next one, which then shows a ring."""
         if not new or not self.isAncestorOf(new):
             return
-        if old is None and self.head.isAncestorOf(new):     # The window came to the front, and Qt chose for itself.
+        inside = old and (old is self or self.isAncestorOf(old))
+        if not inside and self.head.isAncestorOf(new):      # The window came to the front, and Qt chose for itself.
             self.take_focus()
-        elif old and not old.isVisible() and self.isAncestorOf(old):
+        elif inside and old is not self and not old.isVisible():
             self.setFocus()
 
     def page_settled(self):
@@ -559,6 +564,11 @@ class Pacecrest(QWidget):
         self.notch.expand()
         self.note_page.start()
 
+    def show_paper(self, key):
+        """Open a note. An empty key gives an empty one."""
+        self.open_page("Notes")
+        self.note_page.open(key)
+
     def note_gone(self, back):
         self.status.setText("Note deleted")
         self.offer_undo(back, "Undo delete")
@@ -662,10 +672,6 @@ class Pacecrest(QWidget):
             self.projects.combo.setCurrentText(name)
             self.open_page("Projects")
 
-        def open_note(key):
-            self.open_page("Notes")
-            self.note_page.open(key)
-
         def begin(key):
             self.tasks.todo.start(key)
             self.notch.collapse()
@@ -675,7 +681,7 @@ class Pacecrest(QWidget):
                  for clip in self.history.items]
         found += [Row("Snippets", text, "Copy", "lines", "#6a43a8", lambda t=text: self.write(t))
                   for text in (row.text for row in self.snippets.rows)]
-        found += [Row("Notes", note.title, "Open", "pencil", "#8a6a10", lambda k=note.id: open_note(k), note.text)
+        found += [Row("Notes", note.title, "Open", "pencil", "#8a6a10", lambda k=note.id: self.show_paper(k), note.text)
                   for note in self.notes.rows]
         found += [Row("Tasks", entry.name, "Start the timer", "timer", "#a85a18", lambda k=key: begin(k))
                   for key, entry in self.tasks.todo.rows() if not entry.done]

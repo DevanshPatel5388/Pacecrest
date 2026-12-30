@@ -15,7 +15,7 @@ A glass notch for Windows 11 that keeps your music, tasks, clipboard and daily t
 
 [All releases](../../releases) · [Demo video](#demo) · [Features](#features) · [Privacy](#privacy) · [For developers](docs/DEVELOPMENT.md)
 
-<img src="docs/home.png" alt="Pacecrest open on its Home page, with a music player, calendar, quick tools and a row of sites" width="860">
+<img src="docs/home.png" alt="Pacecrest open on its Home page, with a music player, calendar, quick tools, the next task, the latest note and a row of sites" width="860">
 
 </div>
 
@@ -59,13 +59,15 @@ You need 64-bit Windows 11. To remove Pacecrest, open Windows **Settings > Apps 
 
 ### Home
 
-<img src="docs/home.png" alt="The Home page, with the player on the left, the calendar in the middle, quick tools on the right and sites below" width="860">
+<img src="docs/home.png" alt="The Home page, with the player on the left, the calendar in the middle, quick tools on the right, and the next task, the latest note and sites below" width="860">
 
 Rest the pointer on the notch, click it, or pull it down. Home shows:
 
 - **Player:** cover art, title and artist, previous, play or pause and next and a position slider with the time. The lyrics button is beside the title.
 - **Calendar:** the month and a strip of days. Click a day or scroll to move. Below it is the next event of that day; click it to see the others. Without a calendar, it takes you to Settings to add one.
 - **Quick tools:** **Read text**, **Snip** and **Mirror**.
+- **Next task:** what comes next on your to-do list, with a button that starts or pauses its timer.
+- **Latest note:** one click opens it.
 - **Quick launch:** your sites in a row. The last tile adds, removes or reorders them.
 
 Swipe sideways on a touchpad, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, to slide to the next page. Messages appear at the bottom for a moment. Beside them is the charge of your laptop, and of connected headphones that report it.

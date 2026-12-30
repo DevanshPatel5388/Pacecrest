@@ -15,6 +15,8 @@ from history import Clip
 from pacecrest import Pacecrest, style
 from services import moments
 from services.library import Library, Snippets
+from services.launch import Site
+from services.todo import Task
 from ui.material import blur
 from ui.physics import clock
 
@@ -224,6 +226,39 @@ class PageTests(unittest.TestCase):
         clock.settle()
         QTest.mouseClick(v.shelf_page.drop, Qt.LeftButton)      # The button hides itself.
         self.assertFalse(any(tab.hasFocus() for tab in v.bar.tabs.values()))
+
+    def test_home_shows_the_next_task_and_the_latest_note(self):
+        v, home, todo = self.v, self.v.home, self.v.tasks.todo
+        self.assertEqual((home.task.head, home.paper.head), ("Plan your day", "Write a note"))
+        self.assertTrue(home.task.button.isHidden())
+        todo.put(Task(id="walk", name="Walk", minutes=30))
+        self.assertEqual((home.task.head, home.task.note), ("Walk", "Next task \u2022 30 min"))
+        home.task.button.click()
+        self.assertTrue(todo.running)
+        self.assertEqual((home.task.button.name, home.task.note), ("pause", "30 min left"))
+        home.task.button.click()
+        self.assertFalse(todo.running)
+        todo.check("walk", True)
+        self.assertEqual(home.task.head, "All done for today")
+        home.task.clicked.emit()
+        self.assertEqual(v.tabs.name, "Today")
+        key = v.notes.put("", "Call the dentist")
+        self.assertEqual(home.paper.head, "Call the dentist")
+        home.paper.clicked.emit()
+        self.assertEqual((v.tabs.name, v.note_page.key), ("Notes", key))
+
+    def test_home_grows_for_more_sites(self):
+        v = self.v
+        v.open_page("Home")
+        sites = [Site(f"https://{i}.example", str(i)) for i in range(8)]
+        for count, tall in ((2, v.home.LOW), (3, v.home.HIGH), (8, v.home.HIGH), (0, v.home.LOW)):
+            v.launch.sites = sites[:count]
+            v.launch.changed.emit()
+            clock.settle()
+            self.app.processEvents()
+            self.assertAlmostEqual(v.notch.h.value, tall, delta=1)
+            self.assertLessEqual(v.sites.geometry().right(), v.home.width())
+            self.assertLessEqual(v.sites.geometry().bottom(), v.home.height())
 
     def test_clipboard_history_can_always_be_on(self):
         v = self.v

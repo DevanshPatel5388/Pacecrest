@@ -77,7 +77,7 @@ class MediaView(QWidget):
         self.track = track
         self.art.set_art(track.art if track else b"")
         for label, text in ((self.title, track.title if track else "Nothing playing"),
-                            (self.artist, self.detail(track) if track else "Play music or a video to control it here")):
+                            (self.artist, self.detail(track) if track else "Play music or a video")):
             label.setText(label.fontMetrics().elidedText(text, Qt.ElideRight, self.text_width - 2))
         self.buttons["toggle"].show_icon("pause" if track and track.playing else "play", self.buttons["next"].color)
         self.buttons["toggle"].setToolTip(

@@ -6,7 +6,8 @@ from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPai
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from services.agenda import on_day
-from ui.elements import BLUE, GREEN, QUIET, WHITE, Element, font
+from services.todo import spell
+from ui.elements import BLUE, GREEN, QUIET, WHITE, Element, IconButton, font
 from ui.icons import icon
 from ui.material import tile
 from ui.physics import SHAPE, SLIDE, Value
@@ -223,9 +224,70 @@ class Divider(QWidget):
         QPainter(self).fillRect(self.rect(), line)
 
 
+class Glance(Element, QWidget):
+    """One line about something, with a picture on the left. A click opens it."""
+    clicked = Signal()
+    squeeze = 0.02
+
+    def __init__(self, mark, color):
+        super().__init__()
+        self.mark, self.color = mark, color
+        self.head = self.note = ""
+        self.setFixedHeight(60)
+        self.setMinimumWidth(180)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.TabFocus)
+        self.button = IconButton("play", "", 32, 14, disc=True, parent=self)
+        self.button.hide()
+
+    def show_text(self, head, note):
+        if (head, note) != (self.head, self.note):
+            self.head, self.note = head, note
+            self.setAccessibleName(f"{head}. {note}")
+            self.update()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.button.move(self.width() - 46, 14)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter):
+            self.clicked.emit()
+        else:
+            super().keyPressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        super().mouseReleaseEvent(event)
+        if self.rect().contains(event.position().toPoint()):
+            self.clicked.emit()
+
+    def paintEvent(self, event):
+        p = self.begin()
+        box = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        tile(p, box, 16, self.lift.value * .6)
+        if self.hasFocus():
+            p.setPen(veil(150))
+            p.drawRoundedRect(box, 16, 16)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor(self.color))
+        p.drawRoundedRect(QRectF(12, 12, 36, 36), 11, 11)
+        p.drawPixmap(QPointF(21, 21), icon(self.mark, 18, PAPER, 3.0))
+        room = self.width() - 60 - (54 if not self.button.isHidden() else 14)
+        for text, y, size, shade, weight in ((self.head, 12, 13, WHITE, QFont.DemiBold), (self.note, 31, 12, QUIET, QFont.Normal)):
+            p.setFont(font(size, weight))
+            p.setPen(QColor(shade))
+            p.drawText(QRectF(59, y, room, 18), Qt.AlignVCenter | Qt.AlignLeft,
+                       p.fontMetrics().elidedText(text, Qt.ElideRight, room))
+
+
 class HomePage(QWidget):
     """Puts the modules side by side."""
     add_calendar = Signal()
+    add_task, open_today = Signal(), Signal()
+    open_note = Signal(str)     # its id, or empty for a new one
+    resized = Signal()
+    LOW, HIGH = 304, 372        # height of the notch with the sites beside the cards, and below them
+    BESIDE = 2                  # so many sites still fit beside the cards
 
     def __init__(self, agenda, camera):
         super().__init__()
@@ -274,13 +336,73 @@ class HomePage(QWidget):
         self.turn = 0
         self.show_day()
 
-    def add_below(self, widget):
-        """Put a module under the others, across the whole page."""
-        self.layout().insertWidget(1, widget)
+    def add_below(self, sites, todo, notes):
+        """Put the next task, the latest note and the sites under the other modules."""
+        self.sites, self.todo, self.notes = sites, todo, notes
+        self.task, self.paper = Glance("timer", "#a85a18"), Glance("pencil", "#8a6a10")
+        self.cards = QHBoxLayout()
+        self.cards.setContentsMargins(6, 0, 6, 0)
+        self.cards.setSpacing(10)
+        self.cards.addWidget(self.task, 1)
+        self.cards.addWidget(self.paper, 1)
+        self.layout().insertLayout(1, self.cards)
+        self.task.clicked.connect(lambda: self.open_today.emit() if todo.rows() else self.add_task.emit())
+        self.task.button.clicked.connect(lambda: todo.toggle(self.ahead()))
+        self.paper.clicked.connect(lambda: self.open_note.emit(notes.rows[0].id if notes.rows else ""))
+        for signal in (todo.changed, todo.ticked):
+            signal.connect(self.show_task)
+        notes.changed.connect(self.show_note)
+        sites.launch.changed.connect(self.arrange)
+        self.show_task()
+        self.show_note()
+        self.arrange()
+
+    def tall(self):
+        return self.LOW if len(self.sites.launch.sites) <= self.BESIDE else self.HIGH
+
+    def arrange(self):
+        """A few sites stand beside the cards. More of them get a row of their own."""
+        beside = self.tall() == self.LOW
+        self.cards.removeWidget(self.sites)
+        self.layout().removeWidget(self.sites)
+        if beside:
+            self.sites.setFixedWidth(86 * (len(self.sites.launch.sites) + 1))
+            self.cards.addWidget(self.sites)
+        else:
+            self.sites.setMinimumWidth(0)
+            self.sites.setMaximumWidth(16777215)
+            self.layout().insertWidget(2, self.sites)
+        self.resized.emit()
+
+    def ahead(self):
+        """@return the task that runs or waits, or the next open one."""
+        now = self.todo.entry(self.todo.current) if self.todo.current else None
+        return self.todo.current if now and not now.done else self.todo.next_open()
+
+    def show_task(self):
+        """Show the task that comes next, with a button for its timer."""
+        key = self.ahead()
+        entry, on = self.todo.entry(key) if key else None, self.todo.running
+        if entry:
+            left = max(1, round(entry.left() / 60)) * 60
+            self.task.show_text(entry.name, f"{spell(left)} left" if on or entry.spent else f"Next task \u2022 {spell(entry.goal)}")
+        else:
+            rows = self.todo.rows()
+            self.task.show_text("All done for today" if rows else "Plan your day", "See your day" if rows else "Add your first task")
+        self.task.button.setVisible(bool(entry))
+        self.task.button.show_icon("pause" if on else "play")
+        self.task.button.setToolTip("Pause the timer" if on else "Start the timer")
+
+    def show_note(self):
+        note = self.notes.rows[0] if self.notes.rows else None
+        self.paper.show_text(note.title if note else "Write a note", f"Latest note \u2022 {note.when()}" if note
+                             else "It is saved as you type")
 
     def wake(self):
         """Refresh what may have changed while the notch was closed."""
         self.dates.refresh_today()
+        self.show_task()
+        self.show_note()
         self.show_day()
 
     def rest(self):

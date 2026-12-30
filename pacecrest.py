@@ -434,7 +434,7 @@ class Pacecrest(QWidget):
     def speak_to(self, page):
         self.open_page(page)
         self.notch.expand()
-        if self.assistant.ready:
+        if self.assistant.ready or (page == "Ask" and self.assistant.claude):
             self.voice.toggle(page)
         elif page == "Translate":
             self.open_page("Ask")
@@ -599,7 +599,7 @@ class Pacecrest(QWidget):
     def ask_about(self, text):
         """Open the Ask page with a question."""
         self.open_page("Ask")
-        if self.assistant.ready and not self.ask.number:
+        if self.assistant.helps and not self.ask.number:
             self.ask.put(text)
         else:
             self.ask.box.setText(text)
@@ -803,8 +803,8 @@ class Pacecrest(QWidget):
         total = answer(text)
         if total:
             found.insert(0, Row("Sum", total, "Copy the answer", "=", "#23774a", lambda: self.write(total)))
-        ready = self.assistant.ready
-        return found[:7] + [Row("Ask AI", text, "Ask" if ready else "Connect an AI first", "ask", BLUE,
+        does = "Ask" if self.assistant.ready else "Open in Claude" if self.assistant.claude else "Connect an AI first"
+        return found[:7] + [Row("Ask AI", text, does, "ask", BLUE,
                                 lambda: self.ask_about(text))]
 
     def place(self, *_):

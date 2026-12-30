@@ -159,7 +159,9 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 
 - Ask a question, typed or spoken, and watch the answer appear. The search can send a question too.
 - Copy text anywhere, then choose **Summarize**, **Fix writing**, **Draft a reply** or **Explain**.
-- **Many AIs, your choice:** Google Gemini, Groq, OpenRouter, Mistral, Cerebras, OpenAI, Claude, DeepSeek, xAI Grok, any other service that speaks the OpenAI chat format, or Ollama and LM Studio on your own PC. The first five can be used for free, within daily limits. Pacecrest has no AI of its own, so online services need your own key.
+- **Use your ChatGPT plan, without a key:** with ChatGPT Plus or Pro, choose **Connections**, then **Continue with ChatGPT**, and sign in on OpenAI's page. Questions count toward your plan. **Manage usage** shows how much Pacecrest used and lets you set a limit.
+- **Open in Claude, without a key:** with the Claude app on your PC, this button opens your question there. Press <kbd>Enter</kbd> in Claude, and the answer appears in Claude. A free account is enough. Very long text is shortened to fit.
+- **Many AIs, your choice:** Google Gemini, Groq, OpenRouter, Mistral, Cerebras, OpenAI, Claude, DeepSeek, xAI Grok, any other service that speaks the OpenAI chat format, or Ollama and LM Studio on your own PC. The first five can be used for free, within daily limits. Pacecrest has no AI of its own, so these online services need your own key.
 - **It keeps going:** add several AIs and put them in order. When one is overloaded, has reached its limit or refuses its key, the next one answers, and a line tells you which. You can turn this off.
 - **Test all** shows which of your keys work now.
 
@@ -351,6 +353,8 @@ Pacecrest has no account, no ads and no tracking.
 - **Weather** sends the coordinates of the cities you add to it to open-meteo.com. The world clock sends nothing. The name you type is sent there only when you choose **Search online**. Pacecrest does not read your location.
 - **Voice:** the microphone is on only between your click and the next one, or until you close the notch. With **This PC**, your voice never leaves your computer. With **My connected AI**, the recording goes to that service under its own terms. Pacecrest keeps no recording.
 - **Ask and Translate** do nothing until you connect a service. Then what you ask or translate, and the earlier messages of that chat, go straight to that service under its own terms. Google may use what you send on its free tier to improve its products. If you connect several, the next one gets the conversation when one cannot answer. Each has its own rules about what it keeps. With Ollama or LM Studio, nothing leaves your PC. Your keys are saved encrypted, and conversations are not saved.
+- **ChatGPT sign-in** happens in your browser, on OpenAI's page. Pacecrest never sees your password and cannot read your ChatGPT chats. It keeps your email address and the sign-in encrypted on this PC. Remove ChatGPT under **Connections** to sign out.
+- **Open in Claude** hands your question to the Claude app on your PC. Nothing is sent before you press <kbd>Enter</kbd> there.
 - **Phone:** the link is off until you start it. Your PC then serves one page inside your own network, to one device. Only the files and text that you add to it can be opened. Nothing goes over the internet.
 - If the player was closed, the play button opens Spotify, when installed, and resumes it. Without the app, a song from Spotify's web player reopens the web player, where you press play. Other tracks open a search.
 

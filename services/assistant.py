@@ -13,15 +13,21 @@ import time
 import uuid
 from dataclasses import asdict, dataclass, field, replace
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+from urllib.parse import quote, urlsplit
+from urllib.request import ProxyHandler, Request, build_opener
 
-from PySide6.QtCore import QIODevice, QObject, QSaveFile, Signal
+from PySide6.QtCore import QIODevice, QObject, QSaveFile, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
+
+from services import chatgpt
+from services.wire import Stay, Trouble
 
 LONGEST = 200_000       # characters kept of one answer
 AGAIN = 1.2             # seconds before an overloaded model is asked once more
 REST = 60               # seconds a service rests after its limit, when it does not say how long
 MOST_REST = 3600
+LINK_TEXT = 14_000       # characters the Claude app takes from a link
+LINK_SIZE = 24_000       # bytes of a link that Windows and the Claude app handle
 OTHER_USES = re.compile(r"image|audio|tts|live|realtime|transcri|embed|search|instruct|codex|cyber|robot|native|"
                         r"computer|moderation|aqa|veo|imagen|lyria|translate", re.I)
 NO_CHAT = re.compile(r"embed|whisper|tts|audio|image|video|guard|moderation|ocr|transcri|orpheus|rerank|realtime|voxtral|imagine",
@@ -39,6 +45,9 @@ class Service:
 
 
 SERVICES = {
+    "chatgpt": Service("ChatGPT", chatgpt.RESOURCE, "",
+                       "For ChatGPT Plus and Pro. You sign in on OpenAI's page, without a key. Questions then count toward "
+                       "your ChatGPT plan, and you can set a limit for Pacecrest in ChatGPT."),
     "gemini": Service("Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai",
                       "https://aistudio.google.com/apikey",
                       "Has a free tier. Google may use what you send on the free tier to improve its products, "
@@ -103,24 +112,6 @@ class Link:
         return self.kind, self.base
 
 
-class Stay(HTTPRedirectHandler):
-    """Never follow a redirect: the key must reach no other address."""
-
-    def redirect_request(self, *_):
-        return None
-
-
-class Trouble(Exception):
-    """Something to tell the person, in their words.
-
-    why is busy, limit, key, model or other, and says whether another try makes sense.
-    """
-
-    def __init__(self, text, why="other", wait=0):
-        super().__init__(text)
-        self.why, self.wait = why, wait
-
-
 def local(address):
     return urlsplit(address).hostname in ("127.0.0.1", "localhost", "::1")
 
@@ -161,6 +152,8 @@ def call(service, path, key, body=None, timeout=60, form=None):
         return build_opener(Stay, *([ProxyHandler({})] if here else [])).open(
             Request(service.base + path, data, headers), timeout=timeout)
     except HTTPError as error:
+        if service.name == SERVICES["chatgpt"].name:
+            raise chatgpt.trouble_for(chatgpt.code_of(error), error.code) from None
         raise explain(service, error) from None
     except (URLError, OSError):
         raise Trouble(f"{service.name.removesuffix(' on this PC')} is not running on this PC" if here
@@ -278,6 +271,30 @@ def pieces(lines):
                 yield text
 
 
+def claude_link(text):
+    """An address that opens the Claude app with a question filled in. The person sends it there.
+
+    @return (address, characters of text that fit).
+    """
+    text, room = text[:LINK_TEXT], LINK_SIZE
+    for at, letter in enumerate(text):
+        room -= len(quote(letter, safe="", errors="replace"))
+        if room < 0:
+            text = text[:at]
+            break
+    return "claude://claude.ai/new?q=" + quote(text, safe="", errors="replace"), len(text)
+
+
+def has_claude():
+    """@return whether the Claude app is installed here."""
+    try:
+        import winreg
+        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, "claude"))
+        return True
+    except (ImportError, OSError):
+        return False
+
+
 class Assistant(QObject):
     """The connections, the chosen models, and requests in the background."""
     changed = Signal()                  # another connection, order or model
@@ -288,6 +305,7 @@ class Assistant(QObject):
     failed = Signal(str)
     tested = Signal(object, str, bool)  # id of a link, how it went, whether it is good
     renewed = Signal(object, object)    # id of a link, its models of today
+    browse = Signal(str)                # an address to open, sent from the background
 
     def __init__(self, path=None, protect=None, parent=None):
         super().__init__(parent)
@@ -300,6 +318,10 @@ class Assistant(QObject):
         self.stopped = set()
         self.checked.connect(self.take)
         self.renewed.connect(self.renew)
+        self.browse.connect(self.open_page)
+        self.writing = threading.RLock()
+        self.claude = False             # Ask through the Claude app while no AI is connected.
+        self.account = chatgpt.Account(keep=self.write)
         if path and path.exists():
             try:
                 data = json.loads(protect(path.read_bytes(), True))
@@ -310,12 +332,19 @@ class Assistant(QObject):
                     if link.kind in SERVICES and link.model and (link.base or link.kind != "own"):
                         self.links.append(link)
                 self.pass_on = bool(data.get("pass_on", True))
+                self.claude = bool(data.get("claude"))
+                self.account = chatgpt.Account(data.get("chatgpt"), self.write)
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
                 self.links = []
 
     @property
     def ready(self):
         return bool(self.links)
+
+    @property
+    def helps(self):
+        """@return whether a question can go anywhere."""
+        return self.ready or self.claude
 
     @property
     def model(self):
@@ -325,22 +354,35 @@ class Assistant(QObject):
     def models(self):
         return self.links[0].models if self.links else []
 
+    @staticmethod
+    def open_page(address):
+        QDesktopServices.openUrl(QUrl.fromEncoded(address.encode("ascii")))
+
     def save(self):
         self.changed.emit()
+        self.write()
+
+    def write(self):
+        """Store everything. The ChatGPT sign-in calls this from the background too."""
+        with self.writing:
+            self.put_down()
+
+    def put_down(self):
         if not self.path:
             return
         try:
-            if not self.links:
+            if not (self.links or self.claude or self.account.data):
                 self.path.unlink(missing_ok=True)
                 return
             self.path.parent.mkdir(parents=True, exist_ok=True)
             raw = self.protect(json.dumps(dict(links=[asdict(link) for link in self.links],
-                                               pass_on=self.pass_on)).encode())
+                                               pass_on=self.pass_on, claude=self.claude,
+                                               chatgpt=dict(self.account.data))).encode())
             out = QSaveFile(str(self.path))
             if not out.open(QIODevice.WriteOnly) or out.write(raw) != len(raw) or not out.commit():
                 raise OSError("disk error")
         except OSError as error:
-            self.failed.emit(f"AI settings not saved: {error}")
+            self.tell(self.failed, f"AI settings not saved: {error}")
 
     def connect_to(self, kind, key, base=""):
         """Try a service. The answer comes with checked. @param base address of an own service."""
@@ -350,6 +392,8 @@ class Assistant(QObject):
         if kind == "own" and not link.base:
             self.checked.emit(link, "Paste an address that starts with https://")
             return
+        if kind == "chatgpt":
+            link.key = ""
         needed = SERVICES[kind].keys and not (link.base and local(link.base))
         if (needed or link.key) and not re.fullmatch(r"[\x21-\x7e]{8,400}", link.key):
             self.checked.emit(link, "Paste your key first")
@@ -358,14 +402,53 @@ class Assistant(QObject):
 
         def run():
             try:
-                link.models, trouble = models(link.service, link.key, kind), ""
+                if kind == "chatgpt":
+                    self.account.sign_in(lambda address: self.tell(self.browse, address))
+                link.models, trouble = self.models_of(link), ""
                 link.model = link.models[0]
             except Trouble as error:
                 trouble = str(error)
+                if self.account.signed_in and not any(other.kind == "chatgpt" for other in self.links):
+                    self.account.sign_out()     # Nothing can use it, so keep no tokens.
             except Exception:           # Replies come from outside.
                 trouble = "The reply could not be read. Try again."
             self.tell(self.checked, link, trouble)
         threading.Thread(target=run, daemon=True).start()
+
+    def cancel(self):
+        """Stop waiting for a sign-in in the browser."""
+        self.account.cancelled.set()
+
+    def models_of(self, link):
+        """Ask which models a link may use."""
+        if link.kind != "chatgpt":
+            return models(link.service, link.key, link.kind)
+        with self.call_chatgpt("/models") as reply:
+            rows = json.loads(reply.read(12 * 1024**2)).get("models") or []
+        found = [str(row["slug"]) for row in rows if row.get("slug") and row.get("visibility") == "list"]
+        if not found:
+            raise Trouble("Your ChatGPT account has no model for other apps. This needs ChatGPT Plus or Pro.")
+        return found
+
+    def call_chatgpt(self, path, body=None, timeout=20):
+        """Open a request with the sign-in. A token that is refused is renewed once."""
+        token = self.account.token()
+        try:
+            return call(SERVICES["chatgpt"], path, token, body, timeout)
+        except Trouble as error:
+            if error.why != "key":
+                raise
+        return call(SERVICES["chatgpt"], path, self.account.token(token), body, timeout)
+
+    def words(self, link, model, messages, timeout=90):
+        """Ask one AI. @return its answer in pieces, as they arrive."""
+        if link.kind == "chatgpt":
+            with self.call_chatgpt("/responses", chatgpt.question(model, messages), timeout) as reply:
+                yield from chatgpt.parts(reply)
+            return
+        with call(link.service, "/chat/completions", link.key,
+                  dict(model=model, messages=messages, stream=True), timeout) as reply:
+            yield from pieces(reply)
 
     def take(self, link, trouble):
         """Keep a link that works. A new key for a known service takes the place of the old one."""
@@ -407,7 +490,28 @@ class Assistant(QObject):
         """Forget a key."""
         if at < len(self.links):
             self.stopped.update(range(1, self.count + 1))
-            self.wake(self.links.pop(at).id)
+            link = self.links.pop(at)
+            self.wake(link.id)
+            if link.kind == "chatgpt":
+                self.sign_out()
+            self.save()
+
+    def sign_out(self):
+        """Leave the ChatGPT account, here and at OpenAI."""
+        leaving = self.account.sign_out()
+
+        def run():
+            leaving.join()
+            if not leaving.ok:
+                self.tell(self.failed, "Signed out here, but OpenAI did not confirm it. You can also remove Pacecrest in "
+                                       "ChatGPT, under Settings")
+        if leaving.ident:
+            threading.Thread(target=run, daemon=True).start()
+
+    def use_claude(self, on):
+        """Ask through the Claude app while no AI is connected."""
+        if on != self.claude:
+            self.claude = on
             self.save()
 
     def set_pass_on(self, on):
@@ -433,9 +537,7 @@ class Assistant(QObject):
         def run():
             for link in links:
                 try:
-                    with call(link.service, "/chat/completions", link.key, dict(
-                            model=link.model, messages=[dict(role="user", content="Reply with OK.")], stream=True), 45) as reply:
-                        good = any(True for _ in pieces(reply))
+                    good = any([True for _ in self.words(link, link.model, [dict(role="user", content="Reply with OK.")], 45)])
                     say = "Works" if good else "Gave no answer"
                 except Trouble as error:
                     good, say = False, str(error)
@@ -486,7 +588,7 @@ class Assistant(QObject):
                     out[link.id] = trouble
                 elif trouble.why == "model":
                     try:
-                        found = models(link.service, link.key, link.kind)
+                        found = self.models_of(link)
                         self.tell(self.renewed, link.id, found)
                         if found[0] != model:
                             waiting.insert(0, (link, found[0]))
@@ -500,15 +602,13 @@ class Assistant(QObject):
         """Get one answer. @param why shown when it begins, empty for the AI that was asked for."""
         long = 0
         try:
-            with call(link.service, "/chat/completions", link.key,
-                      dict(model=model, messages=messages, stream=True), 90) as reply:
-                for text in pieces(reply):
-                    if number in self.stopped or long > LONGEST:
-                        break
-                    if not long and why:
-                        self.tell(self.answered, number, why)
-                    long += len(text)
-                    self.tell(self.part, number, text)
+            for text in self.words(link, model, messages):
+                if number in self.stopped or long > LONGEST:
+                    break
+                if not long and why:
+                    self.tell(self.answered, number, why)
+                long += len(text)
+                self.tell(self.part, number, text)
         except Trouble as error:
             if long:
                 raise Trouble("The answer broke off. Ask again for the rest.", "broken") from None

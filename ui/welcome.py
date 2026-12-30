@@ -4,6 +4,7 @@ from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QStackedLayout, QVBoxLayout, QWidget
 
 from services.local import memory, suggest
+from services.store import packaged
 from ui.elements import BLUE, PAPER, Button, Switch, font
 from ui.icons import icon
 from ui.ink import veil
@@ -241,6 +242,9 @@ class WelcomePage(QWidget):
                           (self.updates, "Asks GitHub once a day. Nothing is installed without you.")):
             column.addWidget(box)
             column.addWidget(self.hint(note))
+            if box is self.updates and packaged():      # The Store updates its own apps.
+                box.hide()
+                column.itemAt(column.count() - 1).widget().hide()
         for name, note, page_name in (("Add a city", "Weather and world clocks. The place of the city for the weather goes to open-meteo.com.", "Today"),
                                       ("Set up AI", offline_note(), "Ask")):
             line = QHBoxLayout()

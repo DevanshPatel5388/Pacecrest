@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPus
 
 from services.shortcuts import ACTIONS, KEYS, spell
 from services.voice import MODEL_SIZE, TONGUES
+from services.store import packaged
 from ui.elements import QUIET, WHITE, Button, Choice, Element, IconButton, Switch, font
 from ui.icons import icon
 from ui.ink import veil
@@ -350,6 +351,9 @@ class SettingsPage(QWidget):
         column.addSpacing(6)
         self.updates = self.switch(column, f"Tell me about new versions (this is {VERSION})", True,
                                    "Asks GitHub once a day. Nothing is downloaded or installed by itself.")
+        if packaged():                  # The Store updates its own apps.
+            self.updates.hide()
+            column.itemAt(column.count() - 1).widget().hide()
         self.head(column, "Clipboard and private apps")
         self.always = self.switch(column, "Always keep my clipboard history",
                                   tip="Capture starts by itself every time Pacecrest starts.")

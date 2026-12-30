@@ -59,6 +59,24 @@ jobs:
         timeout-minutes: 15
         shell: cmd
         run: .build\Scripts\python.exe tools\check_local.py dist\Pacecrest\_internal\llm
+      - name: Make the package for the Microsoft Store
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          .build\Scripts\python.exe tools\make_msix.py dist\Pacecrest dist\msix
+          if ($LASTEXITCODE) { throw 'Could not lay out the package' }
+          $pack = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $pack.FullName pack /o /d dist\msix /p dist\Pacecrest.msix
+          if ($LASTEXITCODE) { throw 'Could not pack the package' }
+      - name: Install the Store package and let it test itself
+        timeout-minutes: 10
+        shell: powershell
+        run: ./tools/check_msix.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pacecrest-Store
+          path: dist/Pacecrest.msix
+          if-no-files-found: error
       - name: Install LibreOffice, to check real conversions
         continue-on-error: true
         timeout-minutes: 10

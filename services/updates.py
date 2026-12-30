@@ -10,6 +10,7 @@ from urllib.request import Request, urlopen
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
+from services.store import packaged
 from version import VERSION
 
 ASK = "https://api.github.com/repos/DevanshPatel5388/Pacecrest/releases/latest"
@@ -52,6 +53,7 @@ class Updates(QObject):
         self.answer.connect(self.take)
 
     def set_enabled(self, on):
+        on = on and not packaged()      # The Store updates its own apps.
         self.enabled = on
         self.timer.start(SOON) if on else self.timer.stop()
         if not on and self.version:

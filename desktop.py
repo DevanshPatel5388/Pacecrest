@@ -7,6 +7,7 @@ from PySide6.QtCore import QSettings, QTimer
 from pathlib import Path
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QHBoxLayout, QVBoxLayout
+from services import store
 from services.former import bring_startup
 from services.shortcuts import ACTIONS
 from ui.elements import Choice, Switch
@@ -171,6 +172,9 @@ class Desktop:
 
     def startup(self, options):
         """Configure sign-in launch for this user only."""
+        if store.packaged():
+            self.startup_from_store(options)
+            return
         import winreg
         key = r"Software\Microsoft\Windows\CurrentVersion\Run"
         exe = Path(sys.executable)
@@ -202,6 +206,26 @@ class Desktop:
                 self.panel.status.setText(str(error))
 
         box.clicked.connect(update)
+
+    def startup_from_store(self, options):
+        """The same switch for the Store app, which has a startup task in place of a Run key."""
+        box = Switch("Start with Windows")
+        options.addWidget(box)
+
+        def show(on=None):
+            try:
+                starts, free = store.ask(on)
+            except OSError as error:
+                box.setEnabled(False)
+                box.setToolTip(f"Unable to read startup settings: {error}")
+                return
+            box.setChecked(starts)
+            box.setToolTip("" if free else "Windows decides this one. Change it in Task Manager, under Startup apps.")
+            if on is not None and starts != on:
+                self.panel.status.setText("Turn Pacecrest on in Task Manager, under Startup apps")
+
+        show()
+        box.clicked.connect(show)
 
     def refresh(self, *_):
         old = self.display.currentText()

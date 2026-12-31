@@ -14,6 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - shell: bash
         run: |
+          set +e
           py -3 -m pip install -q -r requirements.txt
           cat > spy.py <<'PY'
           import sys
@@ -34,7 +35,8 @@ jobs:
           CDB="/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe"
           ls -l "$CDB" || echo "no debugger"
           PY=$(py -3 -c "import sys; print(sys.executable)")
-          for i in 1 2 3; do
+          export _NO_DEBUG_HEAP=1
+          for i in 1; do
             "$CDB" -g -G -y "srv*C:\\sym*https://msdl.microsoft.com/download/symbols" -c 'sxe -c ".ecxr; kc 60; q" av; g' "$PY" -m unittest -v > run$i.log 2>&1 || echo "debugger exit $?"
-            if grep -q "Access violation" run$i.log; then echo "run $i CRASHED"; grep "^EV " run$i.log | tail -8; grep -A90 "Access violation" run$i.log | head -100; else echo "run $i no violation"; tail -25 run$i.log; fi
+            if grep -q "Access violation" run$i.log; then echo "run $i CRASHED"; grep -c "^EV " run$i.log; grep -B25 -A90 "Access violation" run$i.log | head -140; else echo "run $i no violation"; tail -25 run$i.log; fi
           done

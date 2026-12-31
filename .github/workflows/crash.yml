@@ -9,25 +9,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [keeps-app, keeps-app-and-shuts-down]
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - shell: bash
         run: |
-          sed -i 's/^        self.v.deleteLater()$/        KEPT.append(self.v)/' test_voice.py
-          sed -i 's/^class VoiceTests(unittest.TestCase):$/KEPT = []\n\n\n&/' test_voice.py
-          if [ "${{ matrix.case }}" = keeps-app-and-shuts-down ]; then
-            sed -i 's/^        self.v.notch.close()$/        self.v.shut_down()\n&/' test_voice.py
-          fi
-          grep -n -B8 -A8 "def tearDown" test_voice.py
-          py -3 --version
           py -3 -m pip install -q -r requirements.txt
-          bad=0
+          cat > spy.py <<'PY'
+          import sys
+          p = "test_voice.py"
+          s = open(p, encoding="utf-8").read()
+          s = s.replace("        self.v.deleteLater()\n        self.app.processEvents()\n",
+                        "        self.v.deleteLater()\n        spy = Spy()\n        self.app.installEventFilter(spy)\n"
+                        "        self.app.processEvents()\n        self.app.removeEventFilter(spy)\n")
+          s = s.replace("class VoiceTests(unittest.TestCase):\n",
+                        "class Spy(QObject):\n    def eventFilter(self, o, e):\n"
+                        "        print('EV', e.type(), type(o).__name__, o.metaObject().className(), o.objectName(),\n"
+                        "              o.parent().metaObject().className() if o.parent() else '-', file=sys.__stderr__, flush=True)\n"
+                        "        return False\n\n\nclass VoiceTests(unittest.TestCase):\n")
+          s = "import sys\nfrom PySide6.QtCore import QObject\n" + s
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+          py -3 spy.py
+          CDB="/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe"
+          ls -l "$CDB" || echo "no debugger"
+          PY=$(py -3 -c "import sys; print(sys.executable)")
           for i in 1 2 3; do
-            py -3 -X dev -m unittest -v > run$i.log 2>&1 && echo "run $i passed" || { bad=$((bad+1)); echo "run $i FAILED"; grep -B8 -A60 "Windows fatal\|^ERROR:\|^FAIL:" run$i.log | head -90; }
+            "$CDB" -g -G -y "srv*C:\\sym*https://msdl.microsoft.com/download/symbols" -c 'sxe -c ".ecxr; kc 60; q" av; g' "$PY" -m unittest -v > run$i.log 2>&1
+            if grep -q "Access violation" run$i.log; then echo "run $i CRASHED"; grep "^EV " run$i.log | tail -8; grep -A90 "Access violation" run$i.log | head -100; else echo "run $i passed"; fi
           done
-          echo "failed $bad of 3"
-          exit $bad

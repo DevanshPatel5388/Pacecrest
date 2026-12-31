@@ -4,7 +4,7 @@ cd /d "%~dp0"
 py -3 -m venv .build || exit /b 1
 set "PY=.build\Scripts\python.exe"
 "%PY%" -m pip install -r requirements.txt pyinstaller || exit /b 1
-"%PY%" -m unittest -v || exit /b 1
+"%PY%" -X faulthandler -m unittest -v || exit /b 1
 rem The speech reader is optional here. The build server makes it from the source of whisper.cpp first.
 set "VOICE="
 if exist voice\whisper-cli.exe set VOICE=--add-binary "voice\whisper-cli.exe;voice"

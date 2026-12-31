@@ -37,6 +37,6 @@ jobs:
           PY=$(py -3 -c "import sys; print(sys.executable)")
           export _NO_DEBUG_HEAP=1
           for i in 1; do
-            "$CDB" -g -G -y "srv*C:\\sym*https://msdl.microsoft.com/download/symbols" -c 'sxe -c ".ecxr; kc 60; q" av; g' "$PY" -m unittest -v > run$i.log 2>&1 || echo "debugger exit $?"
+            "$CDB" -g -G -y "srv*C:\\sym*https://msdl.microsoft.com/download/symbols" -c 'kc 80; r; q' "$PY" -m unittest -v > run$i.log 2>&1 || echo "debugger exit $?"
             if grep -q "Access violation" run$i.log; then echo "run $i CRASHED"; grep -c "^EV " run$i.log; grep -B25 -A90 "Access violation" run$i.log | head -140; else echo "run $i no violation"; tail -25 run$i.log; fi
           done

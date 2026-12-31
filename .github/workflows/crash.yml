@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [before-phone-change, now, voice-test-shuts-down]
+        case: [keeps-app, keeps-app-and-shuts-down]
         shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
@@ -17,12 +17,12 @@ jobs:
           fetch-depth: 0
       - shell: bash
         run: |
-          case "${{ matrix.case }}" in
-            before-phone-change) git checkout -q 5062b24 ;;
-            voice-test-shuts-down)
-              sed -i 's/^        self.v.notch.close()$/        self.v.shut_down()\n&/' test_voice.py
-              grep -n -A6 "def tearDown" test_voice.py ;;
-          esac
+          sed -i 's/^        self.v.deleteLater()$/        KEPT.append(self.v)/' test_voice.py
+          sed -i 's/^class VoiceTests(unittest.TestCase):$/KEPT = []\n\n\n&/' test_voice.py
+          if [ "${{ matrix.case }}" = keeps-app-and-shuts-down ]; then
+            sed -i 's/^        self.v.notch.close()$/        self.v.shut_down()\n&/' test_voice.py
+          fi
+          grep -n -B8 -A8 "def tearDown" test_voice.py
           py -3 --version
           py -3 -m pip install -q -r requirements.txt
           bad=0

@@ -34,14 +34,20 @@ li>div{flex:1;min-width:0}
 a.get{flex:none;min-height:42px}
 progress{width:100%;height:6px;accent-color:#0a84ff}
 #state{display:inline-flex;align-items:center;gap:8px}
-#state:before{content:"";width:9px;height:9px;border-radius:9px;background:#30d158}
+#state:before{content:"";flex:none;width:9px;height:9px;border-radius:9px;background:#30d158}
 #state.off:before{background:#ff7b72}
+#state.wait:before{background:#ffb340}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#leave{flex:none;min-height:40px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
 <h1>Pacecrest</h1>
-<p id="state" role="status">Connected to your PC</p>
+<div class="top"><p id="state" class="wait" role="status">Connecting…</p><button class="soft" id="leave" hidden>Disconnect</button></div>
+<p class="small" id="kept"></p>
+<div id="all" hidden>
 <section>
 <h2>Send to your PC</h2>
 <div class="two">
@@ -63,12 +69,16 @@ progress{width:100%;height:6px;accent-color:#0a84ff}
 <ul id="offers"></ul>
 <p id="none">Files that you add on your PC show up here.</p>
 </section>
+</div>
 </main>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
 const size=n=>n<1024?n+" B":n<1048576?Math.round(n/1024)+" KB":n<1073741824?(n/1048576).toFixed(1)+" MB":(n/1073741824).toFixed(2)+" GB";
-const waiting=[];let busy=false,shown="",lock=null;
+const waiting=[];let busy=false,shown="",lock=null,gone=false;
+const KEPT={short:"Ends after 15 minutes without use.",day:"Stays for 24 hours, or until your PC restarts.",restart:"Stays until Pacecrest closes or your PC restarts."};
+function say(text,cls){$("state").textContent=text;$("state").className=cls}
+function connected(yes){$("all").hidden=!yes;$("leave").hidden=!yes;if(!yes)$("kept").textContent=""}
 function make(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
 function add(input){for(const file of input.files){
   const row=make("li"),box=make("div"),bar=make("progress"),note=make("div","small",size(file.size));
@@ -90,15 +100,19 @@ $("send").onclick=async()=>{const text=$("text").value;if(!text.trim())return;
   catch(e){$("told").textContent="Not sent. Try again."}};
 $("copy").onclick=()=>{const t=$("given");t.focus();t.setSelectionRange(0,t.value.length);
   $("copy").textContent=document.execCommand("copy")?"Copied":"Hold the text to copy it";setTimeout(()=>$("copy").textContent="Copy text",2000)};
-async function look(){try{const r=await fetch("state");
-  if(!r.ok)throw r.status;const s=await r.json(),key=JSON.stringify(s);
-  $("state").textContent="Connected to your PC";$("state").className="";
+$("leave").onclick=async()=>{if(!confirm("Disconnect from your PC?"))return;
+  try{const r=await fetch("bye",{method:"POST"});if(!r.ok)throw 0}catch(e){$("kept").textContent="Not disconnected. Try again, or use Disconnect on your PC.";return}
+  gone=true;connected(false);say("Disconnected. Scan a new code on your PC to connect again.","off")};
+async function look(){if(gone)return;try{const r=await fetch("state");
+  if(!r.ok)throw await r.json().catch(()=>({}));const s=await r.json(),key=JSON.stringify(s);
+  if(gone)return;say("Connected to your PC","");connected(true);$("kept").textContent=KEPT[s.keep]||"";
   if(key!==shown){shown=key;$("words").hidden=!s.text;if($("given").value!==s.text)$("given").value=s.text;
     $("none").hidden=!!(s.files.length||s.text);
     $("offers").replaceChildren(...s.files.map(f=>{const row=make("li"),box=make("div"),get=make("a","get","Save");
       box.append(make("div","name",f.name),make("div","small",size(f.size)));get.href="file/"+f.id+"/"+encodeURIComponent(f.name);get.download=f.name;
       get.setAttribute("aria-label","Save "+f.name);row.append(box,get);return row}))}
-}catch(e){$("state").textContent=e===403?"Another device uses this link":"The link has ended. Scan a new code on your PC.";$("state").className="off"}
+}catch(e){if(gone)return;connected(false);
+  if(e.waiting)say(e.trouble,"wait");else say(e.trouble||"The link has ended. Scan a new code on your PC.","off")}
 setTimeout(look,2000)}
 look();
 </script>

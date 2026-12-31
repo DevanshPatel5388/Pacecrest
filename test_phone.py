@@ -43,6 +43,11 @@ class PhoneTest(unittest.TestCase):
         self.assertTrue(self.link.start("127.0.0.1"))
         self.addCleanup(self.link.stop)
 
+    def pair(self, keep=phone.SHORT):
+        """The phone opens the page, and the person says yes on the PC."""
+        self.assertEqual(self.call()[0], 200)
+        self.link.allow(keep)
+
     def call(self, path="", data=None, address="127.0.0.1", key=None, headers=None):
         """@return (status, body, headers) of one request, as the phone would make it."""
         port = urlsplit(self.link.url).port if self.link.server else self.port
@@ -62,6 +67,8 @@ class PhoneTest(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn(b"Photos and videos", page)
         self.assertIn("default-src 'none'", headers["Content-Security-Policy"])
+        self.link.allow()
+        self.assertEqual(self.call("state")[0], 200)
         self.assertTrue(until(lambda: self.link.here))
         self.assertEqual(self.link.device, "iPhone")
         try:
@@ -73,7 +80,93 @@ class PhoneTest(unittest.TestCase):
         self.assertNotEqual(old, self.link.token)
         self.assertEqual(self.call(key=old)[0], 404)
 
+    def test_nothing_without_a_yes(self):
+        asked = []
+        self.link.asks.connect(lambda: asked.append(self.link.asker))
+        self.link.offer_text("private")
+        self.assertEqual(self.call()[0], 200)               # The page, which holds nothing.
+        for path, data in (("state", None), ("state", None), ("text", b"x"), ("upload?name=a.txt", b"x"), ("bye", b"")):
+            status, body, _ = self.call(path, data)
+            self.assertEqual((status, json.loads(body)["waiting"]), (403, True), path)
+            self.assertNotIn(b"private", body)
+        self.assertFalse((self.box / "in").exists())
+        self.assertTrue(until(lambda: asked))
+        QTest.qWait(50)
+        self.assertEqual(asked, ["iPhone"])                 # Asked once, however often the phone tries.
+        self.assertEqual((self.link.guest, self.link.here), ("", False))
+        self.assertEqual(self.call(address="127.0.0.2")[0], 403)        # One question at a time.
+        self.link.allow()
+        self.assertEqual(self.call("state")[0], 200)
+
+    def test_no(self):
+        old = self.link.token
+        self.assertEqual(self.call()[0], 200)
+        self.link.deny()
+        self.assertNotEqual(self.link.token, old)
+        status, body, _ = self.call("state", key=old)
+        self.assertEqual((status, json.loads(body)["trouble"]), (403, "Your PC did not allow this device."))
+        self.assertEqual(self.link.guest, "")
+        self.pair()                                         # The new code can be used.
+        self.assertEqual(self.call("state")[0], 200)
+
+    def test_no_answer_is_a_no(self):
+        old = self.link.token
+        self.assertEqual(self.call()[0], 200)
+        with patch.object(phone, "ASK", -1):
+            self.link.look()
+        self.assertEqual((self.link.asking, self.link.token == old), (None, False))
+
+    def test_how_long_it_is_kept(self):
+        for keep in (phone.TODAY, phone.RESTART):
+            self.link.start("127.0.0.1")
+            self.pair(keep)
+            self.link.last -= 3 * 3600                      # Three quiet hours.
+            self.link.look()
+            self.assertTrue(self.link.on, keep)
+            self.assertEqual(json.loads(self.call("state")[1])["keep"], keep)
+        with patch.object(phone, "DAY", -1):
+            self.link.start("127.0.0.1")
+            self.pair(phone.TODAY)
+        self.link.look()
+        self.assertFalse(self.link.on)
+        self.link.start("127.0.0.1")
+        self.assertEqual((self.link.guest, self.link.keep, self.link.asking), ("", phone.SHORT, None))
+
+    def test_disconnect_from_the_phone(self):
+        said = []
+        self.link.left.connect(said.append)
+        self.pair(phone.RESTART)
+        self.port, key = urlsplit(self.link.url).port, self.link.token
+        self.assertEqual(self.call("bye", b"")[0], 200)
+        self.assertTrue(until(lambda: said and not self.link.on))
+        self.assertEqual((said, self.link.guest), (["iPhone"], ""))
+        self.assertNotEqual(self.link.token, key)
+
+    def test_the_same_phone_at_a_new_address_asks_again(self):
+        self.pair(phone.RESTART)
+        self.assertEqual(self.call("state")[0], 200)
+        self.assertTrue(until(lambda: self.link.here))
+        self.assertEqual(self.call(address="127.0.0.2")[0], 403)        # Not while the first is there.
+        self.assertEqual(self.link.asking, None)
+        self.link.here = False
+        self.assertEqual(self.call(address="127.0.0.2", headers={"User-Agent": "Other"})[0], 403)
+        self.assertEqual(self.link.asking, None)
+        self.assertEqual(self.call(address="127.0.0.2")[0], 200)
+        self.assertEqual(self.call("state", address="127.0.0.2")[0], 403)
+        self.link.allow(phone.RESTART)
+        self.assertEqual(self.call("state", address="127.0.0.2")[0], 200)
+        self.assertEqual(self.call("state")[0], 403)
+
+    def test_a_copied_address_stays_out_of_histories(self):
+        from ui.phone import secret
+        data = secret(self.link.url)
+        self.assertEqual(data.text(), self.link.url)
+        for name in ("ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory"):
+            self.assertTrue(data.hasFormat(f'application/x-qt-windows-mime;value="{name}"'))
+        self.assertTrue(data.hasFormat("application/x-pacecrest-local"))
+
     def test_files_from_the_phone(self):
+        self.pair()
         came, data = [], os.urandom(700_000)
         self.link.file_came.connect(came.append)
         for _ in range(2):
@@ -90,6 +183,7 @@ class PhoneTest(unittest.TestCase):
         self.assertIn("free space", json.loads(reply)["trouble"])
 
     def test_a_broken_upload_leaves_nothing(self):
+        self.pair()
         line = socket.create_connection(("127.0.0.1", urlsplit(self.link.url).port))
         line.sendall(f"POST /{self.link.token}/upload?name=a.jpg HTTP/1.1\r\nHost: x\r\nContent-Length: 5000\r\n\r\nhalf".encode())
         time.sleep(.3)
@@ -97,6 +191,7 @@ class PhoneTest(unittest.TestCase):
         self.assertTrue(until(lambda: (self.box / "in").exists() and not list((self.box / "in").iterdir())))
 
     def test_files_for_the_phone(self):
+        self.pair()
         song = self.box / "Mój plik.mp3"
         song.write_bytes(bytes(range(256)) * 40)
         hidden = self.box / "private.txt"
@@ -118,6 +213,7 @@ class PhoneTest(unittest.TestCase):
         self.assertEqual(self.call(f"file/{key}/x.mp3")[0], 404)
 
     def test_text_and_the_end(self):
+        self.pair()
         said = []
         self.link.text_came.connect(said.append)
         self.assertEqual(self.call("text", "Olá\nhttps://example.com".encode())[0], 200)
@@ -195,7 +291,19 @@ class PhoneTest(unittest.TestCase):
         self.assertGreater(len(pacecrest.phone_page.code.rows), 20)
         self.link.stop()
         self.link = pacecrest.phone
+        pacecrest.notch.collapse()
         self.call()
+        self.assertTrue(until(lambda: pacecrest.phone_page.stack.currentIndex() == 2))
+        self.assertTrue(pacecrest.notch.is_open)            # The question comes to the person.
+        self.assertEqual(pacecrest.tabs.name, "Phone")
+        self.assertIn("connect with this iPhone?", pacecrest.phone_page.who.text())
+        QTest.qWait(900)
+        self.assertTrue(pacecrest.notch.is_open)            # And it stays, with the pointer elsewhere.
+        pacecrest.phone_page.keeps["day"].click()
+        pacecrest.phone_page.yes.click()
+        self.assertEqual(pacecrest.phone_page.stack.currentIndex(), 1)
+        self.assertEqual(pacecrest.phone_page.end.text(), "Disconnect")
+        self.call("state")
         self.assertTrue(until(lambda: pacecrest.phone.here))
         self.assertIn("iPhone is connected", pacecrest.phone_page.state.text())
         self.call("upload?name=photo.jpg", b"x")

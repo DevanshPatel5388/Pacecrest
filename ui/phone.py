@@ -1,11 +1,13 @@
 """The Phone page: a code to scan, files for the phone, and what came from it."""
 
-from PySide6.QtCore import Qt, QTimer, QUrl, Signal
+from datetime import datetime
+
+from PySide6.QtCore import QMimeData, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QStackedLayout, QVBoxLayout, QWidget)
 
 from services import firewall
-from services.phone import networks
+from services.phone import RESTART, SHORT, TODAY, networks
 from ui.documents import Results
 from ui.elements import Button, Choice
 from ui.ink import dress
@@ -27,6 +29,18 @@ HELP = {
 SILENT = ("This PC cannot open its own page. A security app may be blocking Pacecrest. Allow Pacecrest there, "
           "then stop the link and start it again.")
 OLD = "A device reached this PC, but not with this code. Scan the code on the left again."
+KEEPS = {SHORT: "15 minutes unused", TODAY: "24 hours", RESTART: "Until restart"}
+
+
+def secret(text):
+    """@return the text for the clipboard, kept out of every clipboard history, because it holds a key."""
+    data = QMimeData()
+    data.setText(text)
+    data.setData("application/x-pacecrest-local", b"1")
+    for name in ("ExcludeClipboardContentFromMonitorProcessing", "CanIncludeInClipboardHistory",
+                 "CanUploadToCloudClipboard"):
+        data.setData(f'application/x-qt-windows-mime;value="{name}"', bytes(4))
+    return data
 
 
 class Offers(Shelf):
@@ -52,7 +66,9 @@ class PhonePage(QWidget):
         self.stack = QStackedLayout(self)
         self.stack.addWidget(self.intro())
         self.stack.addWidget(self.live())
+        self.stack.addWidget(self.question())
         link.changed.connect(self.refresh)
+        link.asks.connect(self.refresh)
         link.news.connect(self.refresh)
         link.file_came.connect(self.take)
         self.refresh()
@@ -81,7 +97,7 @@ class PhonePage(QWidget):
         column.addWidget(text)
         column.addWidget(self.hint("Both must use the same Wi-Fi, and files go straight from one to the other, not over the "
                                    "internet. The link is not encrypted, so use a Wi-Fi you trust, not one in a caf\u00e9. "
-                                   "It works for one device, and ends when you stop it or after 15 minutes without use."))
+                                   "Nothing connects until you say yes here, and you can disconnect at any time."))
         line = QHBoxLayout()
         line.setSpacing(8)
         self.begin = Button("Start the link")
@@ -119,11 +135,11 @@ class PhonePage(QWidget):
         left.addStretch()
         line = QHBoxLayout()
         line.setSpacing(7)
-        stop, address = Button("Stop"), Button("Copy address")
-        stop.clicked.connect(self.link.stop)
+        self.end, address = Button("Stop"), Button("Copy address")
+        self.end.clicked.connect(self.link.stop)
         address.setToolTip("For a phone that cannot scan the code")
-        address.clicked.connect(lambda: (QApplication.clipboard().setText(self.link.url), self.said.emit("Address copied")))
-        line.addWidget(stop)
+        address.clicked.connect(self.copy_address)
+        line.addWidget(self.end)
         line.addWidget(address)
         line.addStretch()
         left.addLayout(line)
@@ -170,6 +186,61 @@ class PhonePage(QWidget):
             things.note.setAttribute(Qt.WA_TransparentForMouseEvents)
         return page
 
+    def question(self):
+        """Nothing connects without a yes."""
+        page = QWidget()
+        column = QVBoxLayout(page)
+        column.setContentsMargins(12, 0, 120, 10)
+        column.setSpacing(12)
+        column.addStretch()
+        self.who = self.head("", 21)
+        self.who.setWordWrap(True)
+        column.addWidget(self.who)
+        self.why = QLabel()
+        self.why.setWordWrap(True)
+        column.addWidget(self.why)
+        line = QHBoxLayout()
+        line.setSpacing(6)
+        line.addWidget(self.hint("Keep it for"))
+        line.itemAt(0).widget().setWordWrap(False)
+        self.keeps = {keep: Button(name) for keep, name in KEEPS.items()}
+        for button in self.keeps.values():
+            button.setCheckable(True)
+            button.setAutoExclusive(True)
+            button.setFocusPolicy(Qt.TabFocus)
+            line.addWidget(button)
+        self.keeps[SHORT].setChecked(True)
+        line.addStretch()
+        column.addLayout(line)
+        line = QHBoxLayout()
+        line.setSpacing(8)
+        self.yes, no = Button("Connect"), Button("Don't connect")
+        self.yes.setObjectName("primary")
+        for button in (self.yes, no):
+            button.setFocusPolicy(Qt.TabFocus)      # A key that was meant for another program must not answer.
+            line.addWidget(button)
+        self.yes.clicked.connect(self.connect_device)
+        no.clicked.connect(self.link.deny)
+        line.addStretch()
+        column.addLayout(line)
+        column.addStretch()
+        return page
+
+    def connect_device(self):
+        self.link.allow(next(keep for keep, button in self.keeps.items() if button.isChecked()))
+
+    def copy_address(self):
+        QApplication.clipboard().setMimeData(secret(self.link.url))
+        self.said.emit("Address copied")
+
+    def until(self):
+        """@return how long the connection stays."""
+        if self.link.keep == RESTART:
+            return "Until Pacecrest closes or the PC restarts."
+        if self.link.keep == TODAY:
+            return f"Until {datetime.fromtimestamp(self.link.ends[1]):%a %H:%M}, or a restart."
+        return "Ends after 15 minutes without use."
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.fit()
@@ -192,8 +263,17 @@ class PhonePage(QWidget):
 
     def refresh(self):
         link = self.link
-        self.stack.setCurrentIndex(int(link.on))
+        asking = bool(link.on and link.asking)
+        if asking and self.stack.currentIndex() != 2:
+            self.keeps[SHORT].setChecked(True)          # Every new question starts with the shortest.
+        self.stack.setCurrentIndex(2 if asking else int(link.on))
+        if asking:
+            kind = link.asker.removeprefix("Your ")
+            self.who.setText(f"Do you really want to connect with this {kind}?")
+            self.why.setText(f"The {kind} at {link.asking[0]} wants to send and get files. "
+                             "Say yes only if you have just opened the link yourself.")
         self.code.show_text(link.url)
+        self.end.setText("Disconnect" if link.guest else "Stop")
         if link.on:
             there = networks()
             self.nets.setVisible(len(there) > 1 and not link.guest)
@@ -202,9 +282,9 @@ class PhonePage(QWidget):
                 self.nets.addItem(f"{name}  {address}", address)
             self.nets.setCurrentIndex(self.nets.findData(link.address))
             if link.here:
-                self.state.setText(f"{link.device} is connected")
+                self.state.setText(f"{link.device} is connected. {self.until()}")
             elif link.guest:
-                self.state.setText(f"{link.device} is away. Open the page on it again.")
+                self.state.setText(f"{link.device} is away. Open the page on it again. {self.until()}")
             else:
                 self.state.setText(f"Scan this with the camera of your phone. It opens {link.address}.")
             dress(self.state, "font-weight:600;color:%s;" % ("{green}" if link.here else "{ink}"))

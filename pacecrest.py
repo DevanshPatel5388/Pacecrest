@@ -199,6 +199,8 @@ class Pacecrest(QWidget):
         self.tabs.addTab(self.phone_page, "Phone")
         self.phone_page.said.connect(self.status.setText)
         self.phone.changed.connect(self.phone_moved)
+        self.phone.asks.connect(self.phone_asks)
+        self.phone.left.connect(self.phone_left)
         self.phone.file_came.connect(self.phone_file)
         self.phone.text_came.connect(self.phone_text)
         self.phone_here, self.arrived = False, 0
@@ -468,6 +470,17 @@ class Pacecrest(QWidget):
         if self.phone.here and not self.phone_here:
             self.tell(f"{self.phone.device} connected", "phone", 0)
         self.phone_here = self.phone.here
+
+    def phone_asks(self):
+        """A device waits for a yes, so the question comes to the person."""
+        if not self.phone.asking:
+            return
+        self.open_page("Phone")
+        self.notch.expand(focus=False)
+        self.notch.watch.stop()             # The question stays, although the pointer is somewhere else.
+
+    def phone_left(self, device):
+        self.tell(f"{device} disconnected", "phone", 0)
 
     def phone_file(self, _):
         self.arrived += 1

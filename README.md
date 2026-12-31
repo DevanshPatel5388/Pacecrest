@@ -246,9 +246,12 @@ Move photos, videos, files, text and links between your PC and an iPhone or Andr
 
 1. Open **More > Phone** and choose **Start the link**.
 2. Scan the code with the camera of your phone and open the page.
-3. Send photos or files from the phone, or drop files on the notch and save them on the phone. Text from the phone lands on your clipboard.
+3. Your PC asks if you really want to connect. Choose how long to keep the connection, then **Connect**. The phone gets nothing before that.
+4. Send photos or files from the phone, or drop files on the notch and save them on the phone. Text from the phone lands on your clipboard.
 
 - Both need the same Wi-Fi. Files go straight from one to the other, not over the internet. Files from the phone go to **Downloads > From phone**.
+- **Stay connected.** Keep the connection until it is unused for 15 minutes, for 24 hours, or until restart. Quitting Pacecrest or restarting the PC always ends it.
+- **Disconnect** at any time, with the button on the Phone page of the notch or on the phone. The old code never works again.
 - **The page does not open?** The Phone page shows the steps for **iPhone** and for **Android**.
 
   <img src="docs/phone-help.png" alt="The Phone page before a phone is connected, with a QR code and the steps for an iPhone" width="820">
@@ -259,7 +262,7 @@ Move photos, videos, files, text and links between your PC and an iPhone or Andr
   4. On Android 17, allow Chrome to reach your network: **Settings > Apps > Chrome > Permissions > Nearby devices**.
   5. Still nothing? Some routers keep devices apart. Turn on the hotspot of your phone (iPhone: **Settings > Personal Hotspot > Allow Others to Join**), connect the PC to it, and scan the new code.
   6. If the PC shows several networks under the code, choose the one your phone is in.
-- The link is not encrypted, so use a Wi-Fi that you trust. Its address holds a random key, only one device can use it, and it ends when you stop it or after 15 minutes without use.
+- The link is not encrypted, so use a Wi-Fi that you trust, above all when you keep it for a long time. Its address holds a random key, and only the one device that you said yes to can use it. Pacecrest keeps the key in memory only and saves it nowhere. **Copy address** also leaves it out of the clipboard history. The browser of your phone may remember the address, but it stops working when the connection ends.
 
 ### Clipboard with bulk paste
 
@@ -367,7 +370,7 @@ Pacecrest has no account, no ads and no tracking.
 - **Ask and Translate** do nothing until you connect a service. Then what you ask or translate, and the earlier messages of that chat, go straight to that service under its own terms. Google may use what you send on its free tier to improve its products. If you connect several, the next one gets the conversation when one cannot answer. Each has its own rules about what it keeps. With Qwen on this PC, Ollama or LM Studio, nothing you ask leaves your PC. Downloading a Qwen model gets it from huggingface.co. When Qwen is first in your list, a question is never passed on to an online AI. Your keys are saved encrypted. Your last 100 chats are saved encrypted on this PC, until you delete them under **History**. They are not part of a backup.
 - **ChatGPT sign-in** happens in your browser, on OpenAI's page. Pacecrest never sees your password and cannot read your ChatGPT chats. It keeps your email address and the sign-in encrypted on this PC. Remove ChatGPT under **Connections** to sign out.
 - **Open in Claude** hands your question to the Claude app on your PC. Nothing is sent before you press <kbd>Enter</kbd> there.
-- **Phone:** the link is off until you start it. Your PC then serves one page inside your own network, to one device. Only the files and text that you add to it can be opened. Nothing goes over the internet.
+- **Phone:** the link is off until you start it. Your PC then serves one page inside your own network. A device gets access only after you say yes on the PC, and only one device can be connected. Only the files and text that you add to it can be opened. The key of the connection is never saved. Nothing goes over the internet.
 - If the player was closed, the play button opens Spotify, when installed, and resumes it. Without the app, a song from Spotify's web player reopens the web player, where you press play. Other tracks open a search.
 
 ## Questions

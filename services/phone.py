@@ -1,10 +1,11 @@
 """Sends files and text between this PC and a phone on the same Wi-Fi.
 
 The phone needs no app. It opens a small page that this PC serves while the link is on.
-Nothing goes over the internet. The address holds a long random key that is new each time,
-and the first device that opens it is the only one that may use it. The page is not
-encrypted, because phones refuse certificates that a PC makes for itself, so the person is
-told to use a Wi-Fi they trust.
+Nothing goes over the internet. The address holds a long random key that is new each time.
+A device that opens it gets nothing until the person says yes on this PC, and only one
+device can be connected. The key and the permission live in memory only: nothing is written
+down, so a connection never outlasts Pacecrest. The page is not encrypted, because phones
+refuse certificates that a PC makes for itself, so the person is told to use a Wi-Fi they trust.
 """
 import http.client
 import ipaddress
@@ -27,6 +28,9 @@ from services.convert import free_name
 
 PORT = 47615            # the same each time where possible, so a firewall rule keeps working
 IDLE = 15 * 60          # seconds without the phone until the link ends by itself
+DAY = 24 * 60 * 60      # seconds a connection lasts that was allowed for a day
+ASK = 120               # seconds a question on the PC waits for its answer
+SHORT, TODAY, RESTART = "short", "day", "restart"      # how long a connection is kept
 HERE = 8                # seconds after its last sign that the phone still counts as connected
 TEXT = 200_000          # characters of one text
 SPARE = 500 * 1024 ** 2         # bytes that stay free on the disk
@@ -137,10 +141,10 @@ class Guest(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
-    def refuse(self, code, text=""):
+    def refuse(self, code, text="", **more):
         """End the connection too, because the rest of the request was not read."""
         self.close_connection = True
-        self.reply(code, json.dumps(dict(trouble=text)).encode(), more=(("Connection", "close"),))
+        self.reply(code, json.dumps(dict(trouble=text, **more)).encode(), more=(("Connection", "close"),))
         # Hanging up while something is still coming in can destroy the answer on its way. So say that
         # nothing more follows, and let a little of the rest arrive.
         try:
@@ -160,13 +164,22 @@ class Guest(BaseHTTPRequestHandler):
         """@return the parts after the key, or None when this visitor may not come in."""
         parts = urlsplit(self.path).path.split("/")
         link = self.server.link
-        if len(parts) < 3 or not secrets.compare_digest(parts[1].encode(), link.token.encode()):
+        key = parts[1].encode() if len(parts) >= 3 else b""
+        if link.denied and secrets.compare_digest(key, link.denied.encode()):
+            self.refuse(403, "Your PC did not allow this device.")
+            return None
+        if not key or not secrets.compare_digest(key, link.token.encode()):
             self.refuse(404)
             return None
-        if not link.welcome(self.client_address[0], self.headers.get("User-Agent", "")):
+        answer = link.welcome(self.client_address[0], self.headers.get("User-Agent", ""))
+        if answer == "other":
             self.refuse(403, "Another device uses this link. Start a new one on your PC.")
             return None
-        return parts[2:]
+        # A device that still waits for a yes gets the empty page and nothing else.
+        if answer == "wait" and not (self.command in ("GET", "HEAD") and parts[2:] == [""]):
+            self.refuse(403, "Waiting for your PC. Choose Connect there.", waiting=True)
+            return None
+        return parts[2:] if answer else None
 
     def do_GET(self):
         parts = self.path_of()
@@ -214,7 +227,7 @@ class Guest(BaseHTTPRequestHandler):
                 return
             source.seek(start)
             left = end - start + 1
-            while left > 0 and self.server.link.on:
+            while left > 0 and self.server.link.server is self.server:     # Disconnect stops it at once.
                 data = source.read(min(CHUNK, left))
                 if not data:
                     break
@@ -231,6 +244,10 @@ class Guest(BaseHTTPRequestHandler):
         length = self.headers.get("Content-Length", "")
         if not length.isdigit():
             self.refuse(411, "This browser did not say how large the file is")
+        elif parts == ["bye"]:                  # Disconnect, pressed on the phone.
+            link = self.server.link
+            self.reply(200, b"{}")
+            link.tell(link.left, link.device)
         elif parts == ["text"]:
             if int(length) > TEXT * 4:
                 self.refuse(413, "This text is too long")
@@ -257,7 +274,7 @@ class Guest(BaseHTTPRequestHandler):
             left = size
             try:
                 with open(part, "wb") as out:
-                    while left > 0 and link.on:
+                    while left > 0 and link.server is self.server:
                         data = self.rfile.read(min(CHUNK, left))
                         if not data:
                             break
@@ -289,6 +306,8 @@ class Guest(BaseHTTPRequestHandler):
 class PhoneLink(QObject):
     """The link as the rest of Pacecrest sees it. Signals arrive in the main thread."""
     changed = Signal()                  # started, stopped, connected or away
+    asks = Signal()                     # a device waits for the person to say yes
+    left = Signal(str)                  # the phone pressed Disconnect
     file_came = Signal(str)
     text_came = Signal(str)
     seen = Signal()
@@ -300,7 +319,11 @@ class PhoneLink(QObject):
         self.folder = None
         self.server = None
         self.token, self.address = "", ""
-        self.guest, self.device = "", ""
+        self.guest, self.device, self.agent = "", "", ""
+        self.asking = None              # (address, browser, since when) of a device that waits for a yes
+        self.keep = SHORT               # how long the connection is kept
+        self.ends = (0.0, 0.0)          # when a connection for a day is over, by two clocks
+        self.denied = ""                # the key that the person said no to
         self.last = 0.0                 # when the phone was heard last
         self.on = self.here = False
         self.answers = None             # whether this PC can open its own page, None until that is known
@@ -313,6 +336,7 @@ class PhoneLink(QObject):
         self.watch.setInterval(1500)
         self.watch.timeout.connect(self.look)
         self.seen.connect(self.look)
+        self.left.connect(self.stop)
 
     @staticmethod
     def tell(signal, *values):
@@ -343,7 +367,8 @@ class PhoneLink(QObject):
         if not self.server:
             return False
         self.token, self.address = secrets.token_urlsafe(16), address
-        self.guest = self.device = ""
+        self.forget()
+        self.denied = ""
         self.on, self.here, self.last = True, False, time.monotonic()
         self.answers, self.knocked = None, False
         threading.Thread(target=self.server.serve_forever, kwargs=dict(poll_interval=.2), daemon=True).start()
@@ -366,7 +391,12 @@ class PhoneLink(QObject):
             self.answers = good
             self.tell(self.news)
 
-    def stop(self):
+    def forget(self):
+        """Nobody is connected and nobody waits."""
+        self.guest = self.device = self.agent = ""
+        self.asking, self.keep = None, SHORT
+
+    def stop(self, *_):
         """Close the door. The address never works again."""
         server, self.server = self.server, None
         self.on = self.here = False
@@ -374,6 +404,7 @@ class PhoneLink(QObject):
         if server:
             self.token = secrets.token_urlsafe(16)
             self.files, self.text = {}, ""
+            self.forget()
 
             def close():
                 server.shutdown()
@@ -382,13 +413,23 @@ class PhoneLink(QObject):
             self.closing.start()
             self.changed.emit()
 
+    def over(self):
+        """@return whether the link has lasted as long as it may."""
+        if self.guest and self.keep == TODAY:       # A clock that was set back must not make the day longer.
+            return time.monotonic() > self.ends[0] or time.time() > self.ends[1]
+        if self.guest and self.keep == RESTART:
+            return False
+        return time.monotonic() - self.last > IDLE
+
     def look(self):
         """Notice that the phone came or left, and end a link nobody uses."""
-        away = time.monotonic() - self.last
-        here = bool(self.guest) and away < HERE
-        if self.on and away > IDLE:
+        if self.asking and time.monotonic() - self.asking[2] > ASK:
+            self.deny()                 # No answer is a no.
+        here = bool(self.guest) and time.monotonic() - self.last < HERE
+        if self.on and self.over():
             self.stop()
-        elif self.on and not self.guest and not self.address.startswith("127.") and self.address not in dict(networks()):
+        elif (self.on and not self.guest and not self.asking and not self.address.startswith("127.")
+              and self.address not in dict(networks())):
             self.start()                # The PC moved to another network, such as the hotspot of the phone.
         elif here != self.here:
             self.here = here
@@ -403,19 +444,58 @@ class PhoneLink(QObject):
             self.tell(self.news)
 
     def welcome(self, address, agent):
-        """Let the first device in, and nobody else."""
+        """Let in the device that the person said yes to, and ask about a new one.
+
+        @return "in", "wait" until the person answers, "other" for anyone else, or "" when the link is off.
+        """
         with self.lock:
             if not self.on:
-                return False
-            if not self.guest:
-                self.guest, self.device = address, device_of(agent)
+                return ""
+            asked = bool(self.asking) and (address, agent) == self.asking[:2]
             if address != self.guest:
-                return False
+                if asked:
+                    return "wait"
+                # The same phone can get a new address from the router. It may ask again once it went quiet.
+                if self.asking or (self.guest and (agent != self.agent or self.here)):
+                    return "other"
+                self.asking = (address, agent, time.monotonic())
+                if not self.guest:
+                    self.last = time.monotonic()
+        if address != self.guest:
+            self.tell(self.asks)        # Only once, so a question that was put away stays away.
+            return "wait"
         fresh = time.monotonic() - self.last > HERE or not self.here
         self.touch()
         if fresh:
             self.tell(self.seen)
-        return True
+        return "in"
+
+    @property
+    def asker(self):
+        """@return what the device that waits is, or "" when none does."""
+        return device_of(self.asking[1]) if self.asking else ""
+
+    def allow(self, keep=SHORT):
+        """The person said yes to the device that waits."""
+        with self.lock:
+            if not self.on or not self.asking:
+                return
+            address, agent, _ = self.asking
+            self.device = device_of(agent)
+            self.guest, self.agent, self.asking, self.keep = address, agent, None, keep
+            self.ends = (time.monotonic() + DAY, time.time() + DAY)
+            self.last, self.here = time.monotonic() - HERE, False     # Connected once the phone is heard again.
+        self.changed.emit()
+
+    def deny(self):
+        """The person said no. That key is dead, and a new code takes its place."""
+        with self.lock:
+            if not self.asking:
+                return
+            self.denied, self.token = self.token, secrets.token_urlsafe(16)
+            self.forget()
+            self.here, self.last = False, time.monotonic()
+        self.changed.emit()
 
     def touch(self):
         self.last = time.monotonic()
@@ -428,7 +508,7 @@ class PhoneLink(QObject):
                 rows.append(dict(id=key, name=path.name, size=path.stat().st_size))
             except OSError:
                 pass
-        return dict(files=rows, text=self.text)
+        return dict(files=rows, text=self.text, keep=self.keep)
 
     def offered(self, key):
         return self.files.get(key)

@@ -1,6 +1,6 @@
 # Pacecrest privacy policy
 
-Last updated: 30 December 2026. Publisher: Devansh Patel.
+Last updated: 31 December 2026. Publisher: Devansh Patel.
 
 Pacecrest has no account, no ads and no tracking.
 
@@ -18,7 +18,7 @@ Pacecrest has no account, no ads and no tracking.
 - **Ask and Translate** do nothing until you connect a service. Then what you ask or translate, and the earlier messages of that chat, go straight to that service under its own terms. Google may use what you send on its free tier to improve its products. If you connect several, the next one gets the conversation when one cannot answer. Each has its own rules about what it keeps. With Qwen on this PC, Ollama or LM Studio, nothing you ask leaves your PC. Downloading a Qwen model gets it from huggingface.co. When Qwen is first in your list, a question is never passed on to an online AI. Your keys are saved encrypted. Your last 100 chats are saved encrypted on this PC, until you delete them under **History**. They are not part of a backup.
 - **ChatGPT sign-in** happens in your browser, on OpenAI's page. Pacecrest never sees your password and cannot read your ChatGPT chats. It keeps your email address and the sign-in encrypted on this PC. Remove ChatGPT under **Connections** to sign out.
 - **Open in Claude** hands your question to the Claude app on your PC. Nothing is sent before you press Enter there.
-- **Phone:** the link is off until you start it. Your PC then serves one page inside your own network, to one device. Only the files and text that you add to it can be opened. Nothing goes over the internet.
+- **Phone:** the link is off until you start it. Your PC then serves one page inside your own network. A device gets access only after you say yes on the PC, and only one device can be connected. Only the files and text that you add to it can be opened. The key of the connection is never saved. Nothing goes over the internet.
 - If the player was closed, the play button opens Spotify, when installed, and resumes it. Without the app, a song from Spotify's web player reopens the web player, where you press play. Other tracks open a search.
 
 ## Deleting your data

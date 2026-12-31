@@ -287,6 +287,15 @@ def check_phone(pacecrest, check, shoot):
     head = {"User-Agent": "Mozilla/5.0 (iPhone)"}
     page = web.open(Request(pacecrest.phone.url, headers=head), timeout=10).read()
     check("the phone gets its page", b"Photos and videos" in page)
+    QTest.qWait(1500)
+    check("the PC asks before a device connects", pacecrest.phone_page.stack.currentIndex() == 2 and pacecrest.notch.is_open)
+    shoot("2-phone-ask")
+    pacecrest.phone_page.yes.click()
+    pacecrest.phone_page.copy_address()
+    formats = QApplication.clipboard().mimeData().formats()
+    check("a copied address stays out of the clipboard history",
+          any("CanIncludeInClipboardHistory" in name for name in formats))
+    QApplication.clipboard().clear()
     web.open(Request(pacecrest.phone.url + "upload?name=Beach.exe", b"MZ" * 5000, head), timeout=10).read()
     QTest.qWait(1300)
     made = pacecrest.phone.folder / "Beach.exe"

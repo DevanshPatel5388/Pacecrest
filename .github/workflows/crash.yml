@@ -1,0 +1,34 @@
+name: Find the crash
+on:
+  push:
+    branches: [ci/crash]
+jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [before-phone-change, now, now-test-cleans-up, now-notch-keeps-watching]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - shell: bash
+        run: |
+          case "${{ matrix.case }}" in
+            before-phone-change) git checkout -q 5062b24 ;;
+            now-test-cleans-up)
+              sed -i 's/        pacecrest.shut_down()\n        self.assertFalse(pacecrest.phone.on)/&/' test_phone.py
+              sed -i 's/^        self.assertFalse(pacecrest.phone.on)$/&\n        pacecrest.notch.close()\n        pacecrest.deleteLater()\n        self.app.processEvents()/' test_phone.py ;;
+            now-notch-keeps-watching) sed -i '/self.notch.watch.stop()             # The question stays/d' pacecrest.py
+              sed -i 's/^        self.assertTrue(pacecrest.notch.is_open)            # And it stays.*$/        pass/' test_phone.py ;;
+          esac
+          py -3 --version
+          py -3 -m pip install -q -r requirements.txt
+          bad=0
+          for i in 1 2 3; do
+            py -3 -X dev -m unittest -v > run$i.log 2>&1 && echo "run $i passed" || { bad=$((bad+1)); echo "run $i FAILED"; grep -B8 -A60 "Windows fatal\|^ERROR:\|^FAIL:" run$i.log | head -90; }
+          done
+          echo "failed $bad of 3"
+          exit $bad

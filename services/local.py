@@ -28,7 +28,10 @@ ENGINE = Path(__file__).resolve().parent.parent / "llm" / ("llama-server.exe" if
                                                            else "llama-server")
 CONTEXT = 8192          # tokens a conversation may have
 START = 240             # seconds a model may take to load
-IDLE = 600              # seconds without a question before the memory is given back
+IDLE = 180              # seconds without a question before the memory is given back
+# Keep the engine small. One person asks one thing at a time, so one slot is enough. Without a
+# limit it also keeps up to 8 GB of earlier chats in memory, and 32 restore points per slot.
+LEAN = ["-np", "1", "--cache-ram", "0", "--ctx-checkpoints", "4"]
 HUB = "https://huggingface.co/unsloth/{repo}-GGUF/resolve/main/{repo}-Q4_K_M.gguf"
 
 
@@ -245,7 +248,7 @@ class Engine(QObject):
 
     def command(self, name, port):
         return [str(self.engine), "-m", str(self.path(name)), "--host", "127.0.0.1", "--port", str(port),
-                "-c", str(CONTEXT), "--jinja"]
+                "-c", str(CONTEXT), "--jinja", *LEAN]
 
     def ensure(self, name):
         """Start a model, or keep the one that runs. Call it in the background. @return (address, key)."""

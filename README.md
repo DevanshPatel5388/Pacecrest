@@ -176,7 +176,7 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
   | Qwen3.5 4B | 2.7 GB | 8 GB or more | Everyday writing and translation |
   | Qwen3.5 9B | 5.7 GB | 16 GB or more | Better answers, help with code |
 
-  Without a connection, a downloaded model takes over by itself and a line tells you. The first question takes longer while the model loads. It is closed after 10 minutes without a question to free the memory. A small model knows less than the online AIs and can be wrong more often. It cannot look anything up.
+  Without a connection, a downloaded model takes over by itself and a line tells you. The first question takes longer while the model loads. It is closed after 3 minutes without a question to free the memory. A small model knows less than the online AIs and can be wrong more often. It cannot look anything up.
 - **Chat history:** **New chat** keeps the old one. **History** opens, or deletes, your last 100 chats. They are saved encrypted on this PC only.
 - **Switch inside the chat:** pick the AI and its model above the conversation. If a chat was only with Qwen and you switch to an online AI, Pacecrest asks before sending it.
 - AI can be wrong. It cannot see your screen or change anything on your PC.

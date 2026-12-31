@@ -9,7 +9,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [before-phone-change, now, now-test-cleans-up, now-notch-keeps-watching]
+        case: [before-phone-change, now, voice-test-shuts-down]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,11 +19,9 @@ jobs:
         run: |
           case "${{ matrix.case }}" in
             before-phone-change) git checkout -q 5062b24 ;;
-            now-test-cleans-up)
-              sed -i 's/        pacecrest.shut_down()\n        self.assertFalse(pacecrest.phone.on)/&/' test_phone.py
-              sed -i 's/^        self.assertFalse(pacecrest.phone.on)$/&\n        pacecrest.notch.close()\n        pacecrest.deleteLater()\n        self.app.processEvents()/' test_phone.py ;;
-            now-notch-keeps-watching) sed -i '/self.notch.watch.stop()             # The question stays/d' pacecrest.py
-              sed -i 's/^        self.assertTrue(pacecrest.notch.is_open)            # And it stays.*$/        pass/' test_phone.py ;;
+            voice-test-shuts-down)
+              sed -i 's/^        self.v.notch.close()$/        self.v.shut_down()\n&/' test_voice.py
+              grep -n -A6 "def tearDown" test_voice.py ;;
           esac
           py -3 --version
           py -3 -m pip install -q -r requirements.txt

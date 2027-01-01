@@ -74,6 +74,7 @@ def check_hud(pacecrest, check, out):
     tap(0x14)
     QTest.qWait(700)
     check("the lock key is back as it was", system.lock_state() == before)
+    check("Windows accepts the listener for sound devices", bool(pacecrest.sound_watch.devices))
     start = volume.level()
     if start is None:
         print("no sound device here: volume, mute and output changes are not tried")
@@ -95,7 +96,7 @@ def check_hud(pacecrest, check, out):
     for _ in range(1000):
         system.lock_state()
     print("one look at the lock keys, microseconds", round((time.perf_counter() - began) * 1000, 1))
-    for on in (True, False):
+    for on in (True, False, True, False):
         pacecrest.system_watch.watch_locks(on)
         used = time.process_time()
         QTest.qWait(10000)
@@ -143,7 +144,7 @@ def check_tuck(pacecrest, check, screen):
     screen.grabWindow(0).save(str(OUT / "8-message-over-window.png"))
     check("a message comes out over a window", not notch.tucked)
     check("clicks still reach the window below it", top_window(middle, 10) != int(notch.winId()))
-    QTest.qWait(3000)
+    QTest.qWait(4500)       # A warning stays longer than ordinary news.
     check("the notch goes back after the message", notch.tucked)
     pacecrest.desktop.hide_notch()
     QTest.qWait(1000)

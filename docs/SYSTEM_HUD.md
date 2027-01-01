@@ -61,7 +61,8 @@ motion is under **Look**.
 - Microphone mute is the mute of Windows. A mute button inside a headset or a meeting program that does not tell
   Windows is not seen.
 - Exclusive full screen games cover every other window, the notch included.
-- Pacecrest is tested on the Windows Server image of the build server, not on a Windows 11 laptop.
+- Pacecrest is tested on the Windows Server image of the build server, not on a Windows 11 laptop. That server has
+  no sound device, so volume, mute, microphone and output changes have not been tried against real sound hardware.
 
 ## Check by hand
 

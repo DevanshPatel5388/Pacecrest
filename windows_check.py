@@ -53,6 +53,57 @@ app.exec()
 """
 
 
+def check_hud(pacecrest, check, screen, out):
+    """The System HUD against the real Windows: power news, a lock key and, with a sound device, the volume."""
+    from services import system
+    shown = pacecrest.notch.hud
+    check("Windows sends brightness, battery saver and charger news", len(pacecrest.system_watch.registered) == 3)
+    full, shown.full = shown.full, lambda: False        # The window behind the walk fills the screen.
+
+    def tap(code):
+        for flags in (0, 2):
+            windows.user.keybd_event(code, 0, flags, 0)
+
+    before = system.lock_state()
+    shown.clear()
+    tap(0x14)                   # Caps Lock
+    QTest.qWait(700)
+    check("a lock key reaches the notch", bool(shown.current) and shown.current.text.startswith("Caps Lock"))
+    QTest.qWait(500)
+    screen.grabWindow(0).save(str(out / "9-hud-lock.png"))
+    tap(0x14)
+    QTest.qWait(700)
+    check("the lock key is back as it was", system.lock_state() == before)
+    start = volume.level()
+    if start is None:
+        print("no sound device here: volume, mute and output changes are not tried")
+    else:
+        check("Windows tells about the volume", bool(pacecrest.sound_watch.controls))
+        shown.clear()
+        volume.set_level(.3 if abs(start - .3) > .05 else .6)
+        QTest.qWait(900)
+        check("a volume change reaches the notch",
+              bool(shown.current) and shown.current.mark in ("louder", "quieter", "muted"))
+        screen.grabWindow(0).save(str(out / "9-hud-volume.png"))
+        volume.set_level(start)
+        QTest.qWait(500)
+    pacecrest.notch.say("")
+    shown.full = full
+
+    # What the watching costs: the same quiet seconds with and without the look at the lock keys.
+    began = time.perf_counter()
+    for _ in range(1000):
+        system.lock_state()
+    print("one look at the lock keys, microseconds", round((time.perf_counter() - began) * 1000, 1))
+    for on in (True, False):
+        pacecrest.system_watch.watch_locks(on)
+        used = time.process_time()
+        QTest.qWait(10000)
+        print("processor ms in 10 quiet seconds,", "watching" if on else "not watching", "the lock keys:",
+              round((time.process_time() - used) * 1000))
+    pacecrest.system_watch.watch_locks(True)
+
+
 def describe(hwnd):
     title = windows.c.create_unicode_buffer(80)
     windows.user.GetWindowTextW(windows.w.HWND(hwnd), title, 80)
@@ -197,6 +248,7 @@ def check_daily(pacecrest, check, shoot):
     pacecrest.notch.collapse()
     QTest.qWait(900)
 
+    check_hud(pacecrest, check, screen, OUT)
     from services.power import Nodes, battery, devices
     began = time.perf_counter()
     print("battery", battery(), "bluetooth", devices(), "ms", round((time.perf_counter() - began) * 1000, 1))

@@ -94,11 +94,20 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 <img src="docs/notch.png" alt="The closed notch at rest, with music, with music and a timer, and with a timer" width="860">
 
 - Control YouTube, Spotify and other players without opening them: cover art, previous, pause, next and volume. Scroll over the notch to change the volume.
-- A short message shows when something was copied, a task is done, the volume changed, the charger was plugged in or out, the battery is low, or a Bluetooth device connected. The ones that matter come out over a window for two seconds, and your clicks still reach the window.
+- A short message shows when something was copied or a task is done. The ones that matter come out over a window for a moment, and your clicks still reach the window.
 - Open the notch for a position slider.
 - Nothing playing? The notch keeps your last track, ready to resume.
 - Rest the pointer on the notch to open it. It closes when you leave. Over a window it waits for a click, so it never gets in the way of your tabs.
 - When a window reaches under the notch, it shrinks to a thin line that lets every click through. Rest the pointer on the line to bring it back.
+
+### System HUD
+
+<img src="docs/hud.png" alt="The closed notch showing the volume, the volume below music, the brightness below a timer, and Caps Lock" width="860">
+
+- Volume, mute, microphone mute and the device that plays, brightness of a laptop screen, charger, battery saver and low battery, Bluetooth devices, Caps, Num and Scroll Lock, and the progress of recordings, conversions, downloads and phone transfers.
+- Music and timers stay where they are. The change gets a row below them and then goes.
+- The most important message goes first, and holding a key moves one bar.
+- Windows still shows its own volume popup. Pacecrest leaves it alone. Brightness of external monitors is not shown. More in [docs/SYSTEM_HUD.md](docs/SYSTEM_HUD.md).
 
 ### Lyrics that follow the song
 
@@ -318,10 +327,11 @@ More detail: [Projects and actions](PROJECTS.md).
 
 ### Settings and tray menu
 
-<img src="docs/settings.png" alt="The Settings page with six groups on the left and the options for the look on the right" width="860">
+<img src="docs/settings.png" alt="The Settings page with seven groups on the left and the options for the look on the right" width="860">
 
 - **Look:** dark or light, three colour palettes, size, opacity, tint from the album cover, see-through, live glass (leaves the open notch out of screenshots), stronger contrast and reduced motion. A new size needs a restart, which one button does for you.
-- **Notch:** choose the display and the top centre, left or right. Tuck the notch away under windows, hide it in full screen, and choose which messages it shows. **Start with Windows** starts Pacecrest when you sign in.
+- **Notch:** choose the display and the top centre, left or right. Tuck the notch away under windows and hide it in full screen. **Start with Windows** starts Pacecrest when you sign in.
+- **System HUD:** choose which changes of Windows the notch shows, for how long, and whether over full screen apps.
 - **Voice:** choose who writes down what you say, and your language.
 - **Shortcuts:** choose your own keys. Pacecrest tells you when another app already uses them.
 - **New versions:** Pacecrest tells you when there is one, and opens the download page. It never installs anything by itself. You can turn this off.
@@ -360,7 +370,7 @@ Pacecrest has no account, no ads and no tracking.
 - Your tasks, reports, notes, snippets, shelf file lists, sites and calendar link are saved only on your computer, encrypted for your Windows account. Files you export are not encrypted.
 - Clipboard capture is off until you turn it on. The history is gone when you exit and is never written to disk, except for the clips you pin. Those are saved encrypted. Pause capture before you copy passwords.
 - A backup is a file that you make yourself. It is encrypted with your password (AES-256) and is sent nowhere.
-- Battery and Bluetooth messages come from Windows. Nothing about your devices is stored or sent.
+- Volume, brightness, battery, Bluetooth and lock key messages come from Windows. Pacecrest installs no keyboard hook and reads no typed keys. Nothing about your devices is stored or sent.
 - Documents are converted and edited on your computer. Nothing is uploaded.
 - During focus mode, Pacecrest reads the address bar of your browser, never the page. It keeps only the sites that you add.
 - Pacecrest uses the internet for what you add or turn on: your calendar link, the icon of a site when you add it to quick launch, lyrics, weather and AI. Besides that, it asks GitHub once a day whether there is a newer version. Turn that off in **Settings > Privacy and backup**.

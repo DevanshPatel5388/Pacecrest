@@ -37,6 +37,8 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 - A restored backup waits in `restore.waiting` and is put in place at the next start, before anything reads its files.
 - *Live glass* keeps the backdrop moving. Windows then leaves the open notch out of screenshots and screen sharing.
 - Text recognition uses the OCR built into Windows, and depends on the installed languages.
+- The PDF editor keeps a protected file protected unless the person chooses otherwise. The new file is AES-256, and is reopened and checked before it gets its name. The owner password of the original is never known, so its restrictions are copied and locked with a random one.
+- Merge and Split on the Shelf do not open files that need a password. A file with restrictions only loses them there.
 - PDF and image jobs write to a new folder. A failed job may leave part of its output.
 
 ## Code layout

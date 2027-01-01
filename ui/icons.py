@@ -67,6 +67,7 @@ SHAPES = {
     "caps": f'<rect x="3" y="3" width="18" height="18" rx="4.500" {STROKE}/><path d="M12 7l4.500 5h-2.500v3h-4v-3H7.500z" fill="C"/><path d="M10 17.500h4" {STROKE}/>',
     "transfer": f'<path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" {STROKE}/>',
     "saver": f'<path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 14zM5 19c3-5 6-7 10-9" {STROKE}/>',
+    "padlock": f'<rect x="5" y="10.500" width="14" height="10" rx="3" {STROKE}/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500" {STROKE}/>',
     "note": '<path d="M9 18V5l11-2v13" fill="none" stroke="C" stroke-width="2"/><circle cx="6.500" cy="18" r="2.800" fill="C"/><circle cx="17.500" cy="16" r="2.800" fill="C"/>',
 }
 

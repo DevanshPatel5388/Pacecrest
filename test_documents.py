@@ -173,7 +173,7 @@ class PdfTest(Files):
                 PdfPlan().add(locked, password)
         again = PdfPlan()
         again.add(locked, "p\u00e4ss 1")
-        again.save(self.folder / "open.pdf")
+        again.save(self.folder / "open.pdf", protection="remove", confirmed=True)
         self.assertEqual(words(self.folder / "open.pdf"), ["secret words"])
         with self.assertRaises(Trouble):
             convert.pdf_text(locked)
@@ -230,6 +230,7 @@ class ScreenTest(Files):
         editor.delete()
         editor.undo()
         editor.lock.setText("key")
+        editor.again.setText("key")
         editor.save(None)
         made = self.folder / "a (edited).pdf"
         self.assertIn("Hello", words(made, "key")[1])
@@ -238,7 +239,7 @@ class ScreenTest(Files):
         editor.save(set())
         self.assertIn("Select the pages", editor.note.text())
         editor.close()
-        self.assertEqual((editor.plan.files, editor.shots, editor.lock.text()), ([], {}, ""))
+        self.assertEqual((editor.plan.files, editor.shots, editor.lock.text(), editor.again.text()), ([], {}, "", ""))
         broken = self.folder / "broken.pdf"
         broken.write_bytes(b"nope")
         v.edit_pdf([str(broken)])

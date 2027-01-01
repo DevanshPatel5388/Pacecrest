@@ -3,11 +3,12 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-                               QListView, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QButtonGroup, QFileDialog, QHBoxLayout, QInputDialog, QLabel,
+                               QLineEdit, QListView, QListWidget, QListWidgetItem, QMessageBox, QStyle, QStyledItemDelegate,
+                               QVBoxLayout, QWidget)
 
 from services.convert import Trouble, free_name
-from services.pdfedit import Locked, Note, PdfPlan, draw_note
+from services.pdfedit import KEEP, NEW, REMOVE, Locked, Note, PdfPlan, draw_note
 from services.pdfview import PdfView
 from ui.elements import BLUE, WHITE, Button, Choice, Glide, IconButton, font
 from ui.material import tile
@@ -16,6 +17,9 @@ from ui.ink import PAPER
 
 SIZES = {"Small": 10, "Normal": 14, "Large": 22, "Title": 36}
 KEPT = 160          # page pictures held in memory
+CHOICES = {KEEP: "Keep existing password (Recommended)", NEW: "Set a new password", REMOVE: "Remove password protection"}
+REMOVING = ("This PDF contains password-protected content. Removing protection will allow anyone with access to the "
+            "saved file to open it.")
 
 
 class PageTile(QStyledItemDelegate):
@@ -166,6 +170,9 @@ class PdfEditor(GlassWindow):
         close.clicked.connect(self.close)
         top.addWidget(title)
         top.addSpacing(12)
+        self.badge = IconButton("padlock", "This document is password-protected", 24, 14)
+        self.badge.hide()
+        top.addWidget(self.badge)
         top.addWidget(self.name, 1)
         top.addWidget(close)
         column.addLayout(top)
@@ -210,11 +217,45 @@ class PdfEditor(GlassWindow):
             ("Rotate left", lambda: self.turn(270), "Rotate the selected pages"),
             ("Rotate right", lambda: self.turn(90), "Rotate the selected pages"),
             ("Delete", self.delete, "Delete the selected pages"), self.back, self.words, self.big)
-        self.lock = QLineEdit()
-        self.lock.setEchoMode(QLineEdit.Password)
-        self.lock.setPlaceholderText("Password for the new file (optional)")
-        self.lock.setAccessibleName("Password for the new file")
-        self.lock.setFixedWidth(270)
+        self.protection = QWidget()
+        box = QVBoxLayout(self.protection)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(6)
+        line = QHBoxLayout()
+        line.setSpacing(7)
+        heading = QLabel("PDF protection")
+        heading.setObjectName("group")
+        line.addWidget(heading)
+        self.choices, self.group = {}, QButtonGroup(self)
+        for key, label in CHOICES.items():
+            button = self.choices[key] = Button(label)
+            button.setCheckable(True)
+            button.setFocusPolicy(Qt.TabFocus)
+            self.group.addButton(button)
+            button.clicked.connect(self.picked)
+            line.addWidget(button)
+        line.addStretch()
+        box.addLayout(line)
+        self.warning = QLabel()
+        self.warning.setObjectName("hint")
+        self.warning.setWordWrap(True)
+        box.addWidget(self.warning)
+        self.protection.hide()
+        column.addWidget(self.protection)
+        self.chose = False          # whether the person picked a choice for this document
+
+        def secret(hint, name):
+            field = QLineEdit()
+            field.setEchoMode(QLineEdit.Password)
+            field.setPlaceholderText(hint)
+            field.setAccessibleName(name)
+            field.setFixedWidth(190)
+            return field
+
+        self.lock = secret("Password (optional)", "Password for the new file")
+        self.again = secret("Type it again", "Type the new password again")
+        self.lock.textChanged.connect(lambda: self.show_fields())
+        self.again.hide()
         self.note = QLabel()
         self.note.setObjectName("hint")
         self.note.setWordWrap(True)
@@ -226,8 +267,9 @@ class PdfEditor(GlassWindow):
         part.clicked.connect(lambda: self.save(set(self.list.rows())))
         column_line = QHBoxLayout()
         column_line.setSpacing(7)
-        column_line.addWidget(self.note, 1)
-        for thing in (self.lock, part, save):
+        column.addWidget(self.note)
+        column_line.addStretch()
+        for thing in (self.lock, self.again, part, save):
             column_line.addWidget(thing)
         column.addLayout(column_line)
         self.list.moved.connect(self.reorder)
@@ -249,6 +291,9 @@ class PdfEditor(GlassWindow):
         self.name.setText(first.name + (f" and {more} more" if more else ""))
         self.words.clear()
         self.lock.clear()
+        self.again.clear()
+        self.chose = False
+        self.clear_choice()
         self.refresh([0])
         if not self.isVisible():
             self.set_card(centred(980, 720))
@@ -289,6 +334,7 @@ class PdfEditor(GlassWindow):
         self.list.clear()
         self.view.show_page(None, None, (612, 792))
         self.lock.clear()
+        self.again.clear()
         self.forget()               # A document should not linger in memory.
 
     # Pictures
@@ -350,7 +396,63 @@ class PdfEditor(GlassWindow):
             self.list.item(row).setSelected(True)
         self.list.blockSignals(False)
         self.back.setEnabled(len(self.plan.past) > 1)
+        self.show_protection()
         self.show_page()
+
+    # Protection
+
+    def choice(self):
+        """@return KEEP, NEW, REMOVE or None while nothing is chosen."""
+        return next((key for key, button in self.choices.items() if button.isChecked()), None)
+
+    def clear_choice(self):
+        self.group.setExclusive(False)
+        for button in self.choices.values():
+            button.setChecked(False)
+        self.group.setExclusive(True)
+
+    def picked(self):
+        self.chose = True
+        self.lock.clear()
+        self.again.clear()
+        self.show_fields()
+
+    def show_protection(self):
+        """Offer the choices that fit the pages as they are now. A password is never chosen for the person."""
+        protected, keep = bool(self.plan.protected()), self.plan.keepable()
+        self.protection.setVisible(protected)
+        self.badge.setVisible(protected)
+        self.choices[KEEP].setEnabled(keep)
+        if not protected or (not keep and self.choice() == KEEP):
+            self.clear_choice()
+            self.chose = False
+        if protected and keep and not self.chose:
+            self.choices[KEEP].setChecked(True)
+        self.show_fields()
+
+    def show_fields(self):
+        protected, choice = bool(self.plan.protected()), self.choice()
+        fields = not protected or choice == NEW
+        self.lock.setVisible(fields)
+        self.lock.setPlaceholderText("New password" if protected else "Password (optional)")
+        self.again.setVisible(fields and (protected or bool(self.lock.text())))
+        if choice == REMOVE:
+            text = REMOVING
+        elif protected and not self.plan.keepable():
+            text = ("The old password cannot be kept: the files have different passwords, or one was opened with its "
+                    "owner password. Choose a new password or remove the protection.")
+        else:
+            text = ""
+        self.warning.setText(text)
+        self.warning.setVisible(bool(text))
+
+    def confirm_removal(self):
+        """@return True when the person agrees to save without protection. Cancel is the default."""
+        box = QMessageBox(QMessageBox.Warning, "Remove password protection", REMOVING, parent=self)
+        yes = box.addButton("Save without password", QMessageBox.DestructiveRole)
+        box.setDefaultButton(box.addButton(QMessageBox.Cancel))
+        box.exec()
+        return box.clickedButton() is yes
 
     def show_page(self):
         row = self.list.currentRow()
@@ -412,11 +514,26 @@ class PdfEditor(GlassWindow):
         if rows is not None and not rows:
             self.tell("Select the pages to save first")
             return
+        protected = bool(self.plan.protected(rows))
+        choice = self.choice() if protected else KEEP
+        if choice is None:
+            self.tell("Choose how to protect the new file")
+            return
+        password = self.lock.text() if not protected or choice == NEW else ""
+        if password and password != self.again.text():
+            self.tell("The two passwords do not match")
+            return
+        confirmed = False
+        if choice == REMOVE:
+            confirmed = self.confirm_removal()
+            if not confirmed:
+                self.tell("Nothing was saved")
+                return
         first = self.plan.files[0][0]
         target = free_name(first.parent, first.stem + (" (edited)" if rows is None else " (pages)"), ".pdf")
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            self.plan.save(target, rows, self.lock.text())
+            self.plan.save(target, rows, password, choice, confirmed)
         except Trouble as error:
             self.tell(str(error))
             return
@@ -425,6 +542,13 @@ class PdfEditor(GlassWindow):
             return
         finally:
             QApplication.restoreOverrideCursor()
-        self.tell(f"Saved as {target.name}, next to the original" + (". Keep the password safe: it cannot be recovered."
-                                                                     if self.lock.text() else ""))
+        if password:
+            how = ". Keep the password safe: it cannot be recovered."
+        elif protected and choice == KEEP:
+            how = ", protected as before."
+        elif protected:
+            how = ", without a password."
+        else:
+            how = ""
+        self.tell(f"Saved as {target.name}, next to the original{how}")
         self.saved.emit(str(target))

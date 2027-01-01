@@ -62,6 +62,11 @@ SHAPES = {
     "bluetooth": f'<path d="M6.500 7.500l11 9L12 21V3l5.500 4.500-11 9" {STROKE}/>',
     "charge": f'<rect x="2" y="7" width="17" height="10" rx="3" {STROKE}/><path d="M22 10.500v3" {STROKE}/><rect x="4.500" y="9.500" width="8" height="5" rx="1.200" fill="C"/>',
     "low": f'<rect x="2" y="7" width="17" height="10" rx="3" {STROKE}/><path d="M22 10.500v3" {STROKE}/><rect x="4.500" y="9.500" width="2.600" height="5" rx="1" fill="C"/>',
+    "muted": f'<path d="M2 9h4l6-5v16l-6-5H2z" fill="C"/><path d="M15.500 9l6 6M21.500 9l-6 6" {STROKE}/>',
+    "mic_off": f'<rect x="9" y="2.500" width="6" height="11.500" rx="3" {STROKE}/><path d="M5 11.500a7 7 0 0 0 14 0M12 18.500V22M3.500 3.500l17 17" {STROKE}/>',
+    "caps": f'<rect x="3" y="3" width="18" height="18" rx="4.500" {STROKE}/><path d="M12 7l4.500 5h-2.500v3h-4v-3H7.500z" fill="C"/><path d="M10 17.500h4" {STROKE}/>',
+    "transfer": f'<path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" {STROKE}/>',
+    "saver": f'<path d="M5 19c0-9 6-14 15-14 0 9-5 15-14 14zM5 19c3-5 6-7 10-9" {STROKE}/>',
     "note": '<path d="M9 18V5l11-2v13" fill="none" stroke="C" stroke-width="2"/><circle cx="6.500" cy="18" r="2.800" fill="C"/><circle cx="17.500" cy="16" r="2.800" fill="C"/>',
 }
 

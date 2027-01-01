@@ -15,12 +15,12 @@ from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QFileDialog, Q
                                QWidget)
 
 from bundle import bundle
-from desktop import Desktop, app_icon, light_theme
+from desktop import Desktop, app_icon, fullscreen, light_theme
 from history import Clip, History
 from project_store import decode, encode, protect
 from projects import Projects
 from quick import quick_actions
-from services import again, backup
+from services import again, backup, hud
 from services.agenda import Agenda
 from services.assistant import Assistant
 from services.chats import Chats
@@ -43,7 +43,9 @@ from services.power import Power
 from services.reader import Reader
 from services.reminders import Reminders
 from services.single import Only, call_other
+from services.soundwatch import SoundWatch
 from services import store
+from services.system import SystemWatch
 from services.updates import PAGE, Updates
 from services.voice import TONGUES, Voice
 from tasks import Tasks
@@ -267,7 +269,10 @@ class Pacecrest(QWidget):
         self.notch.show()
         self.notch.tuck.start()
         if self.windows:
-            self.notch.ear.start()
+            if not self.sound_watch.start():
+                self.notch.ear.start()      # Look for the volume instead.
+            self.system_watch.start(int(self.notch.winId()))
+            self.system_watch.source.connect(self.power.look)
             self.power.start()
             self.reminders.timer.start()
         self.tasks.set_shown(self.windows and self.todo.isChecked())
@@ -387,6 +392,80 @@ class Pacecrest(QWidget):
         QApplication.instance().installNativeEventFilter(self.key)
         QApplication.instance().aboutToQuit.connect(self.key.stop)
         self.desktop = Desktop(self, page)
+        self.build_hud()
+
+    # System HUD
+
+    def build_hud(self):
+        """Let Windows tell the notch what changes, and say how far things are that take a while."""
+        page, say = self.options, self.notch.hud.post
+        self.sound_watch, self.system_watch = SoundWatch(self), SystemWatch(self)
+        self.sound_watch.volume.connect(lambda level, muted: say(hud.volume(level, muted)))
+        self.sound_watch.microphone.connect(lambda muted: say(hud.microphone(muted)))
+        self.sound_watch.output.connect(lambda name, headphones: say(hud.output(name, headphones)))
+        self.system_watch.brightness.connect(lambda percent: say(hud.brightness(percent)))
+        self.system_watch.saver.connect(lambda on: say(hud.saver(on, self.power.battery)))
+        self.system_watch.lock.connect(lambda name, on: say(hud.lock(name, on)))
+        self.system_watch.resumed.connect(self.woke_up)
+        self.jobs = {}          # what runs now: {key: Note}, the newest last
+        self.recording = QTimer(self)
+        self.recording.setInterval(1000)
+        self.recording.timeout.connect(self.show_recording)
+        self.voice.changed.connect(self.follow_recording)
+        self.voice.loaded.connect(lambda percent, trouble: self.download("voice", "Voice model", percent))
+        self.engine.progress.connect(lambda model, percent, trouble: self.download("model", "AI model", percent))
+        self.converter.changed.connect(self.follow_converter)
+        self.phone.moving.connect(self.follow_transfer)
+        for box in (page.hud, *page.hud_kinds.values()):
+            box.toggled.connect(self.set_hud)
+        page.hud_hold.currentTextChanged.connect(self.set_hud)
+        self.notch.hud.full = lambda: self.windows and page.hud_full.isChecked() and fullscreen(self.notch.screen())
+        self.set_hud()
+
+    def set_hud(self, *_):
+        page = self.options
+        on = page.hud.isChecked()
+        kinds = {kind for kind, box in page.hud_kinds.items() if box.isChecked()}
+        self.notch.hud.configure(on, kinds, hud.HOLDS.get(page.hud_hold.currentText(), 2000))
+        self.system_watch.watch_locks(self.windows and on and "keys" in kinds)
+
+    def woke_up(self):
+        """After sleep, what is connected now is not news."""
+        self.power.devices = None
+        self.notch.say("")
+
+    def job(self, key, note):
+        """Start, move on or end something that runs. The newest one shows."""
+        if note:
+            self.jobs[key] = note
+        else:
+            self.jobs.pop(key, None)
+        self.notch.hud.progress(next(reversed(self.jobs.values()), None))
+
+    def download(self, key, what, percent):
+        self.job(key, hud.running(what, percent / 100) if 0 <= percent < 100 else None)
+
+    def follow_transfer(self, name, way, percent):
+        self.job(f"phone {way} {name}", hud.running(way, percent / 100, "phone") if 0 <= percent < 100 else None)
+
+    def follow_converter(self):
+        work = self.converter
+        many = f" {min(work.done + 1, work.total)} of {work.total}" if work.total > 1 else ""
+        self.job("convert", hud.running(f"Converting{many}", work.done / work.total if many else None, "file")
+                 if work.busy else None)
+
+    def follow_recording(self):
+        if not self.voice.listening:
+            self.recording.stop()
+            self.job("recording", None)
+        elif not self.recording.isActive():
+            self.recorded_since = time.monotonic()
+            self.recording.start()
+            self.show_recording()
+
+    def show_recording(self):
+        minutes, seconds = divmod(int(time.monotonic() - self.recorded_since), 60)
+        self.job("recording", hud.running(f"Recording {minutes}:{seconds:02d}", mark="mic"))
 
     # Voice
 
@@ -677,8 +756,12 @@ class Pacecrest(QWidget):
         """Something about the battery or a Bluetooth device. @param level 0 is news, 2 is urgent."""
         if self.is_open:
             self.status.setText(text)
-        else:
-            self.notch.say(text, mark=(mark, (LEAF if mark == "charge" else PAPER, AMBER, "#ff7b72")[level]), loud=True)
+            return
+        kind = {"charge": "power", "low": "power", "bluetooth": "bluetooth",
+                "headphones": "bluetooth"}.get(mark, "message")
+        color = (LEAF if mark == "charge" else PAPER, AMBER, "#ff7b72")[level]
+        rank = hud.URGENT if mark == "low" else hud.ROUTINE
+        self.notch.hud.post(hud.Note(kind, text, mark, rank=rank, color=color, loud=True))
 
     def open_page(self, name):
         if name == "Reports":           # A window of its own.
@@ -1023,6 +1106,10 @@ class Pacecrest(QWidget):
             self.media.start()
 
     def shut_down(self):
+        self.sound_watch.stop()
+        self.system_watch.stop()
+        self.recording.stop()
+        self.notch.hud.timer.stop()
         self.power.timer.stop()
         self.updates.timer.stop()
         self.reminders.timer.stop()

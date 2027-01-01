@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 from services import volume
 from ui.elements import QUIET, WHITE, Cover, Element, IconButton, Slider, font
 from ui.icons import icon
-from ui.physics import SLIDE, Value
+from ui.physics import FADE, SLIDE, Value
 from ui.physics import clock as motion
 from ui.ink import AMBER, LEAF, MIST, ORANGE, PAPER, dress
 
@@ -194,23 +194,42 @@ class TimerFace(QWidget):
 
 
 class Pop(Element, QWidget):
-    """A short message on the resting notch: something was copied or done, or the volume."""
+    """A short message on the closed notch: something was copied or done, or a level such as the volume.
+
+    One icon fades into the next, and the bar glides to its new value.
+    """
+    WIDEST = 340        # a level row never stretches further than this
 
     def __init__(self):
         super().__init__()
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self.text = ""
+        self.text = self.label = ""
         self.level = None
-        self.mark = ("check", LEAF)
+        self.mark = self.old = ("check", LEAF)
         self.fill = Value(self, 0, SLIDE)
+        self.turn = Value(self, 1, FADE)        # from the old icon to the new one
 
-    def say(self, text, level=None, mark=None):
-        """@param mark icon name and colour in front of the text."""
-        self.mark = mark or ("check", LEAF)
+    def say(self, text, level=None, mark=None, label=""):
+        """@param mark icon name and colour in front of the text. @param label stands before the bar."""
+        mark = mark or ("check", LEAF)
+        if text and mark[0] != self.mark[0]:
+            self.old = self.mark
+            if self.text and self.isVisible():
+                self.turn.jump(0)
+                self.turn.to(1)
         if level is not None:
-            self.fill.to(level) if self.level is not None else self.fill.jump(level)
-        self.text, self.level = text, level
+            self.fill.to(level) if self.level is not None and self.text else self.fill.jump(level)
+        self.mark = mark
+        self.text, self.level, self.label = text, level, label
         self.update()
+
+    def symbol(self, p, x, y):
+        share = min(1.0, max(0.0, self.turn.value))
+        for mark, power in ((self.old, 1 - share), (self.mark, share)):
+            if power > .01:
+                p.setOpacity(power)
+                p.drawPixmap(QPointF(x, y), icon(mark[0], 16, mark[1], 3.0))
+        p.setOpacity(1.0)
 
     def paintEvent(self, event):
         p = self.begin()
@@ -220,20 +239,31 @@ class Pop(Element, QWidget):
             text = p.fontMetrics().elidedText(self.text, Qt.ElideMiddle, self.width() - 51)
             wide = p.fontMetrics().horizontalAdvance(text)
             x = (self.width() - wide - 23) / 2
-            p.drawPixmap(QPointF(x, 10), icon(self.mark[0], 16, self.mark[1], 3.0))
+            self.symbol(p, x, 10)
             p.drawText(QRectF(x + 23, 0, wide + 4, self.height() - 2), Qt.AlignVCenter, text)
             return
-        p.drawPixmap(QPointF(18, 10), icon("louder" if self.level > .005 else "quieter", 16, PAPER, 3.0))
+        width = min(self.width(), self.WIDEST)
+        left = (self.width() - width) / 2
+        self.symbol(p, left + 18, 10)
+        start = left + 46
+        p.setPen(QColor(PAPER))
         p.setFont(font(12, QFont.DemiBold))
-        p.drawText(QRectF(self.width() - 50, 0, 34, self.height() - 2), Qt.AlignVCenter | Qt.AlignRight,
-                   str(round(self.level * 100)))
+        if self.label:
+            text = p.fontMetrics().elidedText(self.label, Qt.ElideMiddle, int(width * .36))
+            wide = p.fontMetrics().horizontalAdvance(text)
+            p.drawText(QRectF(start - 2, 0, wide + 4, self.height() - 2), Qt.AlignVCenter, text)
+            start += wide + 10
+        p.drawText(QRectF(left + width - 58, 0, 42, self.height() - 2), Qt.AlignVCenter | Qt.AlignRight,
+                   f"{round(self.level * 100)}%")
         p.setPen(Qt.NoPen)
-        bar = QRectF(46, 16, self.width() - 104, 5)
+        bar = QRectF(start, 16, left + width - 64 - start, 5)
         p.setBrush(QColor(255, 255, 255, 66))
         p.drawRoundedRect(bar, 2.5, 2.5)
         p.setBrush(QColor(PAPER))
-        bar.setWidth(max(5.0, bar.width() * min(1.0, max(0.0, self.fill.value))))
-        p.drawRoundedRect(bar, 2.5, 2.5)
+        share = min(1.0, max(0.0, self.fill.value))
+        if share > .005:
+            bar.setWidth(max(5.0, bar.width() * share))
+            p.drawRoundedRect(bar, 2.5, 2.5)
 
 
 class LyricStrip(Element, QWidget):
@@ -275,6 +305,8 @@ class ClosedFace(QWidget):
     BOTH = (524, 52, 20)
     NOTE = (218, 38, 16)
     VOLUME = (280, 38, 16)
+    RUNNING = (340, 38, 16)     # a bar with a word before it
+    UNDER = 34                  # height added below a player or a timer for something of the system
 
     def __init__(self):
         super().__init__()
@@ -286,28 +318,45 @@ class ClosedFace(QWidget):
         self.task = ""
         self.pop = Pop()
         self.popped = False
-        for part in (self.player, self.timer, self.strip, self.pop):
+        self.beside = Pop()     # the same below a player or a timer
+        self.aside = False      # whether that one has something to show
+        for part in (self.player, self.timer, self.strip, self.beside, self.pop):
             part.setParent(self)
         self.arrange()
 
-    def shape(self):
-        """@return (width, height, corner radius), or None when there is nothing to show."""
+    def base(self):
+        """@return the shape of the player and the timer, or None when neither is there."""
         if self.task and not (self.track and self.track.live):
             return self.TIMER   # A song that has ended gives way to the timer.
-        shape = self.BOTH if self.task else self.PLAYER if self.track else None
-        if not shape and self.popped:
-            return self.NOTE if self.pop.level is None else self.VOLUME
-        if shape and self.sung:
-            return shape[0], shape[1] + LyricStrip.TALL, shape[2] + 2
-        return shape
+        return self.BOTH if self.task else self.PLAYER if self.track else None
 
-    def say(self, text, level=None, mark=None):
+    def shape(self):
+        """@return (width, height, corner radius), or None when there is nothing to show."""
+        shape = self.base()
+        if not shape:
+            if not self.popped:
+                return None
+            if self.pop.level is None:
+                return self.NOTE
+            return self.RUNNING if self.pop.label else self.VOLUME
+        more = self.UNDER if self.aside else LyricStrip.TALL if self.sung and shape != self.TIMER else 0
+        return (shape[0], shape[1] + more, shape[2] + 2) if more else shape
+
+    def say(self, text, level=None, mark=None, system=False, label=""):
         """Show a short message. Empty text ends it. A player keeps its place and buttons,
-        so there the message stands where the artist was, and beside a timer in its name."""
-        self.popped = bool(text)
-        self.pop.say(text, level, mark)
-        self.player.flash(text)
-        self.timer.flash(text)
+        so there Pacecrest's own message stands where the artist was, and beside a timer in its name.
+
+        @param system something of Windows, such as the volume: it gets a row of its own below them.
+        """
+        under = bool(text) and system and self.base() is not None
+        self.popped = bool(text) and not under
+        if self.popped or not text:
+            self.pop.say(text, level, mark, label)
+        if under:
+            self.beside.say(text, level, mark, label)
+        self.aside = under
+        self.player.flash("" if under else text)
+        self.timer.flash("" if under else text)
         self.arrange()
 
     def sing(self, text):
@@ -319,7 +368,7 @@ class ClosedFace(QWidget):
 
     def on_strip(self, y):
         """Tell if a height in the closed notch lies on the lyric line."""
-        return self.sung and self.shape() != self.TIMER and y > self.PLAYER[1] - 2
+        return self.sung and not self.aside and self.base() != self.TIMER and y > self.PLAYER[1] - 2
 
     def show_track(self, track):
         self.track = track
@@ -334,22 +383,24 @@ class ClosedFace(QWidget):
         self.arrange()
 
     def arrange(self):
-        shape = self.shape()
+        shape, base = self.shape(), self.base()
         if not shape:
             return
         self.setFixedSize(shape[0], shape[1])
-        alone = shape in (self.NOTE, self.VOLUME)
+        alone = base is None
         self.pop.setVisible(alone)
         self.pop.setGeometry(0, 0, shape[0], shape[1])
-        both = shape[0] == self.BOTH[0]
-        self.player.setVisible(shape != self.TIMER and not alone)
+        both = base == self.BOTH
+        tall = self.PLAYER[1] if both or base == self.PLAYER else self.TIMER[1]
+        self.player.setVisible(base in (self.PLAYER, self.BOTH))
         self.player.setGeometry(0, 0, self.PLAYER[0], self.PLAYER[1])
         self.timer.setVisible(bool(self.task))
         self.timer.name.setVisible(not both)  # Beside the player only the time fits.
         self.timer.setGeometry(self.PLAYER[0] - 4 if both else 0, 0,
-                               self.BOTH[0] - self.PLAYER[0] + 4 if both else self.TIMER[0],
-                               self.PLAYER[1] if both else shape[1])
-        self.strip.setVisible(self.sung and shape != self.TIMER)
+                               self.BOTH[0] - self.PLAYER[0] + 4 if both else self.TIMER[0], tall)
+        self.beside.setVisible(self.aside and not alone)
+        self.beside.setGeometry(0, tall - 4, shape[0], self.UNDER + 4)
+        self.strip.setVisible(self.sung and not self.aside and base in (self.PLAYER, self.BOTH))
         self.strip.setGeometry(0, self.PLAYER[1] - 3, shape[0], LyricStrip.TALL + 3)
 
     def progress(self):

@@ -35,6 +35,7 @@ HERE = 8                # seconds after its last sign that the phone still count
 TEXT = 200_000          # characters of one text
 SPARE = 500 * 1024 ** 2         # bytes that stay free on the disk
 CHUNK = 256 * 1024
+LARGE = 8 * 1024 * 1024    # bytes from which a transfer shows its progress
 VIRTUAL = re.compile(r"virtual|vethernet|vmware|hyper-v|wsl|docker|tailscale|zerotier|vpn|wireguard|tap|tun|bluetooth", re.I)
 RISKY = {".exe", ".msi", ".bat", ".cmd", ".com", ".scr", ".ps1", ".vbs", ".js", ".jar", ".lnk", ".reg", ".hta", ".url", ".appx",
          ".msix", ".iso", ".docm", ".xlsm"}
@@ -227,6 +228,7 @@ class Guest(BaseHTTPRequestHandler):
                 return
             source.seek(start)
             left = end - start + 1
+            step = Progress(self.server.link, "Sending", size)
             while left > 0 and self.server.link.server is self.server:     # Disconnect stops it at once.
                 data = source.read(min(CHUNK, left))
                 if not data:
@@ -234,6 +236,8 @@ class Guest(BaseHTTPRequestHandler):
                 self.wfile.write(data)
                 left -= len(data)
                 self.server.link.touch()
+                step.at(end + 1 - left, path.name)
+            step.end()
             if left > 0:
                 self.close_connection = True
 
@@ -271,7 +275,9 @@ class Guest(BaseHTTPRequestHandler):
                 self.refuse(507, "Your PC has too little free space")
                 return
             part = link.folder / f"{secrets.token_hex(8)}.part"
+            clean = Path(safe_name(name))
             left = size
+            step = Progress(link, "Receiving", size)
             try:
                 with open(part, "wb") as out:
                     while left > 0 and link.server is self.server:
@@ -281,14 +287,15 @@ class Guest(BaseHTTPRequestHandler):
                         out.write(data)
                         left -= len(data)
                         link.touch()
+                        step.at(size - left, clean.name)
                 if left > 0:
                     self.close_connection = True
                     return
                 with link.lock:         # Two files with one name may end at the same moment.
-                    clean = Path(safe_name(name))
                     target = free_name(link.folder, clean.stem, clean.suffix)
                     part.rename(target)
             finally:
+                step.end()
                 part.unlink(missing_ok=True)
         except OSError:
             self.refuse(500, "Your PC could not save this file")
@@ -303,6 +310,28 @@ class Guest(BaseHTTPRequestHandler):
         self.reply(200, json.dumps(dict(name=target.name)).encode())
 
 
+class Progress:
+    """Tells the PC how far a large file has come, once for each percent."""
+
+    def __init__(self, link, way, size):
+        """@param way "Sending" or "Receiving"."""
+        self.link, self.way, self.size = link, way, size
+        self.name, self.shown = "", -1
+
+    def at(self, done, name):
+        if self.size < LARGE:           # Small files are there before anyone could look.
+            return
+        percent = int(done * 100 / self.size)
+        if percent != self.shown:
+            self.name, self.shown = name, percent
+            self.link.tell(self.link.moving, name, self.way, percent)
+
+    def end(self):
+        if self.shown >= 0:
+            self.shown = -1
+            self.link.tell(self.link.moving, self.name, self.way, -1)
+
+
 class PhoneLink(QObject):
     """The link as the rest of Pacecrest sees it. Signals arrive in the main thread."""
     changed = Signal()                  # started, stopped, connected or away
@@ -310,6 +339,7 @@ class PhoneLink(QObject):
     left = Signal(str)                  # the phone pressed Disconnect
     file_came = Signal(str)
     text_came = Signal(str)
+    moving = Signal(str, str, int)      # which file, "Sending" or "Receiving", percent; -1 when it ended
     seen = Signal()
     news = Signal()                     # the self-test ended, or a device knocked
 

@@ -41,6 +41,8 @@ The speech model is not part of Pacecrest. When you choose to download it, it co
 | python-dateutil | BSD-3-Clause | https://pypi.org/project/python-dateutil/ |
 | pypdf | BSD-3-Clause | https://pypi.org/project/pypdf/6.21.4/ |
 | segno | BSD-3-Clause | https://pypi.org/project/segno/1.6.6/ |
+| zxing-cpp (reads QR codes) | Apache-2.0 | https://pypi.org/project/zxing-cpp/3.2.3/ |
+| zint, compiled into zxing-cpp | BSD-3-Clause, text in `licenses/zint-BSD-3.txt` | https://github.com/zint/zint |
 | pypdfium2, with PDFium | BSD-3-Clause and Apache-2.0, and the licenses of the parts PDFium includes | https://pypi.org/project/pypdfium2/5.16.1/ |
 | cryptography, with OpenSSL | Apache-2.0 or BSD-3-Clause | https://pypi.org/project/cryptography/51.0.1/ |
 | cffi | MIT-0 | https://pypi.org/project/cffi/ |

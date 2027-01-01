@@ -15,12 +15,13 @@ from PySide6.QtWidgets import (QAbstractScrollArea, QApplication, QFileDialog, Q
                                QWidget)
 
 from bundle import bundle
+from clip_actions import actions_for
 from desktop import Desktop, app_icon, light_theme
 from history import Clip, History
 from project_store import decode, encode, protect
 from projects import Projects
 from quick import quick_actions
-from services import again, backup
+from services import again, backup, smart
 from services.agenda import Agenda
 from services.assistant import Assistant
 from services.chats import Chats
@@ -78,7 +79,7 @@ from ui.welcome import WelcomePage
 from windows import Hotkeys, SessionWatch, excluded, keep_clipboard, locked, zoom
 
 HEADER, FOOTER, SIDE = 46, 30, 24
-HEIGHTS = {"Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 420,
+HEIGHTS = {"Clipboard": 372, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 420,
            "More": 334, "Phone": 432, "Settings": 436, "Notes": 372, "Welcome": 404, "Lyrics": 324, "Today": 334,
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
@@ -337,6 +338,8 @@ class Pacecrest(QWidget):
         self.search.step.connect(self.pick)
         self.search.returnPressed.connect(self.copy_picked)
         page.snippet.clicked.connect(self.new_snippet)
+        page.keep.clicked.connect(self.keep_redacted)
+        page.result.copy.connect(self.write)
         self.kind.currentIndexChanged.connect(self.change_filter)
         self.cards.itemClicked.connect(self.toggle)
         for button, action in ((page.capture.toggled, self.mode), (page.delete.clicked, self.remove_clips),
@@ -729,7 +732,8 @@ class Pacecrest(QWidget):
             "Projects": "Projects last until you exit, unless you save them",
             "Phone": "Files from your phone go to Downloads \u2192 From phone",
             "Documents": "Drop files on a tile. Anywhere else keeps them on the Shelf.",
-            "Clipboard": "Capturing new text and images \u2022 pause before copying secrets" if on
+            "Clipboard": ("Capturing new text and images \u2022 passwords and keys are held back" if self.guard.on
+                          else "Capturing new text and images \u2022 pause before copying secrets") if on
             else "Paused \u2022 starts again with Pacecrest" if always
             else "Capture is off \u2022 Settings, Privacy and backup can keep it on",
             "Search": "\u2191 \u2193 choose  \u2022  Enter do it  \u2022  Tab see all pages  \u2022  Esc close"}.get(self.tabs.name, ""))
@@ -1076,6 +1080,7 @@ class Pacecrest(QWidget):
     # Clipboard
 
     def change_filter(self):
+        self.clip_page.close_result()
         self.history.selected.clear()
         self.refresh()
 
@@ -1104,7 +1109,7 @@ class Pacecrest(QWidget):
         self.capture.setText("Pause capture" if enabled else "Enable capture")
         self.show_note()
         if self.tabs.name != "Clipboard" and self.is_open:
-            self.status.setText("Capture is on \u2022 pause before copying secrets" if enabled else "Capture is off")
+            self.status.setText("Capture is on" if enabled else "Capture is off")
 
     def read(self):
         if not self.capture.isChecked() or excluded(self.blocked()):
@@ -1128,7 +1133,7 @@ class Pacecrest(QWidget):
             markup += bytes(data.data(rich)[:UNDER_RICH]).decode("latin-1")
         level = self.guard.level(text, markup)
         if level in HELD:
-            self.hold_back()
+            self.hold_back(text)
             return
         if level == UNCLASSIFIED:
             self.tell("Too large to check for secrets, so it was not kept", "shield", 0)
@@ -1151,10 +1156,10 @@ class Pacecrest(QWidget):
         self.refresh()
         self.notch.say("Copied")
 
-    def hold_back(self):
+    def hold_back(self, text):
         """A secret was copied: Windows can still paste it, Pacecrest keeps nothing of it."""
         self.guard.watch()
-        self.held_stamp = self.guard.secret_stamp
+        self.held_stamp = self.guard.secret_stamp if redact(text) else None     # Only when it can be cleaned.
         self.tell(NOTICE, "shield", 1)
         self.refresh()
 
@@ -1174,6 +1179,7 @@ class Pacecrest(QWidget):
         if not on:
             self.guard.forget()     # Without the checks nothing may come back.
         self.refresh()
+        self.show_note()
 
     def set_undo_time(self, name):
         self.guard.undo_for = UNDO[name]
@@ -1199,6 +1205,8 @@ class Pacecrest(QWidget):
         self.save_pins()
         self.cards.clear()
         for clip in self.visible_clips:
+            if isinstance(clip.value, str) and not hasattr(clip, "smart"):
+                clip.smart = smart.kind_of(clip.value)
             order = h.selected.index(clip) + 1 if clip in h.selected else 0
             item = QListWidgetItem()
             item.setData(Qt.AccessibleTextRole, (f"Selected {order}. " if order else "") + clip.label[:80])
@@ -1218,7 +1226,11 @@ class Pacecrest(QWidget):
             self.cards.setCurrentRow(0)
         scroll.setValue(position)
         chosen = h.selected
-        self.clip_page.offer(chosen, len(h.queue), bool(chosen) and all(clip in self.pins for clip in chosen), bool(h.items))
+        primary, more = actions_for(self, chosen)
+        self.clip_page.offer(chosen, len(h.queue), bool(chosen) and all(clip in self.pins for clip in chosen),
+                             bool(h.items), primary, more)
+        self.clip_page.keep.setVisible(self.held_stamp is not None and self.held_stamp == self.guard.stamp())
+        self.clip_page.show_protection(self.capture.isChecked(), self.guard.on, len(h.items), len(chosen))
 
     def pick(self, way):
         """Choose the next or previous card with the keyboard."""
@@ -1481,6 +1493,7 @@ def self_check(report):
         from services.pdfedit import Note, PdfPlan
         from services.phone import PAGE as phone_page
         import segno
+        import zxingcpp  # noqa: F401
         from services.pdfview import PdfView
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             text, plain, locked = (Path(folder) / name for name in ("a.txt", "a.pdf", "b.pdf"))

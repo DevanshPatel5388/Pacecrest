@@ -8,6 +8,8 @@ from PySide6.QtGui import QDesktopServices, QPainter, QTextDocument
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QScrollArea, QStackedLayout,
                                QTextBrowser, QVBoxLayout, QWidget)
 
+from services.guard import HELD
+from services.sensitive import classify
 from services.assistant import SERVICES, claude_link, has_claude
 from services.chatgpt import USAGE
 from services.chats import Chats
@@ -707,12 +709,17 @@ class AskPage(QWidget):
         if send:
             self.send()
 
-    def work_on_copy(self, job):
-        text = QApplication.clipboard().text().strip()
+    def work_on_copy(self, job, text=None, order=""):
+        """@param text what to work on, or else the copied text. @param order the request, if not the usual one."""
+        text = (QApplication.clipboard().text() if text is None else text).strip()
         if self.number:
             return
         if not text:
             self.trouble = "Copy some text first"
+            self.draw()
+            return
+        if classify(text) in HELD:
+            self.trouble = "That looks like it holds a password or key, so it was not sent to the AI."
             self.draw()
             return
         cut = text[:LONGEST]
@@ -720,7 +727,7 @@ class AskPage(QWidget):
         shown = f"{job}: \u201c{short[:140]}{chr(8230) if len(short) > 140 else ''}\u201d"
         if len(text) > LONGEST:
             shown += f" (first {LONGEST} characters)"
-        self.put(JOBS[job] + TEXT.format(text=cut), shown)
+        self.put((order or JOBS[job]) + TEXT.format(text=cut), shown)
 
     def hand_on(self):
         """Open the question in the Claude app: what is typed, or else the last question."""
@@ -915,7 +922,9 @@ class TranslatePage(QWidget):
 
     def paste(self):
         text = QApplication.clipboard().text()
-        if text.strip():
+        if text.strip() and classify(text) in HELD:
+            self.source.setPlaceholderText("What you copied looks like a password or key, so it was not sent.")
+        elif text.strip():
             self.halt()
             self.source.setPlainText(text)
             self.send()

@@ -576,6 +576,58 @@ def check_together(pacecrest, check):
     QTest.qWait(700)
 
 
+def check_privacy(app, pacecrest, check, shoot):
+    """Secrets on a real Windows clipboard, the calls to Windows Hello, and leaving the PC."""
+    from services.hello import AVAILABLE, NONE
+    secret = "sk-proj-" + "Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z" * 2      # Made up; opens nothing.
+    pacecrest.open_page("Clipboard")
+    kept = len(pacecrest.history.items)
+    app.clipboard().setText(secret)
+    QTest.qWait(600)
+    check("a secret is not kept in the history", len(pacecrest.history.items) == kept)
+    check("the secret can still be pasted", app.clipboard().text() == secret)
+    shoot("5-clipboard-held-back")
+    stamp = windows.clipboard_sequence()
+    check("Windows numbers the clipboard", stamp > 0)
+    check("an old number empties nothing", not windows.empty_clipboard(stamp - 1) and app.clipboard().text() == secret)
+    check("the secret is removed when its time is up", pacecrest.guard.expire() and not app.clipboard().text())
+    app.clipboard().setText(secret)
+    QTest.qWait(400)
+    app.clipboard().setText("something newer")
+    QTest.qWait(400)
+    check("the old timer leaves newer text alone",
+          not pacecrest.guard.expire() and app.clipboard().text() == "something newer")
+
+    said = []
+
+    def answers(ask):
+        said.clear()
+        ask(said.append)
+        end = time.monotonic() + 20
+        while not said and time.monotonic() < end:
+            QTest.qWait(100)
+        return said[0] if said else None
+
+    state = answers(pacecrest.hello.available)
+    print("Windows Hello:", state)
+    check("Windows says whether Hello is set up", state in (NONE, AVAILABLE))
+    if state == NONE:       # With Hello set up, a prompt would wait for a person.
+        started = []
+
+        def verify(answer):
+            pacecrest.hello.verify(int(pacecrest.notch.winId()), "Test", answer)
+            started.append(pacecrest.hello.operation is not None)
+        check("without Hello nobody is verified", answers(verify) is False)
+        check("Windows accepts the request for a prompt", started == [True])
+
+    pacecrest.clear()
+    check("Clear history keeps an Undo", pacecrest.guard.recovery.waiting)
+    shoot("5-clipboard-cleared")
+    windows.user.PostMessageW(windows.w.HWND(int(pacecrest.notch.winId())), 0x2B1, 7, 0)      # the PC locks
+    QTest.qWait(600)
+    check("locking the PC ends the Undo", not pacecrest.guard.recovery.waiting)
+
+
 def check_launch(app, check, shoot):
     """Add a real site, wait for its icon, and open it from Home."""
     launch = app.launch
@@ -896,6 +948,7 @@ def main():
         QTest.qWait(800)
         shoot(f"5-{name.lower()}")
         check(f"{name} page", pacecrest.tabs.page(name).isVisible())
+    check_privacy(app, pacecrest, check, shoot)
     pacecrest.capture.setChecked(False)
 
     pacecrest.write("pasted text")

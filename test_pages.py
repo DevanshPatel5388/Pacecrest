@@ -180,10 +180,12 @@ class PageTests(unittest.TestCase):
         self.assertEqual(self.shown(*buttons), ["Clear history"])
         v.history.toggle(picture)
         v.refresh()
-        self.assertEqual(self.shown(*buttons), ["Copy", "Read text", "Save picture\u2026", "Pin", "Remove"])
+        self.assertEqual(self.shown(*buttons),
+                         ["Copy", "Read text", "Save picture\u2026", "Pin", "Remove", "Clear history"])
         v.history.toggle(text)
         v.refresh()
-        self.assertEqual(self.shown(*buttons), ["Copy 2 together", "Paste one by one", "Pin", "Remove"])
+        self.assertEqual(self.shown(*buttons),
+                         ["Copy 2 together", "Paste one by one", "Pin", "Remove", "Clear history"])
         page.enqueue.click()
         self.assertEqual(self.shown(*buttons), ["Copy next (2 left)", "Clear history"])
         v.history.toggle(picture)

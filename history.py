@@ -39,7 +39,8 @@ class Clip:
         """What it is and how long ago it was copied."""
         minutes = int((time.time() - self.copied) // 60)
         age = "just now" if minutes < 1 else f"{minutes} min" if minutes < 60 else f"{minutes // 60} h"
-        kind = {"Links": "Link", "Colors": "Color", "Images": "Image", "Files": "File"}.get(self.kind(), "Text")
+        kind = {"Links": "Link", "Colors": "Color", "Images": "Image", "Files": "File"}.get(self.kind())
+        kind = kind or getattr(self, "smart", "Text")   # JSON, Code, Email or Path, once it was looked at
         return f"{kind} \u2022 {age}"
 
 

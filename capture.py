@@ -1,6 +1,6 @@
 from math import atan2, cos, sin
-from PySide6.QtCore import Qt, QTimer, QRect, QPointF
-from PySide6.QtGui import QPainter, QColor, QPen
+from PySide6.QtCore import Qt, QTimer, QRect, QPointF, QSize
+from PySide6.QtGui import QPainter, QColor, QImage, QPen, QPixmap
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QButtonGroup
 from ui.elements import Button
 from ui.ink import dress
@@ -29,7 +29,8 @@ def draw_marks(p, marks):
 
 
 class Region(QWidget):
-    def __init__(self, panel):
+    def __init__(self, panel, picture=None):
+        """@param picture mark up this one instead of cropping the screen."""
         super().__init__(None, Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.panel = panel
         self.setCursor(Qt.CrossCursor)
@@ -55,12 +56,16 @@ class Region(QWidget):
                 button.clicked.connect([self.undo, self.copy, self.close][i-4])
         self.bar.hide()
         self.saved = None
+        self.picture = picture
         panel.notch.collapse(give_back=False)
         panel.notch.hide()
-        QTimer.singleShot(220, self.begin)
+        QTimer.singleShot(220 if picture is None else 0, self.begin)
 
     def begin(self):
         screen = self.panel.desktop.screen()
+        if self.picture is not None:
+            self.lay_out(screen.geometry())
+            return
         self.source = screen.grabWindow(0)
         if self.source.isNull():
             self.panel.status.setText("Screen capture unavailable")
@@ -70,6 +75,30 @@ class Region(QWidget):
         self.show()
         self.activateWindow()
         self.setFocus()
+
+    def lay_out(self, area):
+        """Put the picture in the middle of a dark sheet, without losing any of its points."""
+        room = area.size() - QSize(120, 160)
+        picture = QImage(self.picture)
+        picture.setDevicePixelRatio(1)
+        scale = max(1.0, picture.width() / room.width(), picture.height() / room.height())
+        sheet = QPixmap(round(area.width() * scale), round(area.height() * scale))
+        sheet.fill(QColor("#10172e"))
+        spot = QRect((sheet.width() - picture.width()) // 2, (sheet.height() - picture.height()) // 2,
+                     picture.width(), picture.height())
+        paint = QPainter(sheet)
+        paint.drawImage(spot, picture)
+        paint.end()
+        self.source = sheet
+        self.setGeometry(area)
+        self.crop = QRect(round(spot.x() / scale), round(spot.y() / scale), round(spot.width() / scale),
+                          round(spot.height() / scale))
+        self.show()
+        self.activateWindow()
+        self.setFocus()
+        self.bar.adjustSize()
+        self.bar.move((area.width() - self.bar.width()) // 2, max(8, self.crop.top() - self.bar.height() - 8))
+        self.bar.show()
 
     def paintEvent(self, event):
         p = QPainter(self)

@@ -6,6 +6,8 @@ from PySide6.QtCore import QMimeData, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QStackedLayout, QVBoxLayout, QWidget)
 
+from services.guard import HELD
+from services.sensitive import classify
 from services import firewall
 from services.phone import RESTART, SHORT, TODAY, networks
 from ui.documents import Results
@@ -316,7 +318,9 @@ class PhonePage(QWidget):
 
     def send_text(self):
         text = QApplication.clipboard().text()
-        if text.strip():
+        if text.strip() and classify(text) in HELD:
+            self.said.emit("That looks like a password or key, so it was not sent")
+        elif text.strip():
             self.link.offer_text(text)
             self.said.emit("The text is ready on your phone")
         else:

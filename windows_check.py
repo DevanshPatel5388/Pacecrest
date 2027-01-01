@@ -53,10 +53,10 @@ app.exec()
 """
 
 
-def check_hud(pacecrest, check, screen, out):
+def check_hud(pacecrest, check, out):
     """The System HUD against the real Windows: power news, a lock key and, with a sound device, the volume."""
     from services import system
-    shown = pacecrest.notch.hud
+    screen, shown = QApplication.primaryScreen(), pacecrest.notch.hud
     check("Windows sends brightness, battery saver and charger news", len(pacecrest.system_watch.registered) == 3)
     full, shown.full = shown.full, lambda: False        # The window behind the walk fills the screen.
 
@@ -248,7 +248,7 @@ def check_daily(pacecrest, check, shoot):
     pacecrest.notch.collapse()
     QTest.qWait(900)
 
-    check_hud(pacecrest, check, screen, OUT)
+    check_hud(pacecrest, check, OUT)
     from services.power import Nodes, battery, devices
     began = time.perf_counter()
     print("battery", battery(), "bluetooth", devices(), "ms", round((time.perf_counter() - began) * 1000, 1))

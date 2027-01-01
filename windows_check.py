@@ -483,10 +483,27 @@ def check_documents(pacecrest, check, shoot):
     edited = folder / "Notes (edited).pdf"
     check("the edited PDF holds the added text", edited.exists() and "Approved" in str(convert.pdf_text(edited)))
     editor.close()
+    check_locked_pdf(pacecrest, folder, check)
     bot.forget()
     pacecrest.open_page("Home")
     pacecrest.notch.collapse()
     QTest.qWait(700)
+
+
+def check_locked_pdf(pacecrest, folder, check):
+    """A protected PDF that is edited stays protected."""
+    from pypdf import PdfReader, PdfWriter
+    locked = folder / "Locked.pdf"
+    writer = PdfWriter(clone_from=str(folder / "Notes.pdf"))
+    writer.encrypt("made-up p\u00e4ss", algorithm="AES-256")
+    writer.write(str(locked))
+    editor = pacecrest.editor
+    editor.plan.add(locked, "made-up p\u00e4ss")     # The window would stop to ask.
+    editor.plan.save(folder / "Locked (edited).pdf")
+    made = PdfReader(str(folder / "Locked (edited).pdf"))
+    check("an edited protected PDF keeps its password",
+          made.is_encrypted and not made.decrypt("") and bool(made.decrypt("made-up p\u00e4ss")))
+    editor.close()
 
 
 def check_online(pacecrest):

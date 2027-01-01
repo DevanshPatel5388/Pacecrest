@@ -323,7 +323,12 @@ class InTheApp(unittest.TestCase):
             v.pinned_file.write_bytes(json.dumps(rows).encode()[::-1])
             v.history.items, v.kept = [], []
             v.pins.clear()
+            v.folder = self.folder
+            old = self.folder / "before-restore" / "pinned.dat"
+            old.parent.mkdir()
+            old.write_bytes(json.dumps(rows).encode()[::-1])
             v.load_pins()
+            self.assertNotIn(b"pa55word", old.read_bytes()[::-1])
             self.assertEqual(self.values(), ["keep me"])
             self.assertNotIn(b"pa55word", v.pinned_file.read_bytes()[::-1])
 

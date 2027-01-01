@@ -266,13 +266,16 @@ Move photos, videos, files, text and links between your PC and an iPhone or Andr
 
 ### Clipboard with bulk paste
 
-<img src="docs/clipboard.png" alt="The clipboard page with two selected cards and a button to copy them together" width="860">
+<img src="docs/clipboard.png" alt="The clipboard page with a selected JSON clip and the actions that fit it" width="860">
 
 - Turn on **Enable capture** to keep the texts and images you copy, up to 24 items, until you exit.
 - To have it on every time, choose **Always keep my clipboard history** in the welcome tour, or in **Settings > Privacy and backup**. The history itself is never written to disk, except what you pin.
 - Select several cards, choose **Copy together** and paste them all with one <kbd>Ctrl</kbd>+<kbd>V</kbd>. Pasting images needs a program that accepts them.
 - Or choose **Paste one by one**, and paste them one after another.
-- Select a picture to read its text or to save it as PNG, JPEG or WebP.
+- The buttons follow what you select: format and check JSON, clean tracking from a link, make a QR code, open a file path, compare or merge two texts, and ask your AI to summarize or explain. A result is shown first and copied only when you choose.
+- Select a picture to read its text, scan a QR code, mark it up, make it smaller or save it as PNG, JPEG or WebP.
+- **Passwords and keys** that Pacecrest recognises are not kept, and leave the Windows clipboard after a minute. It cannot recognise every one. See [clipboard privacy](docs/CLIPBOARD_SECURITY.md).
+- **Clear history** can be undone for 10 seconds, for ordinary text and files only.
 - Clips are sorted into text, links, colours and images. A colour such as `#0A84FF` shows its shade.
 - Type to search, pick with <kbd>↑</kbd> <kbd>↓</kbd> and copy with <kbd>Enter</kbd>.
 - Pin what you use often. Pinned clips stay after a restart, and when you clear the history.
@@ -358,7 +361,7 @@ Change the keys that work everywhere in **Settings > Shortcuts**.
 Pacecrest has no account, no ads and no tracking.
 
 - Your tasks, reports, notes, snippets, shelf file lists, sites and calendar link are saved only on your computer, encrypted for your Windows account. Files you export are not encrypted.
-- Clipboard capture is off until you turn it on. The history is gone when you exit and is never written to disk, except for the clips you pin. Those are saved encrypted. Pause capture before you copy passwords.
+- Clipboard capture is off until you turn it on. The history is gone when you exit and is never written to disk, except for the clips you pin. Those are saved encrypted. Passwords and keys that Pacecrest recognises are not kept at all, and are removed from the Windows clipboard after a minute. It cannot recognise every one, and Windows and other programs can still keep what you copy. Details: [clipboard privacy](docs/CLIPBOARD_SECURITY.md).
 - A backup is a file that you make yourself. It is encrypted with your password (AES-256) and is sent nowhere.
 - Battery and Bluetooth messages come from Windows. Nothing about your devices is stored or sent.
 - Documents are converted and edited on your computer. Nothing is uploaded.

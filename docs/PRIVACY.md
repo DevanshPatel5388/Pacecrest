@@ -5,7 +5,7 @@ Last updated: 31 December 2026. Publisher: Devansh Patel.
 Pacecrest has no account, no ads and no tracking.
 
 - Your tasks, reports, notes, snippets, shelf file lists, sites and calendar link are saved only on your computer, encrypted for your Windows account. Files you export are not encrypted.
-- Clipboard capture is off until you turn it on. The history is gone when you exit and is never written to disk, except for the clips you pin. Those are saved encrypted. Pause capture before you copy passwords.
+- Clipboard capture is off until you turn it on. The history is gone when you exit and is never written to disk, except for the clips you pin. Those are saved encrypted. Passwords and keys that Pacecrest recognises are not kept at all, and are removed from the Windows clipboard after a minute. It cannot recognise every one, and Windows and other programs can still keep what you copy. Details: [clipboard privacy](CLIPBOARD_SECURITY.md).
 - A backup is a file that you make yourself. It is encrypted with your password (AES-256) and is sent nowhere.
 - Battery and Bluetooth messages come from Windows. Nothing about your devices is stored or sent.
 - Documents are converted and edited on your computer. Nothing is uploaded.

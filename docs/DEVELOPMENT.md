@@ -31,6 +31,7 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 - Conversion with Microsoft Office needs a PC that has it. The build server checks LibreOffice only, so try Word, Excel, PowerPoint and PDF to Word by hand.
 - To convert a PDF, Word is told for that moment not to ask first (`DisableConvertPdfWarning`). The old setting is put back.
 - Clipboard history drops the oldest unpinned entries beyond 24 items or an estimated 64 MiB.
+- Use only made-up keys and card test numbers in tests. See [CLIPBOARD_SECURITY.md](CLIPBOARD_SECURITY.md).
 - Windows does not always tell which program owns the clipboard, so the list of skipped programs is a help, not a guarantee.
 - The size is `QT_SCALE_FACTOR`, set before Qt starts. That is why it needs a restart.
 - A restored backup waits in `restore.waiting` and is put in place at the next start, before anything reads its files.
@@ -77,6 +78,9 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `services/maths.py` | Works out a typed sum without running code |
 | `services/former.py` | Brings over what was saved under the old name |
 | `bundle.py` | Combines several clips into one paste |
+| `services/sensitive.py` | The rules that recognise passwords and keys |
+| `services/guard.py`, `services/hello.py` | What is kept, when the clipboard is emptied, Undo, and Windows Hello |
+| `services/smart.py`, `clip_actions.py` | What kind a clip is, and the actions that fit it |
 | `services/focus.py`, `services/browser.py`, `ui/focus.py` | Focus mode: the rules, the address bar reader, the cover and the list |
 | `services/` | Media, volume, calendar, camera, the remembered track, and the to-do record with its timer |
 | Other files | Clipboard history, shelf, projects, file tools and Windows integration |

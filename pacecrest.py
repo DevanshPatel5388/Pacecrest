@@ -805,7 +805,7 @@ class Pacecrest(QWidget):
 
         shelf = self.shelf
         found = [Row("Clipboard", clip.label, "Copy", "clipboard", BLUE, lambda c=clip: self.write(c.value))
-                 for clip in self.history.items if not self.guard.secret(clip.value)]
+                 for clip in self.history.items if not self.guard.holds_secret(clip)]
         found += [Row("Snippets", text, "Copy", "lines", "#6a43a8", lambda t=text: self.write(t))
                   for text in (row.text for row in self.snippets.rows)]
         found += [Row("Notes", note.title, "Open", "pencil", "#8a6a10", lambda k=note.id: self.show_paper(k), note.text)
@@ -813,7 +813,7 @@ class Pacecrest(QWidget):
         found += [Row("Tasks", entry.name, "Start the timer", "timer", "#a85a18", lambda k=key: begin(k))
                   for key, entry in self.tasks.todo.rows() if not entry.done]
         found += [Row("Projects", name, "Open", "folder", "#a85a18", lambda n=name: open_project(n),
-                      " ".join(clip.label[:200] for clip in clips if not self.guard.secret(clip.value)))
+                      " ".join(clip.label[:200] for clip in clips if not self.guard.holds_secret(clip)))
                   for name, clips in self.projects.groups.items()]
         found += [Row("Shelf", Path(path).name, "Open", "file", "#23774a", lambda p=path: open_file(p))
                   for path in (shelf.item(i).text() for i in range(shelf.count()))]
@@ -1150,7 +1150,10 @@ class Pacecrest(QWidget):
             size = len(value.encode("utf-8"))
         else:
             return
-        if not self.history.add(Clip(label, value, size)):
+        clip = Clip(label, value, size)
+        if self.guard.on:
+            clip.privacy = level            # Checked just now, so it is not checked again.
+        if not self.history.add(clip):
             self.status.setText("History full \u2022 unpin older clips or copy a smaller item")
             return
         self.refresh()
@@ -1253,7 +1256,10 @@ class Pacecrest(QWidget):
 
     def load_pins(self):
         """Bring back the pinned clips of last time."""
-        if not self.pinned_file or not self.pinned_file.exists():
+        if not self.pinned_file:
+            return
+        self.scrub_replaced_pins()
+        if not self.pinned_file.exists():
             return
         try:
             clips = [decode(row) for row in json.loads(protect(self.pinned_file.read_bytes(), True))]
@@ -1272,6 +1278,19 @@ class Pacecrest(QWidget):
         if len(safe) < len(clips):
             self.save_pins()
             self.status.setText("Removed pinned clips that hold a password or key")
+
+    def scrub_replaced_pins(self):
+        """The copy that a restored backup set aside can hold a secret of an older version too."""
+        path = self.folder / backup.BEFORE / self.pinned_file.name
+        if not self.guard.on or not path.is_file():
+            return
+        try:
+            rows = json.loads(protect(path.read_bytes(), True))
+            safe = [row for row in rows if row[0] != "text" or classify(row[1]) != SENSITIVE]
+            if len(safe) < len(rows):
+                backup.write(path, protect(json.dumps(safe).encode()))
+        except (OSError, ValueError, TypeError, IndexError):
+            pass
 
     def save_pins(self):
         """Save the pinned clips, encrypted. Nothing else of the history is ever written."""
@@ -1396,8 +1415,7 @@ class Pacecrest(QWidget):
         """Forget the history. Pins stay, and ordinary text can come back for a few seconds."""
         h = self.history
         self.held_stamp = None
-        for clip in [clip for clip in h.pins if self.guard.on and classify(
-                clip.value if isinstance(clip.value, str) else "") == SENSITIVE]:
+        for clip in [clip for clip in h.pins if self.guard.on and self.guard.level_of(clip) == SENSITIVE]:
             h.pins.discard(clip)
         before = h.items[:]
         back = [clip for clip in before if clip not in h.pins and self.guard.eligible(clip)]

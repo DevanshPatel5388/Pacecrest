@@ -90,11 +90,19 @@ class Guard(QObject):
         """Tell if a value must not leave this PC or be listed, whatever the history setting says."""
         return isinstance(value, str) and classify(value) in HELD
 
+    @staticmethod
+    def level_of(clip):
+        """@return the level of a clip's text. Checked once: a long text takes a while, and a clip never changes."""
+        if not hasattr(clip, "privacy"):
+            clip.privacy = classify(clip.value) if isinstance(clip.value, str) else ORDINARY
+        return clip.privacy
+
+    def holds_secret(self, clip):
+        return self.level_of(clip) in HELD
+
     def eligible(self, clip):
         """Only text that was checked and found ordinary, and references to files, may come back."""
-        if isinstance(clip.value, Path):
-            return True
-        return isinstance(clip.value, str) and classify(clip.value) == ORDINARY
+        return isinstance(clip.value, Path) or isinstance(clip.value, str) and self.level_of(clip) == ORDINARY
 
     # The active clipboard
 

@@ -211,6 +211,16 @@ class Actions(unittest.TestCase):
             page.export()
         self.assertIn("password or key", self.v.status.text())
 
+    def test_a_clip_is_checked_for_secrets_only_once(self):
+        self.v.capture.setChecked(True)
+        self.app.clipboard().setText("ordinary words " * 1000)
+        with patch("services.guard.classify") as check:
+            self.v.rows()
+            self.v.rows()
+            for clip in self.v.history.items:
+                self.assertTrue(self.v.guard.eligible(clip))
+        self.assertFalse(check.called)
+
     def test_large_items_stay_responsive(self):
         v = self.v
         for number in range(24):

@@ -4,8 +4,6 @@ from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout,
 from PySide6.QtGui import QImage, QIcon, QPixmap
 from PySide6.QtCore import Qt, QSize
 from project_store import decode, save_project, load_project, export_notes
-from services.guard import HELD
-from services.sensitive import classify
 from ui.elements import Button, Choice
 from ui.notes import Rows
 
@@ -221,6 +219,6 @@ class Projects(QWidget):
                 folder = folder.with_name(folder.name + " +")
             export_notes(folder, self.combo.currentText(), self.items)
             # What the person typed or saved is written as it is, but a password in it is worth a word.
-            secret = any(isinstance(c.value, str) and classify(c.value) in HELD for c in self.items)
+            secret = any(map(self.panel.guard.holds_secret, self.items))
             self.panel.status.setText("Exported " + folder.name + (
                 " \u2022 it holds what looks like a password or key" if secret else ""))

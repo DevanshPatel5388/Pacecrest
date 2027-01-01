@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPus
 
 from services.shortcuts import ACTIONS, KEYS, spell
 from services.voice import MODEL_SIZE, TONGUES
+from services.guard import EXPIRY, UNDO
 from services.store import packaged
 from ui.elements import QUIET, WHITE, Button, Choice, Element, IconButton, Switch, font
 from ui.icons import icon
@@ -354,14 +355,49 @@ class SettingsPage(QWidget):
         if packaged():                  # The Store updates its own apps.
             self.updates.hide()
             column.itemAt(column.count() - 1).widget().hide()
-        self.head(column, "Clipboard and private apps")
+        self.build_privacy(column)
+
+    def build_privacy(self, column):
+        self.head(column, "Clipboard privacy")
         self.always = self.switch(column, "Always keep my clipboard history",
                                   tip="Capture starts by itself every time Pacecrest starts.")
         self.hint(column, "Your last 24 copies stay in memory and are gone when you exit. Pinned clips stay.")
+        self.protect = self.switch(column, "Keep passwords, keys and card numbers out of the history", True,
+                                   "Checked on this PC. No check finds every secret.")
+        self.expiry, self.undo_for = Choice(), Choice()
+        self.expiry.addItems(list(EXPIRY))
+        self.expiry.setCurrentText("Remove it after 60 seconds")
+        self.undo_for.addItems(list(UNDO))
+        self.expiry.setAccessibleName("What happens to a secret on the Windows clipboard")
+        self.undo_for.setAccessibleName("Time to undo Clear history")
+        self.line(column, "A copied secret", self.expiry, None)
+        self.line(column, "Undo after Clear history", self.undo_for, None)
+        self.hello = self.switch(column, "Ask Windows Hello before bringing cleared items back", True,
+                                 "Used when Windows Hello is set up on this PC.")
+        self.hello_chosen = False       # whether the person ever set it
+        self.hello.toggled.connect(lambda _: setattr(self, "hello_chosen", True))
         self.hint(column, "Pacecrest never captures copies from these apps, and never pastes into them.")
         self.exclusions = QLineEdit("keepass.exe, keepassxc.exe, 1password.exe, bitwarden.exe")
         self.exclusions.setAccessibleName("Private apps")
         column.addWidget(self.exclusions)
+        self.win_clipboard = Button("Windows clipboard settings")
+        self.wipe = Button("Delete all clipboard data\u2026")
+        self.line(column, self.win_clipboard, self.wipe, None)
+        self.wiping = QWidget()
+        inside = QHBoxLayout(self.wiping)
+        inside.setContentsMargins(0, 0, 0, 0)
+        inside.addWidget(QLabel("Delete the history and every pinned clip? This cannot be undone."), 1)
+        self.wipe_yes, self.wipe_no = Button("Delete"), Button("Cancel")
+        self.wipe_yes.setObjectName("primary")
+        inside.addWidget(self.wipe_yes)
+        inside.addWidget(self.wipe_no)
+        self.wiping.hide()
+        column.addWidget(self.wiping)
+        self.wipe.clicked.connect(self.wiping.show)
+        self.wipe_no.clicked.connect(self.wiping.hide)
+        self.wipe_yes.clicked.connect(self.wiping.hide)
+        self.hint(column, "Windows can keep its own clipboard history and sync it. Pacecrest cannot remove "
+                          "what is already there.")
 
     def show_password(self):
         hidden = self.password.echoMode() == QLineEdit.Password
@@ -371,6 +407,7 @@ class SettingsPage(QWidget):
     def hideEvent(self, event):
         super().hideEvent(event)
         self.asking.hide()
+        self.wiping.hide()
 
     def choose_calendar(self):
         path, _ = QFileDialog.getOpenFileName(self, "Choose a calendar", "", "Calendar (*.ics)")

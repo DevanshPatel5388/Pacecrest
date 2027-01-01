@@ -29,6 +29,9 @@ from services.camera import Camera
 from services.convert import OFFICE, PDF, Converter, fits
 from services.countdown import asked, spell
 from services.finder import Row, find
+from services.guard import EXPIRY, HELD, NOTICE, UNDO, Guard
+from services.hello import NONE, Hello
+from services.sensitive import LONGEST, SENSITIVE, UNCLASSIFIED, classify, redact
 from services.former import bring_all, data_folder
 from services.lastplayed import LastPlayed
 from services.launch import Launch
@@ -60,7 +63,7 @@ from ui.notch import OPEN_WIDTH, Notch
 from ui.notes import NotesPage
 from ui.pages import Pages
 from ui.pdfeditor import PdfEditor
-from ui.phone import PhonePage
+from ui.phone import PhonePage, secret
 from ui.physics import clock
 from ui.search import SearchPage
 from ui.settings import LOOKS, SIZES, SettingsPage
@@ -72,7 +75,7 @@ from ui.tabs import MORE, MorePage, SearchDoor, TabBar
 from ui.today import TodayPage
 from ui.voice import MicButton
 from ui.welcome import WelcomePage
-from windows import Hotkeys, excluded, keep_clipboard, zoom
+from windows import Hotkeys, SessionWatch, excluded, keep_clipboard, locked, zoom
 
 HEADER, FOOTER, SIDE = 46, 30, 24
 HEIGHTS = {"Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 420,
@@ -80,6 +83,7 @@ HEIGHTS = {"Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "P
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
 SEARCH_WIDTH = 640
+UNDER_RICH = LONGEST * 4         # bytes of rich text that are checked
 INSIDE = {"Lyrics": "Home", "Translate": "Ask"}   # pages without a tab, and the tab they belong to
 BARE = ("Search", "Welcome")       # pages without the row of tabs
 SWIPE = 120                 # wheel units sideways that count as one page
@@ -93,6 +97,12 @@ class Pacecrest(QWidget):
         self.history = History()
         self.pins = self.history.pins
         self.cb = QApplication.clipboard()
+        self.guard = Guard(self.cb, self)       # Before anything else listens to the clipboard.
+        self.guard.emptied.connect(lambda: self.tell("Sensitive item removed from the clipboard", "shield", 0))
+        self.guard.gone.connect(self.recovery_gone)
+        self.hello = Hello(self)
+        self.held_stamp = None                  # the clipboard state that was held back
+        self.restore_clear = None
         self.visible_clips = []
         self.windows = QApplication.platformName() == "windows"
         if self.windows:
@@ -264,6 +274,10 @@ class Pacecrest(QWidget):
         self.capture.setChecked(self.options.always.isChecked())
         self.place()
         app.primaryScreen().availableGeometryChanged.connect(self.place)
+        self.session = SessionWatch(self.left_the_pc)
+        if self.windows:
+            app.installNativeEventFilter(self.session)
+            self.session.start(int(self.notch.winId()))
         self.notch.show()
         self.notch.tuck.start()
         if self.windows:
@@ -340,6 +354,11 @@ class Pacecrest(QWidget):
         self.hover, self.find_lyrics, self.strip = page.hover, page.lyrics, page.strip
         self.live, self.exclusions, self.calendar = page.live, page.exclusions, page.calendar
         page.said.connect(self.status.setText)
+        page.protect.toggled.connect(self.set_protection)
+        page.expiry.currentTextChanged.connect(lambda name: setattr(self.guard, "expire_after", EXPIRY[name]))
+        page.undo_for.currentTextChanged.connect(self.set_undo_time)
+        page.win_clipboard.clicked.connect(lambda: self.browse(QUrl("ms-settings:clipboard")))
+        page.wipe_yes.clicked.connect(self.delete_clipboard_data)
         page.opacity.setValue(self.glass.alpha)
         page.themes.currentIndexChanged.connect(self.set_theme)
         page.mode.currentIndexChanged.connect(self.wear_look)
@@ -492,7 +511,11 @@ class Pacecrest(QWidget):
 
     def phone_text(self, text):
         """Text that was sent from the phone goes where it can be pasted."""
-        self.cb.setText(text)
+        if self.guard.on and self.guard.secret(text):
+            self.cb.setMimeData(secret(text))   # Stays out of every clipboard history.
+            self.guard.watch()
+        else:
+            self.cb.setText(text)
         self.tell("Text copied \u2022 Ctrl+V", "phone", 0)
 
     # Notch hooks
@@ -778,7 +801,7 @@ class Pacecrest(QWidget):
 
         shelf = self.shelf
         found = [Row("Clipboard", clip.label, "Copy", "clipboard", BLUE, lambda c=clip: self.write(c.value))
-                 for clip in self.history.items]
+                 for clip in self.history.items if not self.guard.secret(clip.value)]
         found += [Row("Snippets", text, "Copy", "lines", "#6a43a8", lambda t=text: self.write(t))
                   for text in (row.text for row in self.snippets.rows)]
         found += [Row("Notes", note.title, "Open", "pencil", "#8a6a10", lambda k=note.id: self.show_paper(k), note.text)
@@ -786,7 +809,8 @@ class Pacecrest(QWidget):
         found += [Row("Tasks", entry.name, "Start the timer", "timer", "#a85a18", lambda k=key: begin(k))
                   for key, entry in self.tasks.todo.rows() if not entry.done]
         found += [Row("Projects", name, "Open", "folder", "#a85a18", lambda n=name: open_project(n),
-                      " ".join(clip.label[:200] for clip in clips)) for name, clips in self.projects.groups.items()]
+                      " ".join(clip.label[:200] for clip in clips if not self.guard.secret(clip.value)))
+                  for name, clips in self.projects.groups.items()]
         found += [Row("Shelf", Path(path).name, "Open", "file", "#23774a", lambda p=path: open_file(p))
                   for path in (shelf.item(i).text() for i in range(shelf.count()))]
         found += [Row("Sites", site.name, "Open in browser", "globe", "#1f7f7a", lambda u=site.url: self.open_site(u), site.url)
@@ -865,10 +889,14 @@ class Pacecrest(QWidget):
         if not text:
             self.tell("No text found", "text", 0)
         elif self.write(text):
-            if self.capture.isChecked():
+            if self.capture.isChecked() and self.guard.level(text) == "ordinary":
                 self.history.add(Clip(text, text, len(text.encode("utf-8"))))
                 self.refresh()
-            self.tell("Text copied \u2022 Ctrl+V", "text", 0)
+                self.tell("Text copied \u2022 Ctrl+V", "text", 0)
+            elif self.guard.on and self.guard.secret(text):
+                self.tell(NOTICE, "shield", 1)
+            else:
+                self.tell("Text copied \u2022 Ctrl+V", "text", 0)
 
     def save_picture(self, image):
         if image.isNull():
@@ -1034,6 +1062,9 @@ class Pacecrest(QWidget):
         self.snippets.stop()
         self.converter.stop()
         self.editor.close()
+        self.guard.forget()
+        self.hello.cancel()
+        self.guard.expire(0)        # A secret that was due to go does not outlive the timer.
         if self.windows and self.cb.ownsClipboard():
             keep_clipboard()
         self.site_editor.close()
@@ -1082,28 +1113,72 @@ class Pacecrest(QWidget):
         if data is None or data.hasFormat("application/x-pacecrest-local"):
             return
         prefix = 'application/x-qt-windows-mime;value="'
-        if data.hasFormat(prefix + 'ExcludeClipboardContentFromMonitorProcessing"'):
+        if any(data.hasFormat(f'{prefix}{name}"') for name in ("ExcludeClipboardContentFromMonitorProcessing",
+                                                               "Clipboard Viewer Ignore")):
             return
         flag = prefix + 'CanIncludeInClipboardHistory"'
         if data.hasFormat(flag) and not int.from_bytes(bytes(data.data(flag)), "little"):
+            return
+        self.held_stamp = None
+        # Everything that came with the copy is checked: a page can hide a key in its markup.
+        text = data.text() if data.hasText() else ""
+        markup = data.html() if data.hasHtml() else ""
+        rich = prefix + 'Rich Text Format"'
+        if data.hasFormat(rich):
+            markup += bytes(data.data(rich)[:UNDER_RICH]).decode("latin-1")
+        level = self.guard.level(text, markup)
+        if level in HELD:
+            self.hold_back()
+            return
+        if level == UNCLASSIFIED:
+            self.tell("Too large to check for secrets, so it was not kept", "shield", 0)
             return
         if data.hasImage():
             value = self.cb.image()
             if value.isNull():
                 return
-            label = f"Image {value.width()}×{value.height()}"
+            label = f"Image {value.width()}\u00d7{value.height()}"
             size = value.sizeInBytes()
         elif data.hasText() and not data.hasUrls():
-            value = data.text()
+            value = text
             label = value
             size = len(value.encode("utf-8"))
         else:
             return
         if not self.history.add(Clip(label, value, size)):
-            self.status.setText("History full • unpin older clips or copy a smaller item")
+            self.status.setText("History full \u2022 unpin older clips or copy a smaller item")
             return
         self.refresh()
         self.notch.say("Copied")
+
+    def hold_back(self):
+        """A secret was copied: Windows can still paste it, Pacecrest keeps nothing of it."""
+        self.guard.watch()
+        self.held_stamp = self.guard.secret_stamp
+        self.tell(NOTICE, "shield", 1)
+        self.refresh()
+
+    def keep_redacted(self):
+        """Keep the copied text with its secrets cut out, if it is still on the clipboard."""
+        text = self.cb.text() if self.held_stamp is not None and self.held_stamp == self.guard.stamp() else ""
+        clean = redact(text)
+        self.held_stamp = None
+        if clean and self.history.add(Clip(clean, clean, len(clean.encode("utf-8")))):
+            self.status.setText("Kept without the sensitive parts")
+        else:
+            self.status.setText("It cannot be cleaned safely, so nothing was kept")
+        self.refresh()
+
+    def set_protection(self, on):
+        self.guard.on = on
+        if not on:
+            self.guard.forget()     # Without the checks nothing may come back.
+        self.refresh()
+
+    def set_undo_time(self, name):
+        self.guard.undo_for = UNDO[name]
+        if not self.guard.undo_for:
+            self.guard.forget()
 
     def refresh(self):
         h = self.history
@@ -1176,9 +1251,15 @@ class Pacecrest(QWidget):
             except OSError:
                 self.pinned_file = None
             return
-        self.history.items = clips + self.history.items
-        self.pins.update(clips)
+        # Older versions could save a secret with a pin. Those are taken out, here and on disk.
+        safe = [clip for clip in clips if not self.guard.on or classify(clip.value if isinstance(clip.value, str) else "")
+                != SENSITIVE]
+        self.history.items = safe + self.history.items
+        self.pins.update(safe)
         self.kept = clips
+        if len(safe) < len(clips):
+            self.save_pins()
+            self.status.setText("Removed pinned clips that hold a password or key")
 
     def save_pins(self):
         """Save the pinned clips, encrypted. Nothing else of the history is ever written."""
@@ -1245,6 +1326,9 @@ class Pacecrest(QWidget):
         elif isinstance(value, str):
             data.setText(value)
 
+        hidden = isinstance(value, str) and self.guard.on and self.guard.secret(value)
+        if hidden:
+            data = secret(value)                    # Stays out of the histories of Windows.
         token = uuid.uuid4().bytes
         data.setData("application/x-pacecrest-local", token)
         self.cb.setMimeData(data)
@@ -1253,6 +1337,8 @@ class Pacecrest(QWidget):
             self.status.setText("Clipboard busy • please retry")
             return False
         self.status.setText("Copied • Ctrl+V in the destination")
+        if hidden:
+            self.guard.watch()
         self.notch.collapse()
         self.notch.say("Copied")
         return True
@@ -1269,6 +1355,8 @@ class Pacecrest(QWidget):
         return True
 
     def offer_undo(self, restore, words="Undo clear"):
+        if restore != self.restore_history:
+            self.guard.recovery.discard()       # The button now belongs to something else.
         self.restore_clear = restore
         self.undo.setText(words)
         self.undo.updateGeometry()
@@ -1278,28 +1366,106 @@ class Pacecrest(QWidget):
         restore = self.restore_clear
         self.restore_clear = None
         self.undo.hide()
-        restore()
-        self.status.setText("Brought back")
+        if restore and restore() is not False:
+            self.status.setText("Brought back")
+
+    def recovery_gone(self):
+        """Take the button away when what Clear history removed can no longer come back."""
+        if self.restore_clear == self.restore_history:
+            self.restore_clear = None
+            self.undo.hide()
+
+    def left_the_pc(self):
+        """Lock, sleep or another user: nothing that was cleared comes back after this."""
+        self.guard.forget()
+        self.hello.cancel()
 
     def clear(self):
+        """Forget the history. Pins stay, and ordinary text can come back for a few seconds."""
         h = self.history
-        items, queue, selected, pins = h.items[:], h.queue[:], h.selected[:], set(h.pins)
-
-        def restore():
-            newer = [clip for clip in h.items if clip not in items]
-            h.clear()
-            h.items, h.queue, h.selected = items, queue, selected
-            h.pins.update(pins)
-            for clip in reversed(newer):
-                h.add(clip)
-            self.refresh()
-
-        if items or queue:
-            self.offer_undo(restore)
-        self.history.clear()
+        self.held_stamp = None
+        for clip in [clip for clip in h.pins if self.guard.on and classify(
+                clip.value if isinstance(clip.value, str) else "") == SENSITIVE]:
+            h.pins.discard(clip)
+        before = h.items[:]
+        back = [clip for clip in before if clip not in h.pins and self.guard.eligible(clip)]
+        queue = [clip for clip in h.queue if clip in back or clip in h.pins]
+        self.guard.clear_active()
+        h.clear()
+        seconds = self.guard.hold((before, back, queue) if back else None)
+        if seconds:
+            self.offer_undo(self.restore_history)
+        else:
+            self.recovery_gone()
         self.search.clear()
         self.refresh()
-        self.status.setText("History cleared • pinned clips, projects and the Windows clipboard are unchanged")
+        self.status.setText(f"Clipboard cleared. Ordinary items may be restored for {seconds} seconds." if seconds
+                            else "Clipboard cleared. Nothing can be brought back.")
+
+    def restore_history(self):
+        """@return False while Windows Hello is still asking."""
+        if not self.guard.recovery.waiting:
+            self.status.setText("It is too late to bring that back")
+            return False
+        if not self.options.hello.isChecked():
+            self.finish_restore()
+            return False
+
+        def looked(state):
+            if state == NONE and not self.options.hello_chosen:
+                self.finish_restore()       # This PC has no Windows Hello and nobody asked for it.
+            elif state == NONE:
+                self.refuse_restore("Windows Hello is not set up, so nothing was brought back")
+            elif self.guard.recovery.waiting:
+                self.hello.verify(int(self.notch.winId()), "Bring back the cleared clipboard history", answered)
+
+        def answered(verified):
+            if verified:
+                self.finish_restore()
+            else:
+                self.refuse_restore("Windows Hello did not confirm it is you, so nothing was brought back")
+
+        self.status.setText("Confirm with Windows Hello\u2026")
+        self.hello.available(looked)
+        return False
+
+    def refuse_restore(self, why):
+        self.guard.forget()
+        self.status.setText(why)
+
+    def finish_restore(self):
+        held = self.guard.recovery.take()           # None when the time ran out or the PC was locked.
+        if not held or (self.windows and locked()):
+            self.status.setText("It is too late to bring that back")
+            return
+        h = self.history
+        before, back, queue = held
+        # Checked again, so that a rule that changed since is applied too.
+        back = [clip for clip in back if self.guard.eligible(clip)]
+        newer = [clip for clip in h.items if clip not in before]
+        h.items = [clip for clip in before if clip in back or clip in h.pins]
+        for clip in reversed(newer):
+            h.add(clip)
+        h.queue = [clip for clip in queue if clip in h.items]
+        self.refresh()
+        self.status.setText("Brought back")
+
+    def delete_clipboard_data(self):
+        """Every clip goes, the pinned ones too, with every copy Pacecrest saved. There is no undo."""
+        self.guard.forget()
+        self.guard.clear_active()
+        self.pins.clear()
+        self.history.clear()
+        self.refresh()
+        if self.pinned_file:
+            for path in (self.pinned_file, self.pinned_file.with_suffix(".unreadable"),
+                         self.folder / backup.BEFORE / self.pinned_file.name):
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    self.status.setText("A saved clipboard file could not be deleted")
+                    return
+        self.status.setText("All clipboard data of Pacecrest is deleted")
 
 
 def self_check(report):

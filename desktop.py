@@ -87,7 +87,8 @@ class Desktop:
         if self.settings:
             for key, box in [('theme', form.themes), ('look', form.mode), ('size', form.scale), ('position', self.anchor), ('screen', self.display),
                              ('translate', panel.translate.language),
-                             ('voice', form.writer), ('tongue', form.tongue)]:
+                             ('voice', form.writer), ('tongue', form.tongue),
+                             ('expiry', form.expiry), ('undo', form.undo_for)]:
                 index = box.findText(self.settings.value(key, ''))
                 if index >= 0:
                     box.setCurrentIndex(index)
@@ -98,9 +99,11 @@ class Desktop:
                              ('lyrics', panel.find_lyrics), ('strip', panel.strip),
                              ('tint', form.tint), ('contrast', form.strong), ('battery', form.battery),
                              ('bluetooth', form.bluetooth), ('updates', form.updates), ('over', form.over),
-                             ('remind', form.remind), ('capture', form.always), ('speaksend', form.speak_send)]:
+                             ('remind', form.remind), ('capture', form.always), ('speaksend', form.speak_send),
+                             ('protect', form.protect), ('hello', form.hello)]:
                 box.setChecked(self.settings.value(key, box.isChecked(), type=bool))
                 box.toggled.connect(lambda value, k=key: self.settings.setValue(k, value))
+            form.hello_chosen = self.settings.contains('hello')
             panel.tasks.restore(self.settings)
             if self.settings.contains("tabs"):
                 panel.restore_tabs(self.settings.value("tabs", type=str))
@@ -130,7 +133,7 @@ class Desktop:
             self.menu.addAction("To-do reports", panel.tasks.reports.open)
             self.menu.addSeparator()
             self.menu.addAction("Pause capture", lambda: panel.capture.setChecked(False))
-            self.menu.addAction("Clear history (undo in Pacecrest)", panel.clear)
+            self.menu.addAction("Clear history", panel.clear)
             self.menu.addSeparator()
             self.menu.addAction("Exit Pacecrest", app.quit)
             self.tray.setContextMenu(self.menu)

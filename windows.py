@@ -291,6 +291,47 @@ def moving_window():
     return bool(user.GetGUIThreadInfo(thread, c.byref(info)) and info.flags & 2)
 
 
+def clipboard_sequence():
+    """A number that Windows raises at every change of the clipboard."""
+    return user.GetClipboardSequenceNumber() if WINDOWS else 0
+
+
+def empty_clipboard(sequence):
+    """Empty the clipboard, but only while it still holds what was there at this sequence number.
+
+    The number is checked while the clipboard is open, so nothing newer can arrive in between.
+    @return False when something else was copied or another program holds the clipboard.
+    """
+    if not WINDOWS or not user.OpenClipboard(None):
+        return False
+    try:
+        return user.GetClipboardSequenceNumber() == sequence and bool(user.EmptyClipboard())
+    finally:
+        user.CloseClipboard()
+
+
+class SessionWatch(QAbstractNativeEventFilter):
+    """Calls back when the person leaves: lock, sleep, sign-out or another user."""
+    LEFT = {2, 4, 6, 7}         # console or remote disconnect, logoff, lock
+
+    def __init__(self, left):
+        super().__init__()
+        self.left = left
+
+    def start(self, hwnd):
+        if WINDOWS:
+            c.windll.wtsapi32.WTSRegisterSessionNotification(w.HWND(hwnd), 0)
+
+    def nativeEventFilter(self, kind, message):
+        if WINDOWS and bytes(kind).startswith(b'windows'):
+            msg = w.MSG.from_address(int(message))
+            # WM_WTSSESSION_CHANGE, WM_POWERBROADCAST with suspend, WM_ENDSESSION
+            if (msg.message == 0x2B1 and msg.wParam in self.LEFT or msg.message == 0x218 and msg.wParam == 4
+                    or msg.message == 0x16 and msg.wParam):
+                self.left()
+        return False, 0
+
+
 def locked():
     """Tell if the Windows session is locked."""
     if not WINDOWS:

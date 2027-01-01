@@ -127,7 +127,8 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual((self.voice.listening, self.voice.writing, len(self.asked)), (False, True, 1))
         with patch.object(self.v.assistant, "ask", return_value=5) as ask:
             self.say("How warm is it?")
-        self.assertEqual(ask.call_args[0][0][-1]["content"], "How warm is it?")
+        build = ask.call_args[0][0]
+        self.assertEqual(build(*self.v.assistant.chosen())[-1]["content"], "How warm is it?")
         self.assertFalse(self.voice.writing)
 
     def test_silence_is_not_sent(self):

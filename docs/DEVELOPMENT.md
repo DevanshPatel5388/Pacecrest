@@ -70,6 +70,7 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `services/notes.py`, `ui/notes.py` | Quick notes |
 | `services/shortcuts.py`, `Hotkeys` in `windows.py` | The keys that work everywhere |
 | `services/power.py`, `Gauges` in `ui/status.py` | Battery and Bluetooth devices |
+| `services/hud.py`, `services/soundwatch.py`, `services/system.py` | The System HUD: what shows first, and what Windows tells about sound, screen, power and lock keys. See [SYSTEM_HUD.md](SYSTEM_HUD.md) |
 | `services/backup.py`, `services/again.py` | Backup and restore, and starting again. A new data file must be added to `FILES` |
 | `ui/welcome.py` | The tour on the first start |
 | `services/updates.py`, `version.py` | Asks GitHub for a newer version |

@@ -7,7 +7,7 @@ Pacecrest has no account, no ads and no tracking.
 - Your tasks, reports, notes, snippets, shelf file lists, sites and calendar link are saved only on your computer, encrypted for your Windows account. Files you export are not encrypted.
 - Clipboard capture is off until you turn it on. The history is gone when you exit and is never written to disk, except for the clips you pin. Those are saved encrypted. Passwords and keys that Pacecrest recognises are not kept at all, and are removed from the Windows clipboard after a minute. It cannot recognise every one, and Windows and other programs can still keep what you copy. Details: [clipboard privacy](CLIPBOARD_SECURITY.md).
 - A backup is a file that you make yourself. It is encrypted with your password (AES-256) and is sent nowhere.
-- Battery and Bluetooth messages come from Windows. Nothing about your devices is stored or sent.
+- Volume, brightness, battery, Bluetooth and lock key messages come from Windows. Pacecrest installs no keyboard hook and reads no typed keys. Nothing about your devices is stored or sent.
 - Documents are converted and edited on your computer. Nothing is uploaded.
 - During focus mode, Pacecrest reads the address bar of your browser, never the page. It keeps only the sites that you add.
 - Pacecrest uses the internet for what you add or turn on: your calendar link, the icon of a site when you add it to quick launch, lyrics, weather and AI. Besides that, it asks GitHub once a day whether there is a newer version. Turn that off in **Settings > Privacy and backup**. The Microsoft Store version does not ask GitHub; the Store handles updates.

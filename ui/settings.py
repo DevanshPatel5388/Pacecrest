@@ -4,6 +4,7 @@ from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPushButton, QSizePolicy, QSlider,
                                QStackedLayout, QVBoxLayout, QWidget)
 
+from services.hud import HOLDS
 from services.shortcuts import ACTIONS, KEYS, spell
 from services.voice import MODEL_SIZE, TONGUES
 from services.guard import EXPIRY, UNDO
@@ -13,7 +14,7 @@ from ui.icons import icon
 from ui.ink import veil
 from version import VERSION
 
-GROUPS = {"Look": "sun", "Notch": "home", "Music and calendar": "note", "Voice": "mic", "Shortcuts": "keys",
+GROUPS = {"Look": "sun", "Notch": "home", "System HUD": "louder", "Music and calendar": "note", "Voice": "mic", "Shortcuts": "keys",
           "Privacy and backup": "shield"}
 SIZES = {"Normal size": 1.0, "Larger": 1.15, "Largest": 1.3}
 WRITERS = ("This PC", "My connected AI")
@@ -166,6 +167,7 @@ class SettingsPage(QWidget):
 
         self.build_look(self.columns["Look"])
         self.build_notch(self.columns["Notch"])
+        self.build_hud(self.columns["System HUD"])
         self.build_media(self.columns["Music and calendar"])
         self.build_voice(self.columns["Voice"])
         self.build_keys(self.columns["Shortcuts"])
@@ -237,10 +239,38 @@ class SettingsPage(QWidget):
                                  "Over a window, the notch still waits for a click.")
         self.over = self.switch(column, "Show messages over windows", True,
                                 "The notch comes out for two seconds. Your clicks still reach the window.")
-        self.battery = self.switch(column, "Tell me about the battery", True,
-                                   "When the charger is plugged in or out, and at 20% and 10%.")
-        self.bluetooth = self.switch(column, "Tell me when Bluetooth devices connect", True)
         self.todo = self.switch(column, "Show the to-do list on the desktop", True)
+
+    def build_hud(self, column):
+        """What the closed notch says about Windows: volume, brightness, power and the like."""
+        self.hud = self.switch(column, "Show volume, brightness and other changes in the notch", True,
+                               "Off leaves only what Windows shows itself.")
+        self.hud_kinds = {}
+        rows = ((("sound", "Sound", "Volume, mute, microphone mute and the device that plays"),
+                 ("screen", "Brightness", "Of the built-in screen"),
+                 ("keys", "Lock keys", "Caps Lock, Num Lock and Scroll Lock")),
+                (("power", "Battery", "Charger, battery saver, and a warning at 20% and 10%"),
+                 ("bluetooth", "Bluetooth", "Devices that connect or leave"),
+                 ("progress", "Progress", "Recording, conversions, downloads and phone transfers")))
+        for row in rows:
+            boxes = []
+            for kind, text, tip in row:
+                box = self.hud_kinds[kind] = Switch(text)
+                box.setChecked(True)
+                box.setToolTip(tip)
+                boxes.append(box)
+            self.line(column, *boxes, None)
+        self.battery, self.bluetooth = self.hud_kinds["power"], self.hud_kinds["bluetooth"]
+        self.hud_hold = Choice()
+        self.hud_hold.addItems(list(HOLDS))
+        self.hud_hold.setCurrentIndex(1)
+        self.hud_hold.setAccessibleName("How long a change stays")
+        self.hud_full = Switch("Not over full screen apps")
+        self.hud_full.setChecked(True)
+        self.hud_full.setToolTip("Matters when \u201cHide notch in full screen\u201d is off.")
+        self.line(column, self.hud_hold, self.hud_full, None)
+        self.hint(column, "Windows still shows its own volume and brightness popup; Pacecrest does not change it. "
+                          "Animation follows Reduce motion under Look.")
 
     def build_media(self, column):
         self.head(column, "Music")

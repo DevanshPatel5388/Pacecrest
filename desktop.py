@@ -88,7 +88,8 @@ class Desktop:
             for key, box in [('theme', form.themes), ('look', form.mode), ('size', form.scale), ('position', self.anchor), ('screen', self.display),
                              ('translate', panel.translate.language),
                              ('voice', form.writer), ('tongue', form.tongue),
-                             ('expiry', form.expiry), ('undo', form.undo_for)]:
+                             ('expiry', form.expiry), ('undo', form.undo_for),
+                             ('hudhold', form.hud_hold)]:
                 index = box.findText(self.settings.value(key, ''))
                 if index >= 0:
                     box.setCurrentIndex(index)
@@ -100,7 +101,10 @@ class Desktop:
                              ('tint', form.tint), ('contrast', form.strong), ('battery', form.battery),
                              ('bluetooth', form.bluetooth), ('updates', form.updates), ('over', form.over),
                              ('remind', form.remind), ('capture', form.always), ('speaksend', form.speak_send),
-                             ('protect', form.protect), ('hello', form.hello)]:
+                             ('protect', form.protect), ('hello', form.hello),
+                             ('hud', form.hud), ('hudsound', form.hud_kinds['sound']),
+                             ('hudscreen', form.hud_kinds['screen']), ('hudkeys', form.hud_kinds['keys']),
+                             ('hudprogress', form.hud_kinds['progress']), ('hudfull', form.hud_full)]:
                 box.setChecked(self.settings.value(key, box.isChecked(), type=bool))
                 box.toggled.connect(lambda value, k=key: self.settings.setValue(k, value))
             form.hello_chosen = self.settings.contains('hello')

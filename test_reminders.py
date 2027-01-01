@@ -118,6 +118,8 @@ class RemindersTest(unittest.TestCase):
         tuck.tick(11)
         self.assertFalse(notch.tucked)
         tuck.tick(13)
+        self.assertFalse(notch.tucked)      # A warning stays longer than ordinary news.
+        tuck.tick(15)
         self.assertEqual((notch.tucked, notch.ghost), (True, False))
         pacecrest.options.over.setChecked(False)
         pacecrest.tell("Battery low", "low", 1)
@@ -125,7 +127,7 @@ class RemindersTest(unittest.TestCase):
         pacecrest.options.over.setChecked(True)
         pacecrest.tell("Battery low", "low", 1)
         tuck.covered = lambda: False
-        tuck.tick(14)           # The window went away while the message was there.
+        tuck.tick(16)           # The window went away while the message was there.
         self.assertEqual((notch.tucked, notch.ghost), (False, False))
         clock.settle()
         notch.close()

@@ -7,10 +7,10 @@ from PySide6.QtWidgets import QAbstractButton, QApplication, QWidget
 from shiboken6 import isValid
 
 import windows
-from services import volume
+from services import hud, volume
 from services.lastplayed import search_link, use_spotify
 from ui.elements import Crossfade
-from ui.ink import LEAF
+from ui.ink import LEAF, PAPER
 from ui.material import Glass
 from ui.pages import picture
 from ui.physics import FADE, SHAPE, Value, clock, rubber
@@ -88,10 +88,8 @@ class Notch(QWidget):
         self.ghost = False             # shown for a message, with clicks going through
         self.talk_over = True          # messages may come out over a window
         self.tuck = Tuck(self)
-        self.quiet = QTimer(self)      # ends a short message
-        self.quiet.setSingleShot(True)
-        self.quiet.setInterval(2000)
-        self.quiet.timeout.connect(lambda: self.say(""))
+        self.hud = hud.Hud(self)       # which message shows, and for how long
+        self.hud.show.connect(self.present)
         self.loud = None               # the volume seen last
         self.ear = QTimer(self)
         self.ear.setInterval(300)
@@ -271,8 +269,8 @@ class Notch(QWidget):
             windows.accept_focus(int(self.winId()), True)
         self.see()
         old = self.contents()
+        self.hud.clear()
         self.face.say("")
-        self.quiet.stop()
         self.is_open = True
         self.set_tucked(False)
         self.setToolTip("")
@@ -297,6 +295,7 @@ class Notch(QWidget):
         self.armed = not self.shape_rect().translated(self.pos().toPointF()).contains(self.cursor().pos().toPointF())
         self.follow_scenery()
         self.panel.rested()
+        self.write(self.hud.current or self.hud.ongoing)
         self.reshape()
         self.show_track_tip()
         self.swap(old, self.shown_face())
@@ -347,6 +346,8 @@ class Notch(QWidget):
         self.ghost = through
         old = self.contents()
         self.tucked = on
+        if not on and not self.is_open and not self.hud.current:
+            self.write(self.hud.ongoing)
         if QApplication.platformName() == "windows":
             windows.pass_clicks(int(self.winId()), on or through)
         if not self.is_open:
@@ -395,28 +396,45 @@ class Notch(QWidget):
         self.follow_face(before)
 
     def say(self, text, level=None, mark=None, loud=False):
-        """Show a short message on the closed notch for two seconds.
+        """Show a short message of Pacecrest on the closed notch. Empty text ends every message.
 
-        @param level draws a volume bar. @param mark icon name and colour, a check mark if left out.
+        @param level draws a bar. @param mark icon name and colour, a check mark if left out.
         @param loud also show it when a window has tucked the notch away.
         """
-        if text and self.tucked and loud and self.talk_over:
-            self.tuck.call(2.4)
-        if text and (self.is_open or self.tucked):
+        if not text:
+            self.hud.clear()
+            self.present(self.hud.ongoing)
             return
+        symbol, color = mark or ("check", "")
+        rank = hud.ADJUST if level is not None else hud.ROUTINE
+        self.hud.post(hud.Note("message", text, symbol, level, rank, color, loud))
+
+    def present(self, note):
+        """Show what the Hud chose, or end the last message. None ends it."""
+        if note and note.kind != "message" and self.hud.full():
+            note = None
+        if note and note.loud and self.tucked and self.talk_over:
+            self.tuck.call(self.hud.duration(note) / 1000 + .4)
         before = self.face.shape()
-        self.face.say(text, level, mark)
-        self.quiet.start() if text else self.quiet.stop()
+        self.write(None if self.is_open or self.tucked else note)
         self.follow_face(before)
 
+    def write(self, note):
+        """Put a note on the closed face, without changing the shape yet."""
+        if not note:
+            self.face.say("")
+            return
+        color = note.color or (LEAF if note.mark == "check" else PAPER)
+        self.face.say(note.text, note.level, (note.mark, color), note.kind != "message", note.label)
+
     def listen(self):
-        """Show the volume when anything changed it."""
+        """Show the volume when anything changed it. Only for a PC where Windows cannot tell by itself."""
         if self.is_open or self.tucked or not self.isVisible():
             self.loud = None
             return
         now = volume.level()
         if now is not None and self.loud is not None and abs(now - self.loud) > .004:
-            self.say(f"Volume {round(now * 100)}%", now)
+            self.hud.post(hud.volume(now, False))
         self.loud = now
 
     def show_line(self, text):
@@ -454,7 +472,7 @@ class Notch(QWidget):
     def closeEvent(self, event):
         """Nothing here moves any more, so the clock can let go of it."""
         super().closeEvent(event)
-        for timer in (self.quiet, self.resting, self.watch, self.ear, self.scenery):
+        for timer in (self.hud.timer, self.resting, self.watch, self.ear, self.scenery):
             timer.stop()
         for value in (self.w, self.h, self.x_, self.radius, self.amount):
             clock.active.pop(id(value), None)

@@ -355,7 +355,7 @@ class TaskCard(Card):
             p.drawArc(ring, 90 * 16, -int(share * 360 * 16))
         self.words(p, ring, f"{int(share * 100)}%", 13, WHITE, QFont.DemiBold, Qt.AlignHCenter)
         done, plan = self.todo.progress()
-        count = f"{sum(bool(e.done) for e in rows)} of {len(rows)} done" if rows else "Nothing planned"
+        count = f"{sum(bool(e.done) for e in rows)} of {len(rows)} done" if rows else "No tasks"
         wide = self.width() - 108
         self.words(p, QRectF(94, 46, wide, 18), count, 14, WHITE, QFont.DemiBold)
         if rows:

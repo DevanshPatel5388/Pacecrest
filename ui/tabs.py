@@ -12,12 +12,12 @@ from ui.ink import PAPER, veil
 ICONS = {"Home": "home", "Today": "sun", "Ask": "ask", "Clipboard": "clipboard", "Shelf": "shelf",
          "Snippets": "lines", "Projects": "folder", "Reports": "chart", "Documents": "file",
          "Notes": "pencil", "Phone": "phone", "More": "down"}
-MORE = {"Notes": ("Write it down before you forget", "#8a6a10"),
-        "Phone": ("Send files to and from your phone", "#2c6e9e"),
-        "Documents": ("Convert, scan, edit and shrink files", "#1d5fb0"),
+MORE = {"Notes": ("Quick thoughts", "#8a6a10"),
+        "Phone": ("Share files both ways", "#2c6e9e"),
+        "Documents": ("Convert, scan, edit", "#1d5fb0"),
         "Snippets": ("Texts you type often", "#6a43a8"),
         "Projects": ("Clips, notes and files by topic", "#a85a18"),
-        "Reports": ("Your week and month at a glance", "#23774a")}
+        "Reports": ("Your week and month", "#23774a")}
 GLYPH = 15
 DRAG = 8            # pixels before a press on a tab becomes a drag
 

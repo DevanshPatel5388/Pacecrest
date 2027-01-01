@@ -38,7 +38,10 @@ CHUNK = 256 * 1024
 LARGE = 8 * 1024 * 1024    # bytes from which a transfer shows its progress
 VIRTUAL = re.compile(r"virtual|vethernet|vmware|hyper-v|wsl|docker|tailscale|zerotier|vpn|wireguard|tap|tun|bluetooth", re.I)
 RISKY = {".exe", ".msi", ".bat", ".cmd", ".com", ".scr", ".ps1", ".vbs", ".js", ".jar", ".lnk", ".reg", ".hta", ".url", ".appx",
-         ".msix", ".iso", ".docm", ".xlsm"}
+         ".msix", ".iso", ".docm", ".xlsm", ".msc", ".msp", ".wsf", ".wsh", ".pif", ".cpl", ".chm", ".vbe", ".jse",
+         ".py", ".pyw", ".psm1", ".appinstaller", ".appxbundle", ".msixbundle", ".diagcab", ".scf", ".inf", ".xll",
+         ".img", ".vhd", ".vhdx", ".application", ".gadget", ".library-ms", ".search-ms", ".settingcontent-ms",
+         ".dotm", ".xltm", ".xlam", ".pptm", ".ppam"}
 NAMES = {"CON", "PRN", "AUX", "NUL", *(f"{port}{n}" for port in ("COM", "LPT") for n in range(1, 10))}
 PAGE = Path(__file__).resolve().parent.parent / "assets" / "phone.html"
 

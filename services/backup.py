@@ -105,27 +105,45 @@ def prepare(content, folder, protect):
 def finish(folder, protect, settings):
     """Bring back a prepared backup. Call before anything reads its file.
 
-    What was here before is moved to a folder beside it, so nothing is lost.
-    @return True when a backup was brought back.
+    What was here before is moved to a folder beside it. The folder of an earlier restore keeps
+    its date in the name, so nothing is lost. A restore that fails puts everything back.
+    @return True when a backup was brought back, False when it failed, None when none waited.
     """
     waiting = folder / WAITING
     if not waiting.is_file():
-        return False
+        return None
+    old, moved, written = folder / BEFORE, [], []
     try:
         content = json.loads(protect(waiting.read_bytes(), True))
         parts = {name: protect(base64.b64decode(text)) for name, text in content["files"].items() if name in FILES}
-        old = folder / BEFORE
+        if old.is_dir() and any(old.iterdir()):
+            stamp, n = f"{BEFORE}-{datetime.now():%Y%m%d-%H%M%S}", 1
+            aside = folder / stamp
+            while aside.exists():
+                n += 1
+                aside = folder / f"{stamp}-{n}"
+            old.rename(aside)
         old.mkdir(exist_ok=True)
         for name in FILES:
             if (folder / name).is_file():
                 (folder / name).replace(old / name)
+                moved.append(name)
         for name, raw in parts.items():
             write(folder / name, raw)
+            written.append(name)
         for key, value in content["settings"].items():
             settings.setValue(key, value)
         settings.sync()
         done = True
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         done = False
+        for name in written:
+            if name not in moved:
+                (folder / name).unlink(missing_ok=True)
+        for name in moved:
+            try:
+                (old / name).replace(folder / name)
+            except OSError:
+                pass                # It stays in the folder of the old data.
     waiting.unlink(missing_ok=True)
     return done

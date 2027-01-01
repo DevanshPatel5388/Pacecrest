@@ -201,13 +201,21 @@ class Projects(QWidget):
     def save(self):
         path, _ = QFileDialog.getSaveFileName(self, "Save for this Windows account", "Project.pacecrest", "Pacecrest (*.pacecrest)")
         if path:
-            save_project(path, self.combo.currentText(), self.items)
+            try:
+                save_project(path, self.combo.currentText(), self.items)
+            except (OSError, ValueError, TypeError):
+                self.panel.status.setText("The project could not be saved")
+                return
             self.panel.status.setText("Saved protected project")
 
     def open_saved(self):
         path, _ = QFileDialog.getOpenFileName(self, "Open project", "", "Pacecrest (*.pacecrest *.vela)")
         if path:
-            title, clips = load_project(Path(path))
+            try:
+                title, clips = load_project(Path(path))
+            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError):
+                self.panel.status.setText("This project cannot be opened. It may be damaged or from another account.")
+                return
             self.create(title, [])
             self.add(clips)
 
@@ -217,7 +225,11 @@ class Projects(QWidget):
             folder = Path(path) / "Pacecrest research"
             while folder.exists():
                 folder = folder.with_name(folder.name + " +")
-            export_notes(folder, self.combo.currentText(), self.items)
+            try:
+                export_notes(folder, self.combo.currentText(), self.items)
+            except (OSError, ValueError):
+                self.panel.status.setText("The notes could not be exported")
+                return
             # What the person typed or saved is written as it is, but a password in it is worth a word.
             secret = any(map(self.panel.guard.holds_secret, self.items))
             self.panel.status.setText("Exported " + folder.name + (

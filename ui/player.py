@@ -415,13 +415,13 @@ class HomePlayer(MediaView):
     """The player on the Home page, with a position slider."""
 
     def __init__(self):
-        super().__init__(118, 18, 182, (16, 12), (17, 21))
+        super().__init__(118, 18, 130, (16, 12), (17, 21))
 
     def arrange(self):
         self.seek = Slider("Position")
         self.seek.moved.connect(self.jump)
-        self.gone = words(10, QUIET, 60)
-        self.left = words(10, QUIET, 60)
+        self.gone = words(10, QUIET, 44)
+        self.left = words(10, QUIET, 44)
         self.left.setAlignment(Qt.AlignRight)
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
@@ -430,20 +430,16 @@ class HomePlayer(MediaView):
         side = QVBoxLayout()
         side.setSpacing(0)
         side.addStretch()
-        top = QHBoxLayout()
-        top.setSpacing(4)
-        names = QVBoxLayout()
-        names.setSpacing(0)
         for item in (self.title, self.artist):
-            names.addWidget(item)
-        top.addLayout(names)
-        self.words = IconButton("lyrics", "Show the lyrics", 28, 17)
-        top.addWidget(self.words)
-        side.addLayout(top)
+            side.addWidget(item)
         side.addSpacing(7)
         side.addWidget(self.seek)
         times = QHBoxLayout()
         times.addWidget(self.gone)
+        times.addStretch()
+        # Below the slider, where it covers no part of a title.
+        self.words = IconButton("lyrics", "Show the lyrics", 28, 17)
+        times.addWidget(self.words)
         times.addStretch()
         times.addWidget(self.left)
         side.addLayout(times)

@@ -20,6 +20,7 @@ class Chats:
         self.path, self.protect = path, protect
         self.kept = []
         self.current = self.new()
+        self.lost = False           # True when the saved chats could not be read
         if path and path.exists():
             try:
                 data = json.loads(protect(path.read_bytes(), True))
@@ -32,7 +33,11 @@ class Chats:
                                               here=bool(chat.get("here")), talk=talk))
                 self.current = next((c for c in self.kept if c["id"] == data.get("open")), self.current)
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
-                self.kept = []
+                self.kept, self.lost = [], True
+                try:                # Keep the unreadable file instead of writing over it.
+                    path.replace(path.with_suffix(f".unreadable-{int(time.time())}"))
+                except OSError:
+                    self.path = None
 
     @staticmethod
     def message(m, here):

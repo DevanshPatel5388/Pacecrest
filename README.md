@@ -350,7 +350,7 @@ More detail: [Projects and actions](PROJECTS.md).
 - Without the password nobody can open the file, not even you.
 - Your AI key and saved projects are not in it. Enter the key again on the new PC, and export projects to move them.
 - Files on the Shelf are links, so copy the files themselves too.
-- Restoring replaces what is there. Pacecrest first moves the old data to `before-restore` in its data folder.
+- Restoring replaces what is there. Pacecrest first moves the old data to `before-restore` in its data folder. The folder of an earlier restore is kept with its date in the name.
 
 ## Shortcuts
 

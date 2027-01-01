@@ -63,6 +63,9 @@ class Paper(QTextBrowser):
         self.setFrameShape(QTextBrowser.NoFrame)
         self.setStyleSheet("background:transparent;border:0;font-size:14px;")
         self.anchorClicked.connect(self.follow)
+        # The words of a link can differ from where it leads, so the address is shown on pointing at it.
+        self.highlighted.connect(lambda url: self.setToolTip(
+            url.toDisplayString() if url.scheme() in ("http", "https") else ""))
         self.setAccessibleName("Conversation")
         self.bubbles = []
 

@@ -23,7 +23,7 @@ Pacecrest has no account, no ads and no tracking.
 
 ## Deleting your data
 
-Your data is on your computer, not on our servers. Uninstall Pacecrest, or delete items inside the app.
+Your data is on your computer, not on our servers. Delete items inside the app. When you uninstall the installed version, it asks whether to delete your data, and keeps it unless you choose Yes.
 
 ## Contact
 

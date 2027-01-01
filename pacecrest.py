@@ -186,6 +186,7 @@ class Pacecrest(QWidget):
         QApplication.instance().aboutToQuit.connect(self.engine.stop)
         self.assistant.failed.connect(self.status.setText)
         chats = Chats(folder / "chats.dat" if self.windows else None, protect)
+        QTimer.singleShot(1500, lambda: self.warn_lost(chats.lost, self.places.lost))
         self.ask, self.translate = AskPage(self.assistant, chats), TranslatePage(self.assistant)
         for page, name in ((self.ask, "Ask"), (self.translate, "Translate")):
             self.tabs.addTab(page, name)
@@ -782,6 +783,16 @@ class Pacecrest(QWidget):
         self.status.setText("Note deleted")
         self.offer_undo(back, "Undo delete")
 
+    def warn_lost(self, chats, cities):
+        """Say once what could not be brought back at this start."""
+        lost = [name for name, gone in (("chats", chats), ("cities", cities)) if gone]
+        settings = self.desktop.settings        # None where nothing is saved.
+        if settings and settings.value("restore_failed"):
+            settings.remove("restore_failed")
+            self.tell("The backup could not be restored. Your data is unchanged.", "message", 2)
+        elif lost:
+            self.tell(f"Saved {' and '.join(lost)} could not be read. The file was kept.", "message", 2)
+
     def tell(self, text, mark, level):
         """Something about the battery or a Bluetooth device. @param level 0 is news, 2 is urgent."""
         if self.is_open:
@@ -1372,9 +1383,12 @@ class Pacecrest(QWidget):
 
     def scrub_replaced_pins(self):
         """The copy that a restored backup set aside can hold a secret of an older version too."""
-        path = self.folder / backup.BEFORE / self.pinned_file.name
-        if not self.guard.on or not path.is_file():
+        if not self.guard.on:
             return
+        for path in self.folder.glob(backup.BEFORE + "*/" + self.pinned_file.name):
+            self.scrub_pins_in(path)
+
+    def scrub_pins_in(self, path):
         try:
             rows = json.loads(protect(path.read_bytes(), True))
             safe = [row for row in rows if row[0] != "text" or classify(row[1]) != SENSITIVE]
@@ -1580,7 +1594,7 @@ class Pacecrest(QWidget):
         self.refresh()
         if self.pinned_file:
             for path in (self.pinned_file, self.pinned_file.with_suffix(".unreadable"),
-                         self.folder / backup.BEFORE / self.pinned_file.name):
+                         *self.folder.glob(backup.BEFORE + "*/" + self.pinned_file.name)):
                 try:
                     path.unlink(missing_ok=True)
                 except OSError:
@@ -1632,7 +1646,8 @@ def begin():
     """What must happen before Qt starts: bring back a backup and choose the size."""
     settings = QSettings("Pacecrest", "Desktop")
     if sys.platform == "win32":
-        backup.finish(data_folder(), protect, settings)
+        if backup.finish(data_folder(), protect, settings) is False:
+            settings.setValue("restore_failed", True)
     size = SIZES.get(settings.value("size", ""), 1.0)
     if size == 1.0:
         os.environ.pop("QT_SCALE_FACTOR", None)

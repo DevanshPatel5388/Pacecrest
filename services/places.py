@@ -88,6 +88,7 @@ class Places(QObject):
         self.asked = {}             # key(city): when it was asked for last
         self.warm = QLocale.system().measurementSystem() == QLocale.ImperialUSSystem    # Fahrenheit
         self.reported.connect(self.take)
+        self.lost = False           # True when the saved cities could not be read
         if path and path.exists():
             try:
                 data = json.loads(protect(path.read_bytes(), True))
@@ -101,7 +102,11 @@ class Places(QObject):
                 self.at = max(0, min(int(data.get("at", 0)), len(self.homes) - 1))
                 self.warm = bool(data.get("warm", self.warm))
             except (OSError, ValueError, TypeError, KeyError):
-                self.homes, self.clocks, self.at = [], [], 0
+                self.homes, self.clocks, self.at, self.lost = [], [], 0, True
+                try:                # Keep the unreadable file instead of writing over it.
+                    path.replace(path.with_suffix(f".unreadable-{int(time.time())}"))
+                except OSError:
+                    self.path = None
 
     @property
     def home(self):

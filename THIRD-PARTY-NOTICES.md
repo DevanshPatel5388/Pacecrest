@@ -39,7 +39,7 @@ The speech model is not part of Pacecrest. When you choose to download it, it co
 | x-wr-timezone | LGPL-3.0-or-later | https://pypi.org/project/x-wr-timezone/ |
 | icalendar | BSD-2-Clause | https://pypi.org/project/icalendar/7.3.3/ |
 | python-dateutil | BSD-3-Clause | https://pypi.org/project/python-dateutil/ |
-| pypdf | BSD-3-Clause | https://pypi.org/project/pypdf/6.21.4/ |
+| pypdf | BSD-3-Clause | https://pypi.org/project/pypdf/7.2.0/ |
 | segno | BSD-3-Clause | https://pypi.org/project/segno/1.6.6/ |
 | zxing-cpp (reads QR codes) | Apache-2.0 | https://pypi.org/project/zxing-cpp/3.2.3/ |
 | zint, compiled into zxing-cpp | BSD-3-Clause, text in `licenses/zint-BSD-3.txt` | https://github.com/zint/zint |

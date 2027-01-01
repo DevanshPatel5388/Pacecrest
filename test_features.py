@@ -56,6 +56,7 @@ class Features(unittest.TestCase):
     def test_pins(self):
         from history import Clip
         v = self.v
+        v.options.hello.setChecked(False)          # On Windows it is asked first, and answers later.
         item = Clip("demo", "demo", 4)
         v.history.add(item)
         v.history.toggle(item)

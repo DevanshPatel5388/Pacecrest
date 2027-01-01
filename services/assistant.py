@@ -2,8 +2,9 @@
 
 Every service here understands the same chat format. Nothing is sent before the person
 connects one, and then only what they ask, translate or choose to send. When the first
-service is overloaded or out of free use, the next one in the list answers. Keys are stored
-encrypted for this Windows user. Conversations stay in memory.
+service the person chose answers. Only when they turned automatic fallback on may another one step
+in, and never one that costs money or, for a question meant for this PC, one that is online.
+Keys are stored encrypted for this Windows user.
 """
 import base64
 import json
@@ -96,9 +97,17 @@ PER_MODEL = ("gemini", "groq")              # each model has a limit of its own
 FREE = (*PER_MODEL, "openrouter", "mistral", "cerebras")   # changing the model here costs nothing
 
 
+def paid(link, model):
+    """@return whether a question to this model may cost money, so that it never steps in by itself."""
+    if link.kind == "openrouter":
+        return not model.endswith((":free", "/free"))
+    return link.kind not in FREE and link.kind not in ("qwen", "ollama", "lmstudio")
+
+
 @dataclass
 class Link:
-    """One connected service. The first in the list is asked first."""
+    """One connected service. model is the one the person likes best there, and their order is
+    the order in which they step in for each other."""
     kind: str
     key: str
     model: str
@@ -182,6 +191,9 @@ def explain(service, error):
         daily = "perday" in reply or "per day" in reply or "insufficient_quota" in reply or "credits" in reply
         seconds = MOST_REST if daily else int(wait) if wait.isdigit() else int(told[1]) + 1 if told else REST
         return Trouble(f"{service.name} says your limit is reached", "limit", min(MOST_REST, seconds))
+    if error.code in (400, 413) and "context" in reply and re.search(r"length|size|exceed|too long|window", reply):
+        return Trouble(f"This conversation is too long for this model of {service.name}. Start a new chat, or "
+                       "choose another model.", "long")
     if error.code == 404:
         return Trouble(f"{service.name} no longer has this model", "model")
     if error.code >= 500:
@@ -313,6 +325,7 @@ class Assistant(QObject):
     part = Signal(int, str)             # request, more text
     answered = Signal(int, str)         # request, why another AI than the first one answers
     ended = Signal(int, str)            # request, trouble or ""
+    by = Signal(int, object)            # request, who answers: kind, name, model, here
     failed = Signal(str)
     tested = Signal(object, str, bool)  # id of a link, how it went, whether it is good
     renewed = Signal(object, object)    # id of a link, its models of today
@@ -323,7 +336,13 @@ class Assistant(QObject):
         self.engine = engine            # Runs Qwen on this PC, or None.
         self.path, self.protect = path, protect
         self.links = []
-        self.pass_on = True             # Let the next AI answer when one cannot.
+        self.picked = None              # (kind, base, model) chosen to answer. None: the first. False: choose again.
+        self.recent = []                # the last three that were chosen, as picked
+        self.pass_on = False            # Automatic fallback: let another AI answer when the chosen one cannot.
+        self.cloud = False              # Then another online AI may step in too.
+        self.share = False              # Then it also gets the earlier messages.
+        self.state = {}                 # link id: why its last request failed (key, limit or offline)
+        self.asking = {}                # running request: id of the link it was sent to
         self.resting = {}               # (link id, model): time until which it is asked last
         self.checking = False
         self.count = 0
@@ -348,7 +367,12 @@ class Assistant(QObject):
                         link.model = link.model if link.model in link.models else link.models[0]
                     if link.kind in SERVICES and link.model and (link.base or link.kind != "own"):
                         self.links.append(link)
-                self.pass_on = bool(data.get("pass_on", True))
+                if data.get("v", 1) >= 2:       # Older files had fallback on without asking, so it starts off.
+                    self.pass_on = bool(data.get("pass_on"))
+                    self.cloud, self.share = bool(data.get("cloud")), bool(data.get("share"))
+                    picked = data.get("picked")
+                    self.picked = tuple(map(str, picked)) if picked else picked
+                    self.recent = [tuple(map(str, one)) for one in data.get("recent", [])][:3]
                 self.claude = bool(data.get("claude"))
                 self.account = chatgpt.Account(data.get("chatgpt"), self.write)
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
@@ -363,13 +387,32 @@ class Assistant(QObject):
         """@return whether a question can go anywhere."""
         return self.ready or self.claude
 
+    def chosen(self):
+        """@return (link, model) that the person chose, or None when they have to choose."""
+        if self.picked is False or not self.links:
+            return None
+        if self.picked is None:
+            return self.links[0], self.links[0].model
+        link = next((link for link in self.links if link.id == self.picked[:2]), None)
+        if not link:
+            return None
+        return link, self.picked[2] if self.picked[2] in link.models else link.model
+
+    def pin(self):
+        """Hold on to the choice before the list changes, so that it does not move along."""
+        chosen = self.chosen() if self.picked is None else None
+        if chosen:
+            self.picked = (*chosen[0].id, chosen[1])
+
     @property
     def model(self):
-        return self.links[0].model if self.links else ""
+        chosen = self.chosen()
+        return chosen[1] if chosen else ""
 
     @property
     def models(self):
-        return self.links[0].models if self.links else []
+        chosen = self.chosen()
+        return chosen[0].models if chosen else []
 
     @staticmethod
     def open_page(address):
@@ -392,8 +435,9 @@ class Assistant(QObject):
                 self.path.unlink(missing_ok=True)
                 return
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            raw = self.protect(json.dumps(dict(links=[asdict(link) for link in self.links],
-                                               pass_on=self.pass_on, claude=self.claude,
+            raw = self.protect(json.dumps(dict(v=2, links=[asdict(link) for link in self.links],
+                                               pass_on=self.pass_on, cloud=self.cloud, share=self.share,
+                                               picked=self.picked, recent=self.recent, claude=self.claude,
                                                chatgpt=dict(self.account.data))).encode())
             out = QSaveFile(str(self.path))
             if not out.open(QIODevice.WriteOnly) or out.write(raw) != len(raw) or not out.commit():
@@ -501,6 +545,7 @@ class Assistant(QObject):
         found = self.engine.downloaded()
         if name not in found:
             return
+        self.pin()
         at = next((i for i, link in enumerate(self.links) if link.kind == "qwen"), None)
         if at is None:
             self.links.append(Link("qwen", "", name, found))
@@ -512,18 +557,18 @@ class Assistant(QObject):
         """Remove a model from the disk."""
         if not self.engine.delete(name):
             return
+        self.pin()
         for link in [link for link in self.links if link.kind == "qwen"]:
             link.models = self.engine.downloaded()
             if not link.models:
-                self.links.remove(link)
+                self.drop(link)
             elif link.model not in link.models:
                 link.model = link.models[0]
         self.save()
 
-    def starting(self):
-        """@return whether the first AI is Qwen and still has to load."""
-        return bool(self.links) and self.links[0].kind == "qwen" and bool(self.engine) \
-            and not self.engine.running(self.links[0].model)
+    def starting(self, model):
+        """@return whether this Qwen model still has to load."""
+        return bool(self.engine) and model in qwen.MODELS and not self.engine.running(model)
 
     def warm(self):
         """Load Qwen before the question is typed, when it is the one that will be asked."""
@@ -546,6 +591,8 @@ class Assistant(QObject):
         if trouble or not link.model:
             return
         self.wake(link.id)
+        self.state.pop(link.id, None)
+        self.pin()
         at = next((i for i, other in enumerate(self.links) if other.id == link.id), None)
         if at is None:
             self.links.append(link)
@@ -563,37 +610,58 @@ class Assistant(QObject):
             if link.id == key and found != link.models:
                 link.models = list(found)
                 link.model = link.model if link.model in found else found[0]
+                if self.picked and self.picked[:2] == key and self.picked[2] not in found:
+                    self.picked = (*key, link.model)
                 self.save()
 
     def choose(self, model, at=0):
+        """Set the model a person likes best at one service."""
         if at < len(self.links) and model in self.links[at].models and model != self.links[at].model:
+            self.pin()
             self.links[at].model = model
+            if self.picked and self.picked[:2] == self.links[at].id:
+                self.picked = (*self.picked[:2], model)
             self.save()
 
     def use(self, ident, model=""):
-        """Ask this one first from now on, with this model or the one it had."""
+        """Answer with this one from the next question on, with this model or its preferred one."""
         link = next((link for link in self.links if link.id == ident), None)
         if not link:
             return
-        model = model if model in link.models else link.model
-        if link is not self.links[0] or model != link.model:
-            self.links.remove(link)
-            self.links.insert(0, link)
-            link.model = model
+        now = (*link.id, model if model in link.models else link.model)
+        if self.picked != now:
+            self.picked = now
+            self.recent = [now, *(one for one in self.recent if one != now)][:3]
             self.save()
 
     def raise_link(self, at):
-        """Ask this one a place earlier."""
+        """Let this one step in a place earlier."""
         if 0 < at < len(self.links):
+            self.pin()
             self.links[at - 1], self.links[at] = self.links[at], self.links[at - 1]
             self.save()
 
+    def drop(self, link):
+        """Take a link out of the list. A request to it ends, others go on."""
+        self.pin()
+        self.stopped.update(number for number, ident in self.asking.items() if ident == link.id)
+        self.links.remove(link)
+        self.wake(link.id)
+        self.state.pop(link.id, None)
+        self.recent = [one for one in self.recent if one[:2] != link.id]
+        if not self.links:
+            self.picked = None
+        elif self.picked and self.picked[:2] == link.id:
+            # Moving to an AI on this PC sends nothing anywhere. Moving to an online one is for the person to do.
+            stays = next((other for other in self.links
+                          if other.kind == "qwen" or local(other.service.base)), None)
+            self.picked = (*stays.id, stays.model) if stays else False
+
     def remove(self, at):
-        """Forget a key."""
+        """Disconnect one AI and forget its key."""
         if at < len(self.links):
-            self.stopped.update(range(1, self.count + 1))
-            link = self.links.pop(at)
-            self.wake(link.id)
+            link = self.links[at]
+            self.drop(link)
             if link.kind == "chatgpt":
                 self.sign_out()
             self.save()
@@ -619,6 +687,16 @@ class Assistant(QObject):
     def set_pass_on(self, on):
         if on != self.pass_on:
             self.pass_on = on
+            self.save()
+
+    def set_cloud(self, on):
+        if on != self.cloud:
+            self.cloud = on
+            self.save()
+
+    def set_share(self, on):
+        if on != self.share:
+            self.share = on
             self.save()
 
     def rests(self, link):
@@ -649,41 +727,69 @@ class Assistant(QObject):
         threading.Thread(target=run, daemon=True).start()
 
     def plan(self):
-        """@return the (link, model) pairs to ask, in order. Those that rest come last."""
-        chosen = self.links if self.pass_on else self.links[:1]
-        if chosen and chosen[0].kind == "qwen":
-            chosen = chosen[:1]         # What was meant to stay on this PC is not passed on.
-        here = next((link for link in self.links if link.kind == "qwen"), None)
-        if here and not qwen.online():
-            chosen = [here, *[link for link in chosen if link is not here]]
-        links = [replace(link) for link in chosen]
-        pairs = [(link, model) for link in links for model in [link.model, *spares(link)]]
+        """@return the (link, model) pairs to ask, in order. The chosen one comes first. Others follow only
+        with automatic fallback, and of those the ones that rest come last."""
+        chosen = self.chosen()
+        if not chosen:
+            return []
+        link, model = replace(chosen[0]), chosen[1]
+        link.model = model
+        if not self.pass_on:
+            return [(link, model)]
+
+        def stays(other):
+            return other.kind == "qwen" or local(other.service.base) and not other.model.endswith(("-cloud", ":cloud"))
+        kept = stays(link)              # What was meant to stay on this PC never goes online by itself.
+        others = [replace(other) for other in self.links if other.id != link.id
+                  and (stays(other) or not kept and self.cloud and not paid(other, other.model))]
+        pairs = [(link, model), *((link, name) for name in spares(link))]
+        pairs += [(other, name) for other in others for name in [other.model, *spares(other)]]
         now = time.time()
-        return sorted(pairs, key=lambda pair: self.resting.get((pair[0].id, pair[1]), 0) > now)
+        pairs.sort(key=lambda pair: self.resting.get((pair[0].id, pair[1]), 0) > now)
+        if not kept and not qwen.online():
+            pairs.sort(key=lambda pair: pair[0].kind != "qwen")
+        return pairs
 
     def reason(self, link, model, tried):
         """@return why this AI answers, empty when it is the one the person chose."""
-        if not tried and link.kind == "qwen" and self.links and self.links[0].kind != "qwen" and not qwen.online():
+        chosen = self.chosen()
+        if not tried and link.kind == "qwen" and chosen and chosen[0].kind != "qwen" and not qwen.online():
             return f"You are offline. {model} on this PC answers."
         return self.why(link, model, tried)
 
     def ask(self, messages):
-        """Send a conversation. @return the number that part and ended carry."""
+        """Send a conversation to the chosen AI.
+
+        The AI and the model are fixed now: choosing another one meanwhile changes nothing here.
+        @param messages a list, or a function that makes the list for a (link, model).
+        @return the number that part and ended carry.
+        """
         self.count += 1
         number = self.count
-        plan = self.plan()
-        first = (self.links[0].id, self.links[0].model) if self.links else None
+        plan, ready = self.plan(), []
+        first = (plan and self.chosen()[0].id, self.model)
+        for link, model in plan:
+            try:
+                said = messages(link, model) if callable(messages) else messages
+            except Trouble:
+                continue                # It is too long for this one.
+            if link.id != first[0] and not self.share:
+                said = [m for m in said if m["role"] == "system"] + said[-1:]
+            ready.append((link, model, said))
+        if plan:
+            self.asking[number] = first[0]
 
         def run():
-            tried, out, waiting = [], {}, list(plan)      # out: links that are not asked any more
+            tried, out, waiting = [], {}, list(ready)     # out: links that are not asked any more
             while waiting and number not in self.stopped:
-                link, model = waiting.pop(0)
+                link, model, said = waiting.pop(0)
                 if link.id in out:
                     continue
                 for again in (True, False):
                     try:
                         why = "" if (link.id, model) == first else self.reason(link, model, tried)
-                        self.stream(number, link, model, messages, why)
+                        self.stream(number, link, model, said, why)
+                        self.state.pop(link.id, None)
                         self.tell(self.ended, number, "")
                         return
                     except Trouble as error:
@@ -692,6 +798,8 @@ class Assistant(QObject):
                         break
                     time.sleep(AGAIN)
                 tried.append((link, trouble))
+                if trouble.why in ("key", "limit", "offline"):
+                    self.state[link.id] = trouble.why
                 if trouble.why == "broken":     # Half an answer is on the screen: do not start another.
                     break
                 if trouble.why == "limit":
@@ -704,8 +812,8 @@ class Assistant(QObject):
                     try:
                         found = self.models_of(link)
                         self.tell(self.renewed, link.id, found)
-                        if found[0] != model:
-                            waiting.insert(0, (link, found[0]))
+                        if found[0] != model and self.pass_on:
+                            waiting.insert(0, (link, found[0], said))
                     except Exception:
                         out[link.id] = trouble
             self.tell(self.ended, number, "" if number in self.stopped else self.sum_up(tried))
@@ -719,8 +827,12 @@ class Assistant(QObject):
             for text in self.words(link, model, messages):
                 if number in self.stopped or long > LONGEST:
                     break
-                if not long and why:
-                    self.tell(self.answered, number, why)
+                if not long:
+                    stays = link.kind == "qwen" or local(link.service.base) and not model.endswith(("-cloud", ":cloud"))
+                    self.tell(self.by, number, dict(kind=link.kind, name="Qwen" if link.kind == "qwen"
+                                                    else link.service.name, model=model, here=stays))
+                    if why:
+                        self.tell(self.answered, number, why)
                 long += len(text)
                 self.tell(self.part, number, text)
         except Trouble as error:
@@ -747,10 +859,7 @@ class Assistant(QObject):
             return "No AI is connected"
         if len(last) == 1:
             trouble = next(iter(last.values()))
-            text = str(trouble).rstrip(".") + "."
-            if trouble.why in ("busy", "limit", "offline") and len(self.links) == 1:
-                text += " Add another AI under Connections, and it answers when this one cannot."
-            return text
+            return str(trouble).rstrip(".") + "."
         return "None of your AIs could answer. " + " ".join(str(trouble).split(". ")[0].rstrip(".") + "."
                                                              for trouble in last.values())
 

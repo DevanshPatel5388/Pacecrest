@@ -79,6 +79,7 @@ HEIGHTS = {"Clipboard": 324, "Documents": 420, "Shelf": 372, "Snippets": 372, "P
            "More": 334, "Phone": 432, "Settings": 436, "Notes": 372, "Welcome": 404, "Lyrics": 324, "Today": 334,
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
+TALL_ASK = 640      # the Ask page when the person wants more room
 SEARCH_WIDTH = 640
 INSIDE = {"Lyrics": "Home", "Translate": "Ask"}   # pages without a tab, and the tab they belong to
 BARE = ("Search", "Welcome")       # pages without the row of tabs
@@ -178,7 +179,8 @@ class Pacecrest(QWidget):
             page.go.connect(self.open_page)
             page.copy.connect(self.copy_text)
         self.voice = Voice(folder if self.windows else None, self.assistant, self)
-        self.ask.line.insertWidget(1, MicButton(self.voice, "Ask", "Ask with your voice"))
+        self.ask.line.insertWidget(self.ask.line.indexOf(self.ask.act), MicButton(self.voice, "Ask", "Ask with your voice"))
+        self.ask.resized.connect(self.notch.grow)
         self.translate.line.insertWidget(1, MicButton(self.voice, "Translate", "Translate your voice"))
         self.mic = MicButton(self.voice, "Notes", "Speak your note", patient=True)
         self.note_page.line.insertWidget(1, self.mic)
@@ -368,7 +370,7 @@ class Pacecrest(QWidget):
         page.tongue.currentTextChanged.connect(lambda name: setattr(self.voice, "tongue", TONGUES[name]))
         page.get_voice.clicked.connect(self.load_voice)
         page.drop_voice.clicked.connect(self.voice.forget_model)
-        page.connect_ai.clicked.connect(lambda: self.open_page("Ask"))
+        page.connect_ai.clicked.connect(lambda: (self.open_page("Ask"), self.ask.open_panel(self.ask.form)))
         page.mic_access.clicked.connect(lambda: self.browse(QUrl("ms-settings:privacy-microphone")))
         self.voice.loaded.connect(page.show_load)
         for signal in (self.voice.changed, self.assistant.changed):
@@ -504,6 +506,8 @@ class Pacecrest(QWidget):
     def open_height(self):
         if self.tabs.name == "Search":
             return self.finder.tall() + FOOTER + 6
+        if self.tabs.name == "Ask" and self.ask.tall:
+            return TALL_ASK
         return self.home.tall() if self.tabs.name == "Home" else HEIGHTS[self.tabs.name]
 
     def open_width(self):

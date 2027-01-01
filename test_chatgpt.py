@@ -262,13 +262,14 @@ class ChatGPTTest(unittest.TestCase):
         address, fits = claude_link("\u65e5" * 12000)
         self.assertTrue(len(address) < 26000 and 0 < fits < 12000)
         opened = []
-        with patch("ui.ask.has_claude", return_value=True), \
+        with patch("ui.ask.has_claude", return_value=True), patch("ui.connect.has_claude", return_value=True), \
                 patch("ui.ask.QDesktopServices.openUrl", side_effect=lambda url: opened.append(url.toEncoded().data()) or True):
             bot = Assistant()
             page = AskPage(bot)
-            self.assertEqual(page.stack.currentIndex(), 1)
+            self.assertEqual(page.chip.text(), "Connect an AI")
+            page.open_panel(page.form)
             page.form.use_claude()
-            self.assertEqual(page.stack.currentIndex(), 0)
+            self.assertEqual((page.panel, page.chip.text()), (None, "Claude app"))
             page.box.setText("100% sure & #1?")
             page.send()
             self.assertEqual(opened, [b"claude://claude.ai/new?q=100%25%20sure%20%26%20%231%3F"])

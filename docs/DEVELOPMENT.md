@@ -60,7 +60,8 @@ Check by hand: real players, the camera, sleep and lock, several displays, scali
 | `services/places.py`, `ui/today.py` | Weather and world clocks, and the Today page |
 | `services/cities.py`, `ui/cities.py`, `assets/cities.json.gz` | The city search with its list. `tools/make_cities.py` renews the list |
 | `services/voice.py`, `ui/voice.py` | The microphone, and who writes down the words. The build server makes `voice\whisper-cli.exe` from the source of whisper.cpp |
-| `services/assistant.py`, `ui/ask.py` | The AI connections, who takes over from whom, and the Ask and Translate pages. A new service needs one entry in `SERVICES` |
+| `services/assistant.py`, `services/context.py`, `services/names.py` | The AI connections, the chosen AI and model, what of a chat goes to it, and readable model names. A new service needs one entry in `SERVICES`. See [ASK_REDESIGN.md](ASK_REDESIGN.md) |
+| `ui/ask.py`, `ui/connect.py` | The Ask and Translate pages, and the selector, connect and connections panels |
 | `services/phone.py`, `ui/phone.py`, `ui/qr.py`, `assets/phone.html` | The link with a phone: the server, its page on the PC, and the page the phone sees |
 | `services/convert.py`, `convert.ps1`, `ui/documents.py` | Conversion with Office or LibreOffice, and the Documents page |
 | `services/scans.py`, `ocr.ps1` | Searchable scans, pictures to PDF and smaller PDFs |

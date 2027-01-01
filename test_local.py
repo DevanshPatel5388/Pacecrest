@@ -97,12 +97,13 @@ class LocalTest(unittest.TestCase):
         bot = Assistant(engine=self.engine)
         bot.links = [Link("groq", "k" * 20, "llama", ["llama"])]
         bot.use_local("Qwen3.5 2B")
+        bot.pass_on = bot.cloud = True
         with patch.object(local, "online", return_value=False):
             self.assertEqual(bot.plan()[0][0].kind, "qwen")
             self.assertEqual(self.ask(bot), ("Paris", ""))
         with patch.object(local, "online", return_value=True):
             self.assertEqual(bot.plan()[0][0].kind, "groq")
-            bot.raise_link(1)
+            bot.use(("qwen", ""))
             self.assertEqual([link.kind for link, _ in bot.plan()], ["qwen"])
 
     def test_delete_and_download(self):

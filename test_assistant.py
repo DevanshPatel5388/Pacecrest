@@ -128,7 +128,8 @@ class AssistantTest(unittest.TestCase):
         self.assertEqual(Fake.moved, [])
 
     def test_conversation(self):
-        self.assertEqual(AskPage(Assistant()).stack.currentIndex(), 1)     # The form comes first.
+        empty = AskPage(Assistant())
+        self.assertEqual((empty.chip.text(), empty.panel), ("Connect an AI", None))
         page = AskPage(self.connected())
         page.box.setText("Say <b>hello</b>")
         page.send()
@@ -187,6 +188,7 @@ class AssistantTest(unittest.TestCase):
         self.addCleanup(change.stop)
         bot = Assistant()
         bot.links = [Link(kind, KEY, model, [model]) for kind, model in names]
+        bot.pass_on = bot.cloud = True        # Automatic fallback is what most of these are about.
         return bot
 
     def test_the_next_ai_answers(self):
@@ -229,7 +231,6 @@ class AssistantTest(unittest.TestCase):
         self.assertIn("None of your AIs", trouble)
         self.assertIn("OpenAI is overloaded", trouble)
         self.assertIn("Groq says your limit", trouble)
-        self.assertIn("Add another AI", self.ask(self.several(("openai", "down")))[2])
 
     def test_half_an_answer_is_not_started_again(self):
         bot = self.several(("openai", "good"), ("groq", "good"))
@@ -263,16 +264,15 @@ class AssistantTest(unittest.TestCase):
             bot.choose("gemini-3.9-flash")
             again = Assistant(path, turn)
             self.assertEqual([link.kind for link in again.links], ["own", "gemini"])
-            self.assertEqual(again.model, "gemini-3.9-flash")
+            self.assertEqual(again.links[0].model, "gemini-3.9-flash")
+            self.assertEqual((again.chosen()[0].kind, again.model), ("gemini", "m"))     # The order is not the choice.
             again.connect_to("own", KEY, self.base + "/v1")      # The same service again: a new key, not a new row.
             self.assertTrue(until(lambda: not again.checking))
-            self.assertEqual((len(again.links), again.model), (2, "gemini-3.9-flash"))
-            form = AskPage(again).form
-            form.show()
-            form.try_all()
-            self.assertTrue(until(lambda: form.test.isEnabled()))
-            self.assertEqual(form.heard_of[again.links[0].id], ("Works", True))
-            form.hide()
+            self.assertEqual((len(again.links), again.links[0].model), (2, "gemini-3.9-flash"))
+            manage = AskPage(again).manage
+            manage.try_all()
+            self.assertTrue(until(lambda: manage.test.isEnabled()))
+            self.assertEqual(manage.heard_of[again.links[0].id], ("Works", True))
             again.remove(0)
             again.remove(0)
             self.assertFalse(again.ready or path.exists())

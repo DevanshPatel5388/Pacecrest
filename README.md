@@ -155,19 +155,22 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 
 ### Ask an AI
 
-<img src="docs/ask.png" alt="The Ask page with a short conversation and buttons to summarize or fix copied text" width="860">
+<img src="docs/ask.png" alt="The Ask page with a conversation answered by two different AIs, and the box to type in with the model beside it" width="860">
 
-- Ask a question, typed or spoken, and watch the answer appear. The search can send a question too.
-- Copy text anywhere, then choose **Summarize**, **Fix writing**, **Draft a reply** or **Explain**.
-- **Use your ChatGPT plan, without a key:** with ChatGPT Plus or Pro, choose **Connections**, then **Continue with ChatGPT**, and sign in on OpenAI's page. Questions count toward your plan. **Manage usage** shows how much Pacecrest used and lets you set a limit.
-- **Open in Claude, without a key:** with the Claude app on your PC, this button opens your question there. Press <kbd>Enter</kbd> in Claude, and the answer appears in Claude. A free account is enough. Very long text is shortened to fit.
+- Ask a question, typed or spoken, and watch the answer appear. The search can send a question too. <kbd>Enter</kbd> sends, <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line, and **Stop** ends an answer.
+- **One chat, any AI:** choose the AI and the model beside the box, also in the middle of a chat. Under each answer is who gave it, with **Copy**, **Copy code** and **Retry**.
+- **Your chat stays yours:** when a chat has messages from an AI on your PC and you switch to an online one, Pacecrest asks first. Choose **Include conversation context**, **Send only the new message** or **Cancel**.
+- **Copied text:** press the clipboard button in the box, then **Summarize**, **Fix writing**, **Draft a reply** or **Explain**, or ask your own question about it. Nothing is taken from the clipboard before that.
+- **Connect without leaving the chat:** the selector has **Connect another AI**. What you typed stays.
+- **Use your ChatGPT plan, without a key:** with ChatGPT Plus or Pro, connect **ChatGPT** and sign in on OpenAI's page. Questions count toward your plan. **Manage usage** shows how much Pacecrest used and lets you set a limit.
+- **Open in Claude, without a key:** with the Claude app on your PC, your question opens there. Press <kbd>Enter</kbd> in Claude, and the answer appears in Claude. A free account is enough. Very long text is shortened to fit.
 - **Many AIs, your choice:** Google Gemini, Groq, OpenRouter, Mistral, Cerebras, OpenAI, Claude, DeepSeek, xAI Grok, any other service that speaks the OpenAI chat format, or Ollama and LM Studio on your own PC. The first five can be used for free, within daily limits. These online services need your own key.
-- **It keeps going:** add several AIs and put them in order. When one is overloaded, has reached its limit or refuses its key, the next one answers, and a line tells you which. You can turn this off.
+- **Automatic fallback, if you want it:** it is off until you turn it on under **⋯ > Connections**. Then another AI answers when the chosen one cannot, and a line tells you which. Another online AI and the earlier messages each need their own switch. Paid services never step in, and a question for an AI on your PC never goes online.
 - **Test all** shows which of your keys work now.
 
-<img src="docs/connections.png" alt="The Connections page with three AIs in order on the left and the form that adds one on the right" width="860">
+<img src="docs/connections.png" alt="The Connections panel with three connected AIs, their preferred models and the switch for automatic fallback" width="860">
 
-- **Qwen on your PC, free and offline:** choose **Connections**, then **Qwen on this PC**, pick a model and press **Download**. Pacecrest suggests one for your memory. The download happens once. After that it answers without the internet, for example on a flight.
+- **Qwen on your PC, free and offline:** choose **Connect another AI**, then **Qwen on this PC**, pick a model and press **Download**. Pacecrest suggests one for your memory. The download happens once. After that it answers without the internet, for example on a flight.
 
   | Model | Download | Memory of the PC | Good for |
   | --- | --- | --- | --- |
@@ -176,9 +179,8 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
   | Qwen3.5 4B | 2.7 GB | 8 GB or more | Everyday writing and translation |
   | Qwen3.5 9B | 5.7 GB | 16 GB or more | Better answers, help with code |
 
-  Without a connection, a downloaded model takes over by itself and a line tells you. The first question takes longer while the model loads. It is closed after 3 minutes without a question to free the memory. A small model knows less than the online AIs and can be wrong more often. It cannot look anything up.
-- **Chat history:** **New chat** keeps the old one. **History** opens, or deletes, your last 100 chats. They are saved encrypted on this PC only.
-- **Switch inside the chat:** pick the AI and its model above the conversation. If a chat was only with Qwen and you switch to an online AI, Pacecrest asks before sending it.
+  Without a connection, choose Qwen beside the box, or turn on automatic fallback and it steps in by itself. The first question takes longer while the model loads. It is closed after 3 minutes without a question to free the memory. A small model knows less than the online AIs and can be wrong more often. It cannot look anything up.
+- **Chat history:** **+** starts a new chat and keeps the old one. **⋯ > Chat history** opens, or deletes, your last 100 chats. They are saved encrypted on this PC only.
 - AI can be wrong. It cannot see your screen or change anything on your PC.
 
 ### Translate
@@ -370,8 +372,8 @@ Pacecrest has no account, no ads and no tracking.
 - **Lyrics** are off until you turn them on. Then the title and artist of what you play, videos under 15 minutes included, go to lrclib.net.
 - **Weather** sends the coordinates of the cities you add to it to open-meteo.com. The world clock sends nothing. The name you type is sent there only when you choose **Search online**. Pacecrest does not read your location.
 - **Voice:** the microphone is on only between your click and the next one, or until you close the notch. With **This PC**, your voice never leaves your computer. With **My connected AI**, the recording goes to that service under its own terms. Pacecrest keeps no recording.
-- **Ask and Translate** do nothing until you connect a service. Then what you ask or translate, and the earlier messages of that chat, go straight to that service under its own terms. Google may use what you send on its free tier to improve its products. If you connect several, the next one gets the conversation when one cannot answer. Each has its own rules about what it keeps. With Qwen on this PC, Ollama or LM Studio, nothing you ask leaves your PC. Downloading a Qwen model gets it from huggingface.co. When Qwen is first in your list, a question is never passed on to an online AI. Your keys are saved encrypted. Your last 100 chats are saved encrypted on this PC, until you delete them under **History**. They are not part of a backup.
-- **ChatGPT sign-in** happens in your browser, on OpenAI's page. Pacecrest never sees your password and cannot read your ChatGPT chats. It keeps your email address and the sign-in encrypted on this PC. Remove ChatGPT under **Connections** to sign out.
+- **Ask and Translate** do nothing until you connect a service. Then what you ask or translate goes straight to the AI shown beside the box, under that service's own terms. A question takes the last messages of its chat along. Messages that stayed on your PC go to an online service only after you say yes, until Pacecrest closes. Copied text is sent only when you add it. Google may use what you send on its free tier to improve its products. Another AI answers for the chosen one only if you turn on automatic fallback; it is off at first, and paid services are never used that way. With Qwen on this PC, Ollama or LM Studio, nothing you ask leaves your PC, except with an Ollama model that is marked as cloud. Downloading a Qwen model gets it from huggingface.co. Your keys are saved encrypted. Your last 100 chats are saved encrypted on this PC, until you delete them under **Chat history**. They are not part of a backup.
+- **ChatGPT sign-in** happens in your browser, on OpenAI's page. Pacecrest never sees your password and cannot read your ChatGPT chats. It keeps your email address and the sign-in encrypted on this PC. **Disconnect** ChatGPT under **Connections** to sign out.
 - **Open in Claude** hands your question to the Claude app on your PC. Nothing is sent before you press <kbd>Enter</kbd> there.
 - **Phone:** the link is off until you start it. Your PC then serves one page inside your own network. A device gets access only after you say yes on the PC, and only one device can be connected. Only the files and text that you add to it can be opened. The key of the connection is never saved. Nothing goes over the internet.
 - If the player was closed, the play button opens Spotify, when installed, and resumes it. Without the app, a song from Spotify's web player reopens the web player, where you press play. Other tracks open a search.

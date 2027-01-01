@@ -62,25 +62,23 @@ class ChatsTest(unittest.TestCase):
         page = AskPage(bot, Chats())
         self.answer(page, "Private")
         page.switch(bot.links[1].id)
-        self.assertEqual(bot.links[0].kind, "groq")
+        self.assertEqual((bot.chosen()[0].kind, bot.links[0].kind), ("groq", "qwen"))
         page.box.setText("Now online")
         page.send()
-        self.assertEqual((len(page.talk), page.waiting, page.box.text()), (2, ("Now online", ""), "Now online"))
+        self.assertEqual((len(page.talk), page.waiting, page.box.text()), (2, ("Now online", "", False), "Now online"))
         page.allow()
         page.end(1, "")
         self.assertIsNone(page.waiting)
-        page.switch(bot.links[0].id, "b")
+        page.switch(bot.links[1].id, "b")
         self.assertEqual(bot.model, "b")
 
-    def test_or_asks_it_in_a_new_chat(self):
+    def test_the_choice_of_ai_stays_after_a_restart(self):
         bot = two()
-        page = AskPage(bot, Chats())
-        self.answer(page, "Private")
-        page.switch(bot.links[1].id)
-        page.put("Fresh")
-        page.ask_apart()
-        self.assertEqual([m["content"] for m in page.talk], ["Fresh", ""])
-        self.assertEqual(len(page.chats.kept), 2)
+        bot.use(bot.links[1].id, "b")
+        page = AskPage(bot, Chats(self.path, same))
+        self.answer(page, "Online")
+        message = Chats(self.path, same).kept[0]["talk"][1]
+        self.assertEqual((message["by"], message["model"], message["here"]), ("Groq", "b", False))
 
 
 if __name__ == "__main__":

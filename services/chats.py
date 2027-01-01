@@ -1,7 +1,9 @@
 """Earlier chats of the Ask page, saved encrypted on this PC.
 
 A chat is a dictionary: its id, when it was last used, its messages in "talk", and "here",
-which is True while every question in it was for Qwen on this PC.
+which is True while every message in it stayed on this PC. A message has "role", "content" and
+"shown", "here" when it stayed on this PC, and on an answer "kind", "by" and "model": who gave it.
+A chat belongs to no AI: each answer may come from another one.
 """
 import json
 import time
@@ -22,8 +24,7 @@ class Chats:
             try:
                 data = json.loads(protect(path.read_bytes(), True))
                 for chat in data["chats"]:
-                    talk = [dict(role=str(m["role"]), content=str(m["content"]),
-                                 shown=str(m.get("shown", m["content"]))) for m in chat["talk"]]
+                    talk = [self.message(m, bool(chat.get("here"))) for m in chat["talk"]]
                     if talk and not talk[-1]["content"]:        # Closed while it was answering.
                         del talk[-2:]
                     if talk:
@@ -32,6 +33,16 @@ class Chats:
                 self.current = next((c for c in self.kept if c["id"] == data.get("open")), self.current)
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
                 self.kept = []
+
+    @staticmethod
+    def message(m, here):
+        """@param here what older files knew: the whole chat stayed on this PC."""
+        message = dict(role=str(m["role"]), content=str(m["content"]), shown=str(m.get("shown", m["content"])),
+                       here=bool(m.get("here", here)))
+        for name in ("kind", "by", "model", "note"):
+            if m.get(name):
+                message[name] = str(m[name])
+        return message
 
     @staticmethod
     def new():
@@ -46,6 +57,7 @@ class Chats:
     def keep(self):
         """Note that the open chat changed, and save."""
         chat = self.current
+        chat["here"] = bool(chat["talk"]) and all(m.get("here") for m in chat["talk"])
         others = [c for c in self.kept if c["id"] != chat["id"]]
         if chat["talk"]:
             chat["when"] = time.time()

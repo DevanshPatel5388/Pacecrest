@@ -77,3 +77,26 @@ No new dependency, service or paid item. Windows APIs through `ctypes`; the inte
 3. Close them. Press **Resume**.
 4. Repeat with a second monitor, then unplug it and resume.
 5. Turn on **Protected**. Resume must ask Windows Hello. Cancel must do nothing.
+
+## Measured
+
+| What | Result | How |
+| --- | --- | --- |
+| Capture (reading open windows) | 1 ms with one program open | Windows build server |
+| Resume of one program, placed | 0.6 s | Windows build server |
+| Save / load 50 workspaces | 3 ms / 7 ms, without DPAPI, 46 KB | Linux |
+| New page, Python memory | about 23 KB, not counting Qt's own | Linux, 50 workspaces |
+| Idle work | None: the only timer runs while a workspace opens | Test and Windows check |
+| Installer size | about 54 KB larger than the build from `main` | Windows build server |
+
+Startup time and idle CPU of the whole app were not measured separately.
+
+## What has been checked
+
+* **Automated tests** (`test_workspaces.py`, 29): rules, encryption stand-in, damaged and newer files, placement arithmetic for several displays, resume with a pretend PC, and the screens.
+* **Real Windows, on the build server** (`windows_check.py`): displays, finding and leaving out a program, placing a window, DPAPI storage, starting it again in place, no second copy.
+* **Not checked yet:** a real Windows Hello prompt, two monitors, other scaling, sleep and lock during a resume, Store apps, elevated programs, the dialogs used by hand, a screen reader and high contrast.
+
+## Outstanding
+
+Layout templates, quick actions, recommendations, reminders and undo of window positions are not built. The README does not describe workspaces yet.

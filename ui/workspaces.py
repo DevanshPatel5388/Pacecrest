@@ -459,10 +459,12 @@ class WorkspacesPage(QWidget):
         self.editor = Editor(self, space, captured)
         saved = self.editor.exec()
         key, self.editor = self.editor.space.id, None
+        if self.desk.locked():
+            return
+        self.panel.open_page("Workspaces")
+        self.panel.notch.expand()
         if saved:
             self.unlocked = key if self.store.get(key).protected else ""
-            self.panel.open_page("Workspaces")
-            self.panel.notch.expand()
             self.select(key)
 
     def menu(self):

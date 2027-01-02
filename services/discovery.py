@@ -1,5 +1,6 @@
 """Lazy Windows discovery. Known folders are suggestions, never implicit grants."""
 import os
+import re
 import stat
 import sys
 import time
@@ -7,7 +8,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from services import commands
-from services.workspaces import program_problem
+from services.workspaces import program_problem, AUMID
+from services import native_search
 
 MAX_APPS = 512
 
@@ -42,6 +44,38 @@ class Program:
     identity: tuple
 
 
+@dataclass(frozen=True)
+class PackagedProgram:
+    name: str
+    app_id: str
+
+    @property
+    def path(self):
+        # In the confirmation UI, show the real registered ID rather than an
+        # invented executable path.
+        return self.app_id
+
+
+def packaged(name, app_id):
+    if not commands.safe_words(name) or not AUMID.fullmatch(app_id):
+        return None
+    if any(word in (name+" "+app_id).casefold() for word in (
+            "terminal", "powershell", "command prompt", "registry", "security", "installer", "settings", "defender")):
+        return None
+    return PackagedProgram(name, app_id)
+
+
+def icon_executable(value):
+    """Registry DisplayIcon may be an exact EXE and optional icon index.
+    Never accept a command line, argument, indirect resource, DLL or shortcut."""
+    if not isinstance(value, str) or len(value) > 1024:
+        return None
+    match = re.fullmatch(r'(?:"([^"]+\.exe)"|([^",]+\.exe))(?:,-?[0-9]{1,5})?', value.strip(), re.I)
+    if not match:
+        return None
+    return match[1] or match[2]
+
+
 def trusted_program(raw):
     """Allow registered desktop executables only in ordinary installation roots.
     A registry value is not a command line; refuse links, args and network paths.
@@ -71,7 +105,7 @@ def trusted_program(raw):
         return None
 
 
-def programs(target, cancelled=lambda: False):
+def programs(target, cancelled=lambda: False, include_packaged=True):
     """Inspect Windows App Paths registry, not shortcut payloads or PATH."""
     if sys.platform != "win32":
         return ()
@@ -79,41 +113,82 @@ def programs(target, cancelled=lambda: False):
     found = {}
     start = time.monotonic()
     examined = 0
-    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
-        for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
-            try:
-                with winreg.OpenKey(hive, r"Software\Microsoft\Windows\CurrentVersion\App Paths", 0, winreg.KEY_READ | view) as key:
-                    for at in range(MAX_APPS):
-                        if cancelled() or examined >= MAX_APPS or time.monotonic()-start >= 2:
-                            return tuple(found.values())
-                        try:
-                            name = winreg.EnumKey(key, at)
-                        except OSError:
-                            break
-                        examined += 1
-                        try:
-                            with winreg.OpenKey(key, name) as item:
-                                raw, type_ = winreg.QueryValueEx(item, None)
-                            if type_ == winreg.REG_EXPAND_SZ:
-                                raw = os.path.expandvars(raw)
-                            p = trusted_program(raw) if type_ in (winreg.REG_SZ, winreg.REG_EXPAND_SZ) else None
-                            if p:
-                                from windows import title_of
-                                friendly = title_of(str(p.path))
-                                if not commands.safe_words(friendly):
-                                    friendly = p.name
-                                if (commands.advanced_score(friendly, target) is not None or
-                                        commands.advanced_score(p.name, target) is not None):
-                                    found[p.path] = replace(p, name=friendly)
-                        except (OSError, ValueError, TypeError):
-                            continue
-            except OSError:
+    def entries(subkey):
+        nonlocal examined
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+                try:
+                    with winreg.OpenKey(hive, subkey, 0, winreg.KEY_READ | view) as key:
+                        for at in range(MAX_APPS):
+                            if cancelled() or examined >= MAX_APPS or time.monotonic()-start >= 2:
+                                return
+                            try:
+                                name = winreg.EnumKey(key, at)
+                            except OSError:
+                                break
+                            examined += 1
+                            try:
+                                with winreg.OpenKey(key, name) as item:
+                                    yield item
+                            except OSError:
+                                continue
+                except OSError:
+                    continue
+
+    for item in entries(r"Software\Microsoft\Windows\CurrentVersion\App Paths"):
+        try:
+            raw, type_ = winreg.QueryValueEx(item, None)
+            if type_ == winreg.REG_EXPAND_SZ:
+                raw = os.path.expandvars(raw)
+            p = trusted_program(raw) if type_ in (winreg.REG_SZ, winreg.REG_EXPAND_SZ) else None
+            if p:
+                from windows import title_of
+                friendly = title_of(str(p.path))
+                if not commands.safe_words(friendly):
+                    friendly = p.name
+                if (commands.advanced_score(friendly, target) is not None or
+                        commands.advanced_score(p.name, target) is not None):
+                    found[p.path] = replace(p, name=friendly)
+        except (OSError, ValueError, TypeError):
+            continue
+
+    for item in entries(r"Software\Microsoft\Windows\CurrentVersion\Uninstall"):
+        try:
+            name, _ = winreg.QueryValueEx(item, "DisplayName")
+            if not commands.safe_words(name) or commands.advanced_score(name, target) is None:
                 continue
+            raw, kind = winreg.QueryValueEx(item, "DisplayIcon")
+            if kind not in (winreg.REG_SZ, winreg.REG_EXPAND_SZ):
+                continue
+            path = icon_executable(os.path.expandvars(raw) if kind == winreg.REG_EXPAND_SZ else raw)
+            p = trusted_program(path) if path else None
+            if p:
+                found.setdefault(p.path, replace(p, name=name))
+        except (OSError, TypeError, ValueError):
+            continue
+    if include_packaged and not cancelled():
+        for name, ident in native_search.start_apps(cancelled):
+            p = packaged(name, ident)
+            if p and commands.advanced_score(name, target) is not None:
+                found.setdefault(ident, p)
     return tuple(found.values())
 
 
 def launch(program):
     if sys.platform != "win32":
+        return False
+    if type(program) is PackagedProgram:
+        # Require the same current-user registration immediately before launch.
+        if packaged(program.name, program.app_id) != program or (program.name, program.app_id) not in native_search.start_apps():
+            return False
+        try:
+            from services.window_layout import Desk
+            from services.workspaces import App
+            Desk().launch(App("app:" + program.app_id, program.name))
+            return True
+        except (OSError, RuntimeError):
+            return False
+    if type(program) is not Program:
         return False
     current = trusted_program(str(program.path))
     if not current or current.identity != program.identity or current.path != program.path:

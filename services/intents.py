@@ -132,6 +132,16 @@ def constraints(text, now):
         c = replace(c, scope=scope[1])
         text = text[:scope.start()]
     content = re.search(r" (?:containing|mentioning|with text) (.+)$", text)
+    if not content:
+        # "PDF about X" is a literal document-content search, not semantic AI.
+        kinds = ("pdf", "document", "word document", "spreadsheet", "presentation", "text file")
+        label = "|".join(re.escape(k) + "s?" for k in kinds)
+        content = re.search(r"^(?:the |my |all |a |an )*(?:" + label + r")( about )(.+)$", text)
+        if content:
+            topic = content[2]
+            text = text[:content.start(1)]
+            c = replace(c, content=topic)
+            content = None
     if content:
         c = replace(c, content=content[1])
         text = text[:content.start()]

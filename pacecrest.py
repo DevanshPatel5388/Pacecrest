@@ -4,6 +4,11 @@ import os
 import sys
 import time
 import uuid
+
+# PyInstaller child processes must divert before application/Qt initialization.
+if __name__ == "__main__":
+    import multiprocessing
+    multiprocessing.freeze_support()
 from collections import Counter
 from dataclasses import replace
 from datetime import date

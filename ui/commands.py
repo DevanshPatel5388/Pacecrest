@@ -325,7 +325,7 @@ class Commands(QObject):
             try:
                 found = commands.search(command, roots, aliases, cancel.is_set,
                                         progress=lambda partial: self.incremental.emit(number, command, partial, text, rows)) if roots else commands.Found((), True)
-                apps = discovery.programs(command.target, cancel.is_set) if discover else ()
+                apps = discovery.programs(command.target, cancel.is_set, include_packaged=command.kind == "app") if discover else ()
             except Exception:
                 found, apps = commands.Found((), False), ()
             try:
@@ -504,6 +504,8 @@ class Commands(QObject):
             path = item.path
             stamp = datetime.fromtimestamp(item.modified).strftime("%b %d") if item.modified else ""
             explanation = f"{item.reason} · {stamp} · {path.parent}"
+            if item.source == "index":
+                explanation = "Windows index · " + explanation
             row = Row("Folders" if item.folder else "Files",
                       f"{item.alias} — {path.name}" if item.alias else path.name,
                       explanation, "folder" if item.folder else "file", "#23774a",
@@ -526,14 +528,18 @@ class Commands(QObject):
             return
         self.complete, self.total = found.complete, found.total or len(combined)
         self.content_limited = found.content_limited
+        self.index_status = found.index_status
         if self.combined:
             self.show_page(text)
         elif not self.locations.roots and command.kind in ("", "file", "folder"):
             self.permission(text)
         else:
-            self.publish("not_found" if found.complete else "partial",
-                         "No match found" if found.complete else "Search incomplete. Try a smaller folder or supported text files.",
-                         complete=found.complete)
+            note = "No match found" if found.complete else "Search incomplete. Try a smaller folder or supported documents."
+            if found.index_status == "unavailable":
+                note += " Windows index unavailable."
+            elif found.index_status == "supplemented":
+                note += " Windows index checked; coverage is incomplete."
+            self.publish("not_found" if found.complete else "partial", note, complete=found.complete)
 
     def show_page(self, text):
         number = self.generation
@@ -561,8 +567,12 @@ class Commands(QObject):
             note += " · " + self.query.criteria.date_label
         if not self.complete:
             note += " · Search incomplete"
+        if self.index_status == "supplemented":
+            note += " · Windows index supplemented"
+        elif self.index_status == "unavailable":
+            note += " · Windows index unavailable"
         if self.content_limited:
-            note += " (text files only; some content skipped)"
+            note += " · Some document content skipped"
         if count == 1 and self.matches:
             self.selected_match = self.matches[0]
         self.publish("multiple_matches" if count > 1 else "clarification_required", note, count, self.complete)

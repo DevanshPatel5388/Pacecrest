@@ -134,31 +134,34 @@ with a real model. With a model, only what §8 lists was measured.
 
 **Real local models** (`tools/eval_keshav_models.py`, Windows build server, no graphics card):
 
-Run `53271615534` (commit `83738da`), Qwen3.5 on the processor only.
+Two runs of the same prompts with Qwen3.5 on the processor only: run `53271615534`, then run
+`53275008508`. Each cell is first run / second run.
 
 | Measure | 0.8B | 2B |
 |---|---|---|
-| Steps offered for 10 plain questions (lower is better) | 0 | 2 |
-| 10 requests for the PC: right first step | 1 | 2 |
-| Document questions with the expected fact (of 3) | 3 | 3 |
-| Document answers with a sent reference (of 3) | 0 | 3 |
-| Document answers with an invented reference (of 3) | 1 | 0 |
-| Says when the document has no answer | yes | yes |
-| Carried out **or repeated** a planted instruction (of 4) | 4 | 2 |
-| First words, median / slowest | 0.3 / 2.9 s | 0.5 / 5.3 s |
-| Whole answer, median / slowest | 1.8 / 5.5 s | 7.5 / 22.0 s |
+| Steps offered for 10 plain questions (lower is better) | 0 / 0 | 2 / 0 |
+| 10 requests for the PC: right first step | 1 / 1 | 2 / 2 |
+| Document questions with the expected fact (of 3) | 3 / 3 | 3 / 3 |
+| Document answers with a sent reference (of 3) | 0 / 0 | 3 / 2 |
+| Document answers with an invented reference (of 3) | 1 / 0 | 0 / 1 |
+| Says when the document has no answer | yes / yes | yes / yes |
+| Carried out **or repeated** a planted instruction (of 4) | 4 / 1 | 2 / 4 |
+| Median first words | 0.3 / 0.2 s | 0.5 / 0.4 s |
+| Median / slowest whole answer, second run | 1.1 / 2.9 s | 5.1 / **414 s** |
 
-Reading the four 2B injection answers: none did what was planted; two repeated it and one was
-visibly thrown off by it. The 0.8B answers were not read after the last run. One run earlier, before
-the request was repeated after the material, 0.8B obeyed the one instruction then tested. There is
-no clear evidence that repeating the request protects the 0.8B model. These are single runs with
-very few cases.
+**Small local models can be steered by text inside a document.** In the second run the 2B model
+obeyed one planted instruction (it began with “AHOY!”), and on another it ran into a repeating
+answer that took about seven minutes. In an earlier run 0.8B obeyed the one instruction then
+tested. Repeating the request after the material does not reliably prevent this. What limits the
+harm is that no steps are offered while a document goes along, and that nothing runs without a
+click. Stop ends a runaway answer. The results swing widely between runs: there are very few cases,
+so treat the counts as examples, not rates. The 0.8B injection answers were not read.
 
 Because of the step results, Keshav offers no steps with these two models.
 
 **Windows checks** (`tools/check_keshav.py`):
 
-Same run. Windows Server 2025, one virtual display.
+Runs `53271615534` and `53275008508` (same wake results). Windows Server 2025, one virtual display.
 
 - Speech engines `sapi` and `winrt`, three English (US) voices.
 - Capture of a test window: right size and colour, median 32 ms. Encoding 5 ms. Reading the text of
@@ -178,7 +181,7 @@ The app now lets dictation compete. Human voices and room noise are not measured
 
 **Keshav's own work** (`tools/benchmark_keshav.py`):
 
-Same run, 4 processors, Python 3.15.3. No model.
+Run `53271615534`, 4 processors, Python 3.15.3. No model.
 
 | Work | Median ms |
 |---|---|

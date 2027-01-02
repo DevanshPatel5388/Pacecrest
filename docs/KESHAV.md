@@ -58,6 +58,7 @@ See [PRIVACY.md](PRIVACY.md).
   settings, a false wake can send what the microphone hears.
 - A small model can follow instructions hidden in a document and give a misleading answer. It
   cannot act on them.
+  It can also get stuck repeating itself; press **Stop**.
 - Qwen in Pacecrest reads text only. For a picture it gets the text that Windows reads from it.
 - A long document is not read whole. Keshav sends the named or best matching parts and says how many.
   Wording that differs from the document (“two months” for “sixty days”) can miss the right part.

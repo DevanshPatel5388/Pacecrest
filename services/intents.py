@@ -12,7 +12,7 @@ from services import commands as legacy
 
 FILE_TYPES = {
     "pdf": (".pdf",), "spreadsheet": (".xlsx", ".ods", ".csv"),
-    "slide": (".pptx", ".odp"), "presentation": (".pptx", ".odp"), "document": (".pdf", ".docx", ".odt", ".txt", ".md", ".rtf"),
+    "presentation": (".pptx", ".odp"), "document": (".pdf", ".docx", ".odt", ".txt", ".md", ".rtf"),
     "word document": (".docx", ".odt"), "image": (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"),
     "photo": (".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"),
     "video": (".mp4", ".mkv", ".webm"), "audio": (".mp3", ".wav", ".flac", ".m4a"),

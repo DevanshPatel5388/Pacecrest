@@ -81,7 +81,7 @@ class Speaker(QObject):
 
     def __init__(self, parent):
         super().__init__(parent)
-        self.engine = None
+        self.engine = self.default_voice = None
         self.turn = None
         self.queue = []
 
@@ -92,6 +92,7 @@ class Speaker(QObject):
                 if not QTextToSpeech.availableEngines():
                     return False
                 self.engine = QTextToSpeech(self)
+                self.default_voice = self.engine.voice()
                 self.engine.stateChanged.connect(self.changed)
             except (ImportError, RuntimeError):
                 return False
@@ -106,6 +107,8 @@ class Speaker(QObject):
         self.sentences = Sentences(prefs["brief"])
         self.engine.setRate(prefs["speed"] / 100)
         self.engine.setVolume(prefs["volume"] / 100)
+        if not prefs["voice"] and self.default_voice is not None:
+            self.engine.setVoice(self.default_voice)
         for voice in self.engine.availableVoices():
             if voice.name() == prefs["voice"]:
                 self.engine.setVoice(voice)
@@ -158,8 +161,8 @@ DOCUMENTS = {".txt", ".pdf", ".docx", ".xlsx", ".pptx", ".png", ".jpg", ".jpeg"}
 
 def allowed(path, root):
     try:
-        return (path.resolve(strict=True).is_relative_to(root.resolve(strict=True))
-                and not path.is_symlink() and not getattr(path, "is_junction", lambda: False)()
+        return (not path.is_symlink() and not getattr(path, "is_junction", lambda: False)()
+                and path.resolve(strict=True).is_relative_to(root.resolve(strict=True))
                 and (path.is_dir() or path.is_file() and path.suffix.lower() in DOCUMENTS))
     except (OSError, RuntimeError):
         return False

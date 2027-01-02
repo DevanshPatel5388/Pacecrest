@@ -52,6 +52,7 @@ class Keshav(QObject):
         self.review = self.done = self.turn = None
         self.button = Button()
         self.button.setFixedHeight(28)
+        self.button.setAccessibleName("Keshav assistant menu")
         self.button.setToolTip("Voice, screen and assistant settings")
         self.ask.ask_header.insertWidget(self.ask.ask_header.count()-2, self.button)
         self.button.clicked.connect(self.menu)
@@ -316,6 +317,13 @@ class Keshav(QObject):
         self.wake.stop()
         self.timer.stop()
         self.release()
+        if self.job:
+            self.serial += 1
+            self.done = None
+            self.job = ""
+            if self.review:
+                self.review.reject()
+            self.display()
 
     def stop(self):
         self.serial += 1
@@ -334,12 +342,24 @@ class Keshav(QObject):
             return False
         if self.job:
             return True
+        prefix = re.match(r"^(?:hey\s+)?keshav[,! ]+(.+)$", text, re.I)
+        if prefix:
+            text = prefix[1].strip()
+            self.ask.box.setText(text)
         if SCREEN.search(text):
             self.screen()
             return True
         task = command(text)
         if task:
             self.silence()
+            commands = getattr(self.panel, "voice_commands", None)
+            if commands and task[1] not in {"settings", "windows settings"}:
+                if QMessageBox.question(self.panel, "Keshav", "Pass this command to local Search?") == QMessageBox.Yes:
+                    if not windows.locked():
+                        self.ask.box.clear()
+                        self.panel.open_search()
+                        commands.spoken(re.sub(r"^locate ", "find ", text, flags=re.I))
+                return True
             try:
                 self.action(*task)
             except (OSError, AttributeError, KeyError):
@@ -404,7 +424,8 @@ class Keshav(QObject):
     def screen(self):
         question = self.ask.box.text().strip()
         chosen = self.panel.assistant.chosen()
-        if self.voice.listening or self.voice.writing or self.ask.number or self.job or self.ask.attached or not chosen or not self.permits():
+        if (self.voice.listening or self.voice.writing or self.ask.number or self.job
+                or self.ask.attached or not chosen or not self.permits()):
             self.notice("Choose an AI and finish any pending request or attachment first")
             return
         if not question:
@@ -439,6 +460,7 @@ class Keshav(QObject):
         self.job = "Reviewing"
         self.display()
         dialog = self.review = Review(self.panel, image, link, model, context.here(*chosen))
+        dialog.info.setText(dialog.info.text() + "\nQuestion · " + question[:100] + ("…" if len(question) > 100 else ""))
         accepted = dialog.exec()
         self.review = None
         self.job = ""

@@ -66,6 +66,12 @@ class Integration(unittest.TestCase):
     def tearDownClass(cls):
         cls.panel.shut_down()
         cls.panel.notch.close()
+        cls.panel.notch.deleteLater()
+        cls.panel.deleteLater()
+        from PySide6.QtCore import QEvent
+        app.sendPostedEvents(None, QEvent.DeferredDelete)
+        import gc
+        gc.collect()
 
     def setUp(self):
         self.k.stop()
@@ -164,3 +170,55 @@ class Integration(unittest.TestCase):
             self.k.stop()
             speaker.feed(999, "Unexpected.", True)
             self.assertEqual(len(said), 2)
+
+    def test_temporary(self):
+        self.k.prefs["temporary"] = True
+        self.k.apply()
+        self.assertIsNone(self.ask.chats.path)
+        self.assertIsNot(self.ask.chats, self.k.saved_chats)
+        self.k.prefs["temporary"] = False
+        self.k.apply()
+        self.assertIs(self.ask.chats, self.k.saved_chats)
+
+    def test_command_adapter(self):
+        from unittest.mock import Mock
+        from PySide6.QtWidgets import QMessageBox
+        commands = Mock()
+        with patch.object(self.panel, "voice_commands", commands, create=True), \
+                patch.object(self.panel, "open_search"), patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+            self.assertTrue(self.k.route("Hey Keshav, open Networking folder"))
+            commands.spoken.assert_called_once_with("open Networking folder")
+
+    def test_screen_route(self):
+        with patch.object(self.k, "screen") as screen:
+            self.ask.box.setText("Why is this graph declining?")
+            self.ask.send()
+            screen.assert_called_once()
+            self.assertFalse(self.ask.number)
+
+    def test_cancel_job(self):
+        from unittest.mock import Mock
+        done = self.k.done = Mock()
+        old = self.k.serial
+        self.k.stop()
+        self.k.finish(old, ["a"])
+        done.assert_not_called()
+
+    def test_wake_threshold(self):
+        from unittest.mock import Mock
+        wake = self.k.wake
+        fake = wake.process = Mock()
+        fake.canReadLine.side_effect = [True, True, False]
+        fake.readLine.side_effect = [b"ready", b"42"]
+        wake.threshold = 85
+        wake.read(fake)
+        self.assertIs(wake.process, fake)
+        self.assertIn("Mic on", self.k.waiting)
+        fake.canReadLine.side_effect = [True]
+        fake.readLine.side_effect = [b"95"]
+        with patch.object(self.k, "listen") as listen, patch.object(self.ask, "isVisible", return_value=True):
+            self.panel.notch.is_open = True
+            wake.read(fake)
+            self.assertIsNone(wake.process)
+            listen.assert_called_once()
+            self.panel.notch.is_open = False

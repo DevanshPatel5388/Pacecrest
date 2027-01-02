@@ -422,7 +422,7 @@ class Pacecrest(QWidget):
         page.sure.clicked.connect(self.bring_backup)
         self.found = None       # a backup that was opened and waits for a yes
         self.key = Hotkeys(self, {"search": self.open_search, "note": self.open_note, "speak": self.speak_note,
-                                  "keshav": lambda: self.keshav.listen(), "hide": lambda: self.desktop.hide_notch()})
+                                  "hide": lambda: self.desktop.hide_notch()})
         for box in page.keys.values():
             box.waiting.connect(self.key.pause)
         QApplication.instance().installNativeEventFilter(self.key)
@@ -430,6 +430,7 @@ class Pacecrest(QWidget):
         self.desktop = Desktop(self, page)
         from ui.keshav import Keshav
         self.keshav = Keshav(self)
+        self.key.acts["keshav"] = self.keshav.listen
         self.build_hud()
 
     # System HUD
@@ -669,9 +670,9 @@ class Pacecrest(QWidget):
 
     def rested(self):
         """The notch is closing. The camera must be off by the time it has closed."""
-        self.keshav.closed()
         self.voice.finish()         # Nothing listens while the notch is closed. What was said is kept.
         self.home.rest()
+        self.keshav.closed()
         if self.tabs.name == "Search":  # Next time the notch is clicked, it opens on Home.
             self.tabs.open("Home")
 
@@ -1175,6 +1176,7 @@ class Pacecrest(QWidget):
             self.media.start()
 
     def shut_down(self):
+        self.keshav.stop()
         self.workspace_page.restore.timer.stop()
         self.sound_watch.stop()
         self.system_watch.stop()
@@ -1185,7 +1187,6 @@ class Pacecrest(QWidget):
         self.reminders.timer.stop()
         self.phone.stop()
         self.reader.stop()
-        self.keshav.stop()
         self.voice.stop()
         clock.active.clear()
         self.notes.stop()

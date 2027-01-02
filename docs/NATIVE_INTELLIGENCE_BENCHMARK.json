@@ -1,0 +1,38 @@
+{
+  "250-phase2": {
+    "first_ms": 20.67,
+    "repeat_median_ms": 16.87,
+    "complete": true,
+    "exact": true
+  },
+  "250-phase3": {
+    "first_ms": 61.22,
+    "repeat_median_ms": 18.020000000000003,
+    "complete": true,
+    "exact": true
+  },
+  "2500-phase2": {
+    "first_ms": 177.47,
+    "repeat_median_ms": 193.33999999999997,
+    "complete": true,
+    "exact": true
+  },
+  "2500-phase3": {
+    "first_ms": 164.03,
+    "repeat_median_ms": 228.195,
+    "complete": true,
+    "exact": true
+  },
+  "15000-phase2": {
+    "first_ms": 968.07,
+    "repeat_median_ms": 1004.115,
+    "complete": true,
+    "exact": true
+  },
+  "15000-phase3": {
+    "first_ms": 1033.63,
+    "repeat_median_ms": 999.81,
+    "complete": true,
+    "exact": true
+  }
+}

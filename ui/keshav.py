@@ -8,6 +8,8 @@ import json
 import os
 import re
 import threading
+import time
+from services.keshav_limits import StreamBudget
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -98,6 +100,10 @@ class Keshav(QObject):
             except (ValueError, TypeError, AttributeError):
                 pass
         self.ask.keshav = self
+        self.wake_draft = False
+        self.budget = None
+        self.deadline = QTimer(self)
+        self.deadline.timeout.connect(lambda: self.check_budget(self.ask.number))
         self.saved_chats = self.ask.chats
         self.ask.installEventFilter(self)
         self.holding = False
@@ -240,6 +246,10 @@ class Keshav(QObject):
         menu.addAction("Assistant settings…", self.configure)
         if self.prefs["enabled"]:
             menu.addAction("Talk now", self.listen)
+            from ui.keshav_exchange import exchange, SITES
+            if not self.prefs["local"]:
+                for site in SITES:
+                    menu.addAction("Manual handoff · " + site, lambda checked=False, name=site: exchange(self, name))
             menu.addAction("Attach a document…", self.attach_dialog)
             menu.addAction("Review my screen…", self.screen)
             menu.addAction("Read last answer", self.replay)
@@ -257,6 +267,18 @@ class Keshav(QObject):
         menu.exec(self.button.mapToGlobal(self.button.rect().bottomLeft()))
         menu.deleteLater()
         self.display()
+
+    def import_text(self, site, question, reply):
+        """Imported replies are unverified and never enter the action parser."""
+        self.stop()
+        self.forget()
+        self.ask.talk.extend([
+            dict(role="user", content=question, shown=question, here=True, external=True),
+            dict(role="assistant", content=reply, here=True, external=True, by=site,
+                 note="Manually imported · unverified", model="Manual import")])
+        self.ask.chats.keep()
+        self.ask.box.clear()
+        self.ask.draw(True)
 
     def save(self):
         if self.settings:
@@ -407,6 +429,7 @@ class Keshav(QObject):
         if ((shown or self.prefs["wake_closed"] and not self.wake_paused) and not self.ask.box.text()
                 and not self.ask.attached and not self.voice.with_ai):
             self.listen()
+            self.wake_draft = self.voice.listening and self.voice.asked_by == "Ask"
 
     def listen(self):
         if not self.prefs["enabled"] or windows.locked() or self.job:
@@ -422,6 +445,8 @@ class Keshav(QObject):
         self.voice.toggle("Ask")
 
     def recording(self):
+        if self.voice.listening:
+            self.wake_draft = False
         if self.voice.listening or self.voice.writing:
             self.silence()
         self.display()
@@ -483,7 +508,7 @@ class Keshav(QObject):
                 example = "[" + sorted(refs)[0] + "]"
                 turn.system += "\n\n" + docs.CITE.format(example=example)
         if capture is None:
-            self.look_again(turn, scope, notes)
+            self.look_again(turn, scope, notes, stays)
         untrusted = bool(capture or turn.capture or turn.material)
         if turn.material or turn.capture:
             turn.system += "\n" + UNTRUSTED
@@ -491,6 +516,7 @@ class Keshav(QObject):
             turn.system += self.memory.guidance()
         # Measured: the two smallest Qwen models name the right step for 2 of 10 requests at
         # best, and the 2B one adds a step to 2 of 10 plain questions. Larger ones are not measured.
+        untrusted = untrusted or self.ask.attached or any(m.get("external") for m in self.ask.talk)
         if self.prefs["suggest"] and not untrusted and model not in WEAK_AT_STEPS:
             turn.system += OFFER
             turn.offer = True
@@ -498,11 +524,15 @@ class Keshav(QObject):
         turn.note = " · ".join(notes)
         return turn
 
-    def look_again(self, turn, scope, notes):
+    def look_again(self, turn, scope, notes, stays=False):
         """Add the watched window or the kept snapshot of this chat."""
         watch = self.watch
         if watch and (watch.chat != turn.chat or watch.scope != scope or not watch.left()):
             self.watch = watch = None
+        if watch and (not stays or scope[0] not in ("lmstudio", "ollama")):
+            self.watch = None
+            notes.append("Review a fresh picture before sharing online")
+            return
         if watch:
             why = watch.why_not(self.blocked())
             image = None
@@ -526,10 +556,23 @@ class Keshav(QObject):
                 notes.append(f"Used the snapshot from {age} s ago" + (" · may be out of date" if age > STALE else ""))
                 turn.system += f"\nThe picture or screen text is a snapshot taken {age} seconds ago."
 
+    def check_budget(self, number, part=""):
+        if not self.budget or self.budget[0] != number or not number:
+            return False
+        reason = self.budget[1].check(time.monotonic(), part)
+        if not reason:
+            return False
+        self.ask.assistant.stop(number)
+        self.silence()
+        self.ask.end(number, reason)
+        return True
+
     def begin(self, number, extra=None):
         self.silence()
         if self.prefs["enabled"]:
             self.turn = number
+            self.budget = number, StreamBudget(time.monotonic())
+            self.deadline.start(500)
             if extra:
                 self.pending = {number: extra}
             self.plan = None
@@ -540,6 +583,8 @@ class Keshav(QObject):
 
     def finished(self, number, message, trouble):
         """Called by the Ask page before it keeps the chat: read suggestions, check references."""
+        self.budget = None
+        self.deadline.stop()
         turn = self.pending.pop(number, None)
         if not self.prefs["enabled"] or message is None:
             return
@@ -628,6 +673,7 @@ class Keshav(QObject):
     def stop(self):
         """Stop everything that runs now."""
         self.serial += 1
+        self.adapter.report = None
         self.holding = False
         self.done = None
         self.job = ""
@@ -752,7 +798,21 @@ class Keshav(QObject):
             return
         if self.adapter.engine is not None:
             self.ask.box.clear()
-            self.adapter.find(Step("find_files", name, kind), report, action="open" if verb == "open" else "find")
+            item = Step("find_files", name, kind)
+            chat, ticket = self.chat(), self.serial
+            for old in self.context.of(chat, "results"):
+                self.context.remove(old.ref)
+
+            def completed(outcome):
+                if ticket != self.serial or chat != self.chat() or windows.locked():
+                    return
+                if outcome.state in ("multiple_matches", "clarification_required"):
+                    matches = self.adapter.capture_results(item)
+                    if matches:
+                        self.context.add(Item("results", "Search", matches, chat, "engine"))
+                        self.refresh_tray()
+                report(outcome)
+            self.adapter.find(item, completed, action="open" if verb == "open" else "find")
             return
         root = Path(self.prefs["root"])
         if not self.prefs["root"] or not root.is_absolute() or str(root).startswith("\\\\"):
@@ -786,19 +846,29 @@ class Keshav(QObject):
 
     def pick(self, results, found, question):
         """"Open the second one" or "summarize the first one", after a search."""
-        path = results.value[found.number - 1]
-        root = Path(results.source)
-        if not allowed(path, root):
+        entry = results.value[found.number - 1]
+
+        def resolve():
+            if windows.locked() or results not in self.context.of(self.chat(), "results"):
+                return None
+            if results.source == "engine":
+                return self.adapter.resolve_match(entry)
+            return entry if allowed(entry, Path(results.source)) else None
+        path = resolve()
+        if path is None:
             self.notice("That item is no longer there")
         elif found.verb == "open":
-            if self.ask_yes(f"Open {path.name}?"):
+            if self.ask_yes(f"Open {path.name}?") and resolve() == path:
                 QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
                 self.ask.box.clear()
         else:
             def ask_about():
                 if self.ask.put(question):
                     self.ask.box.clear()
-            self.attach_path(path, ask_about)
+            if results.source == "engine":
+                if not self.ask_yes(f"Read {path.name} for this question?") or resolve() != path:
+                    return
+            self.attach_path(path, ask_about, resolve if results.source == "engine" else None)
 
     # Documents
 
@@ -811,7 +881,7 @@ class Keshav(QObject):
             self.attach_path(Path(path))
         return bool(path)
 
-    def attach_path(self, path, then=None):
+    def attach_path(self, path, then=None, validate=None):
         """Read a file on this PC. Nothing is sent until a question is."""
         if self.job or self.ask.number:
             self.notice("Wait for the current request, or stop it first")
@@ -819,6 +889,9 @@ class Keshav(QObject):
         chat = self.chat()
 
         def done(document):
+            if validate and validate() != path:
+                self.notice("Search result changed. Search again.")
+                return
             if chat != self.chat():
                 return
             item = Item("document", document.name, document, chat, str(path), sensitivity="private")

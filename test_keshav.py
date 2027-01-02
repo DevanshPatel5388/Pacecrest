@@ -431,6 +431,22 @@ class Flows(Window):
         self.k.action("find", "report", "any", outcomes.append)
         self.assertEqual(ended(), "multiple_matches")
         self.assertNotIn(str(folder), str(outcomes))
+        results = self.k.context.of(self.k.chat(), "results")[0]
+        match = results.value[0]
+        self.assertEqual(self.k.adapter.resolve_match(match), match.path)
+        self.panel.open_page("Ask")
+        with self.model("Summary"), patch.object(self.k, "ask_yes", return_value=True):
+            self.ask.box.setText("Summarize the first one")
+            self.ask.send()
+            for _ in range(150):
+                QTest.qWait(10)
+                if self.sent:
+                    break
+            self.wait()
+        self.assertTrue(self.sent)
+        self.assertIn(match.path.name, str(self.sent[0]))
+        match.path.write_text("new content")
+        self.assertIsNone(self.k.adapter.resolve_match(match))
 
     def test_small_local_model_is_offered_no_steps_and_reads_the_request_last(self):
         (self.root / "notes.txt").write_text("The printer uses toner TN-450.")
@@ -463,7 +479,8 @@ class Flows(Window):
     def test_watch_looks_only_when_asked_and_says_why_not(self):
         from unittest.mock import Mock
         from ui.keshav_screen import Watch
-        scope = ("openai", "", "gpt-4o")
+        self.bot.links = [Link("lmstudio", "", "llava")]
+        scope = ("lmstudio", "", "llava")
         watch = self.k.watch = Watch((5, "chrome.exe"), "Chart", None, scope, self.k.chat())
         image = QImage(40, 30, QImage.Format_RGB32)
         image.fill(0)
@@ -530,3 +547,61 @@ class Flows(Window):
                 break
         self.assertIn("(KeyError)", self.panel.status.text())
         self.assertNotIn("secret", self.panel.status.text())
+
+    def test_handoff_review(self):
+        from ui.keshav_exchange import exchange, excerpts
+        from services.keshav_docs import Document, Part
+        from types import SimpleNamespace
+        doc = Document("demo.txt", "line", (Part("lines 1-2", "Review only"),))
+        block = excerpts([SimpleNamespace(value=doc)], "review")
+        self.assertIn("[lines 1-2]", block)
+        self.assertIn("Review only", block)
+        with patch("ui.keshav_exchange.QDialog.exec", return_value=0) as show, \
+                patch("ui.keshav_exchange.QDesktopServices.openUrl") as browser:
+            self.k.prefs["local"] = True
+            exchange(self.k, "Claude")
+            show.assert_not_called()
+            self.k.prefs["local"] = False
+            exchange(self.k, "Claude")
+            show.assert_called_once()
+            browser.assert_not_called()
+
+    def test_import_does_not_offer_steps(self):
+        self.k.import_text("Claude", "Explain", "Imported")
+        self.assertIn("unverified", self.ask.talk[-1]["note"])
+        self.assertTrue(self.ask.talk[-1]["external"])
+        with self.model(F+'pacecrest\n{"steps":[{"tool":"open_app","query":"paint"}]}\n'+F):
+            self.say("continue")
+        self.assertIsNone(self.k.plan)
+
+    def test_cloud_watch_cannot_auto_share(self):
+        from ui.keshav_screen import Watch
+        self.k.watch = Watch((5, "chrome.exe"), "Chart", None, ("openai", "", "gpt-4o"), self.k.chat())
+        with patch("ui.keshav.grab") as grab, self.model("no picture"):
+            self.say("and now?")
+            grab.assert_not_called()
+        self.assertIsNone(self.k.watch)
+
+    def test_wake_never_auto_sends(self):
+        self.k.wake_draft = True
+        with patch.object(self.ask, "send") as submit:
+            self.ask.hear_words("private", True)
+            submit.assert_not_called()
+            self.assertEqual(self.ask.box.text(), "private")
+
+    def test_runaway(self):
+        with self.model("repeated phrase " * 90):
+            self.say("test")
+        self.assertIn("repeating", self.ask.trouble)
+        self.assertIsNone(self.k.plan)
+
+
+class Budgets(unittest.TestCase):
+    def test_limits(self):
+        from services.keshav_limits import StreamBudget
+        self.assertTrue(StreamBudget(0).check(60))
+        budget = StreamBudget(0)
+        self.assertFalse(budget.check(1, "| table | " * 100))
+        self.assertTrue(budget.check(31))
+        self.assertTrue(budget.check(151))
+        self.assertTrue(StreamBudget(0).check(1, "a"*32001))

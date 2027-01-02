@@ -230,7 +230,7 @@ class Review(QDialog):
         self.after.setAccessibleName("Follow-up questions")
         self.after.addItem("Follow-ups: do not keep this", "once")
         self.after.addItem("Follow-ups: keep this snapshot for 5 minutes", "keep")
-        if window and vision:
+        if window and vision and local and link.kind in ("lmstudio", "ollama"):
             self.after.addItem(f"Follow-ups: look at this window again when I ask, for 5 minutes ({destination})",
                                "watch")
         layout.addWidget(self.after)

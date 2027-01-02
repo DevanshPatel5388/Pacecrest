@@ -225,3 +225,21 @@ class EngineAdapter:
         report(outcome)
         if state != "searching":
             self.report = None
+
+    def capture_results(self, item):
+        """Snapshot local matches in display order. No paths in the model contract."""
+        engine = self.engine
+        query = getattr(engine, "query", None)
+        if (getattr(query, "source", "") != "adapter" or query.target != item.query
+                or time.monotonic() >= getattr(engine, "context_until", 0)):
+            return []
+        start = engine.page * engine.PAGE
+        rows = engine.combined[start:start + engine.PAGE]
+        if any(match is None for _, _, match in rows):
+            return []
+        return [match for _, _, match in rows]
+
+    def resolve_match(self, match):
+        if self.engine is not None:
+            from services.commands import verified
+            return verified(match, self.engine.locations.roots)

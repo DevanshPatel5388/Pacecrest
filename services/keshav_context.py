@@ -43,7 +43,7 @@ class Item:
 
     @property
     def lifetime(self):
-        return LIFETIMES[self.kind]
+        return 120 if self.kind == "results" and self.source == "engine" else LIFETIMES[self.kind]
 
 
 class Context:

@@ -532,9 +532,9 @@ class Assistant(QObject):
         self.engine.busy += 1
         try:
             base, key = self.engine.ensure(model)
-            body = dict(model=model, messages=messages, stream=True, cache_prompt=True,
+            body = dict(model=model, messages=messages, stream=True, cache_prompt=True, max_tokens=1536,
                         chat_template_kwargs=dict(enable_thinking=False))
-            with call(replace(SERVICES["qwen"], base=base), "/chat/completions", key, body, 600) as reply:
+            with call(replace(SERVICES["qwen"], base=base), "/chat/completions", key, body, 60) as reply:
                 yield from pieces(reply)
         finally:
             self.engine.busy -= 1

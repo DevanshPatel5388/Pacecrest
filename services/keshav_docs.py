@@ -318,10 +318,27 @@ def named(document, question):
     return [p for p in document.parts if p.number in wanted]
 
 
+def search_terms(text):
+    """Expand index terms without altering the evidence or converting months into fixed days."""
+    equivalents = {"deadline": "due", "cost": "price", "fee": "price", "expires": "expiry",
+                   "cancel": "cancellation", "quit": "resign", "resignation": "resign",
+                   "pay": "salary", "wages": "salary", "reimburse": "refund",
+                   "laptop": "notebook", "arrive": "delivery", "deliveries": "delivery",
+                   "delivered": "delivery", "inspect": "inspection", "checked": "inspection",
+                   "check": "inspection", "leave": "notice", "notify": "notice",
+                   "thirty": "30", "sixty": "60", "ninety": "90"}
+    for term in words(text):
+        yield term
+        if term in equivalents:
+            yield equivalents[term]
+        elif len(term) > 4 and term.endswith("s") and not term.endswith("ss"):
+            yield term[:-1]
+
+
 def ranked(parts, question):
     """@return parts with their BM25 weight for the question."""
-    terms = set(words(question))
-    counts = [Counter(words(p.ref + " " + p.text)) for p in parts]
+    terms = set(search_terms(question))
+    counts = [Counter(search_terms(p.ref + " " + p.text)) for p in parts]
     average = sum(sum(c.values()) for c in counts) / max(1, len(counts))
     seen = Counter(term for c in counts for term in terms if term in c)
     found = []

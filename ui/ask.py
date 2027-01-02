@@ -722,9 +722,12 @@ class AskPage(QWidget):
         answer = dict(role="assistant", content="", here=stays, kind=link.kind, by=short(link), model=model)
         if left:
             answer["note"] = "Older messages were left out to fit this model."
+        if extra and (image or extra.material or self.attached or alone):
+            answer["external"] = True
         self.talk.append(answer)
         # Shared material never moves to another AI by itself.
-        pin = image or (extra and extra.material) or (self.keshav and self.keshav.prefs["local"])
+        pin = image or (extra and extra.material) or (self.keshav and (
+            self.keshav.prefs["enabled"] or self.keshav.prefs["local"]))
         self.number = self.assistant.ask(build, pinned=chosen) if pin else self.assistant.ask(build)
         if self.keshav:
             self.keshav.begin(self.number, extra)
@@ -738,6 +741,7 @@ class AskPage(QWidget):
             return
         if self.keshav and not self.attached and self.keshav.route(text):
             return
+        text = self.box.text().strip()
         content, shown = text, ""
         if self.attached:
             content = text + TEXT.format(text=self.attached)
@@ -748,6 +752,9 @@ class AskPage(QWidget):
 
     def hear_words(self, text, send):
         """Take a question that was spoken. @param send ask it now, or leave it in the box."""
+        if self.keshav and self.keshav.wake_draft:
+            send = False
+            self.keshav.wake_draft = False
         self.box.setText(f"{self.box.text().strip()} {text}".strip())
         self.box.setFocus()
         if send:
@@ -841,6 +848,8 @@ class AskPage(QWidget):
 
     def hear(self, number, text):
         if number == self.number:
+            if self.keshav and self.keshav.check_budget(number, text):
+                return
             self.talk[-1]["content"] += text
             if not self.redraw.isActive():
                 self.redraw.start()
@@ -858,6 +867,7 @@ class AskPage(QWidget):
         if number != self.number:
             return
         self.number, self.trouble = 0, trouble
+        received = bool(self.talk[-1]["content"])
         if not self.talk[-1]["content"]:
             self.talk.pop()             # No answer: the question can be sent again.
             question = self.talk.pop()
@@ -869,7 +879,7 @@ class AskPage(QWidget):
                     self.box.setText(typed)
         self.replaced = None
         if self.keshav:
-            answered = self.talk[-1] if self.talk and self.talk[-1]["role"] == "assistant" else None
+            answered = self.talk[-1] if received else None
             self.keshav.finished(number, answered, trouble)
         self.chats.keep()
         self.draw()

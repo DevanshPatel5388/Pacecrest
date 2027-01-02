@@ -1,0 +1,43 @@
+{
+  "250-phase1": {
+    "first_ms": 11.08,
+    "repeat_median_ms": 10.815000000000001,
+    "complete": true,
+    "exact": true
+  },
+  "250-phase2": {
+    "first_ms": 9.39,
+    "repeat_median_ms": 7.13,
+    "complete": true,
+    "exact": true
+  },
+  "2500-phase1": {
+    "first_ms": 147.38,
+    "repeat_median_ms": 104.44999999999999,
+    "complete": true,
+    "exact": true
+  },
+  "2500-phase2": {
+    "first_ms": 68.31,
+    "repeat_median_ms": 60.93,
+    "complete": true,
+    "exact": true
+  },
+  "15000-phase1": {
+    "first_ms": 681.76,
+    "repeat_median_ms": 599.49,
+    "complete": true,
+    "exact": true
+  },
+  "15000-phase2": {
+    "first_ms": 368.3,
+    "repeat_median_ms": 417.44,
+    "complete": true,
+    "exact": true
+  },
+  "intent_mean_ms": 0.174,
+  "mock_dispatch_mean_ms": 0.8718,
+  "python_heap_retained_delta_bytes": 7552,
+  "python_heap_peak_bytes": 303880,
+  "idle_core_cpu_ms_250ms": 0.058
+}

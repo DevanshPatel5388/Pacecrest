@@ -83,3 +83,7 @@ reader process and Windows Explorer dispatch are substituted in these tests.
 - Native Windows dialog and multiple-DPI appearance.
 
 This is a review branch, not a release. No merge to main or publication was requested.
+
+## Phase 2: Universal intents
+
+The voice command feature branch now includes the expanded [Universal Intent and Action Engine](UNIVERSAL_INTENTS.md), with contextual search, bounded workflows, security review, integration contract and test evidence.

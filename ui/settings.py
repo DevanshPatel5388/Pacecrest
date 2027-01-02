@@ -240,6 +240,7 @@ class SettingsPage(QWidget):
         self.over = self.switch(column, "Show messages over windows", True,
                                 "The notch comes out for two seconds. Your clicks still reach the window.")
         self.todo = self.switch(column, "Show the to-do list on the desktop", True)
+        self.recent = self.switch(column, "Show workspaces to resume on Home", True)
 
     def build_hud(self, column):
         """What the closed notch says about Windows: volume, brightness, power and the like."""
@@ -278,6 +279,9 @@ class SettingsPage(QWidget):
         self.lyrics = self.switch(column, "Find synced lyrics online (LRCLIB)",
                                   tip="Sends the title and artist of what you play to lrclib.net.")
         self.strip = self.switch(column, "Show the current line on the closed notch", True)
+        self.forget_timing = Button("Clear saved lyrics timing")
+        self.forget_timing.setToolTip("Forget the Earlier and Later corrections made for single songs")
+        column.addWidget(self.forget_timing, 0, Qt.AlignLeft)
         column.addSpacing(6)
         self.head(column, "Calendar")
         self.calendar = QLineEdit()

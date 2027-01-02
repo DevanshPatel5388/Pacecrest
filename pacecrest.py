@@ -38,7 +38,8 @@ from services.former import bring_all, data_folder
 from services.lastplayed import LastPlayed
 from services.launch import Launch
 from services.library import Library, Snippets
-from services.lyrics import Lyricist
+from services.workspaces import Workspaces
+from services.lyrics import Lyricist, Timing
 from services.maths import answer
 from services.media import MediaWorker
 from services.notes import Notes
@@ -74,6 +75,7 @@ from ui.search import SearchPage
 from ui.settings import LOOKS, SIZES, SettingsPage
 from ui.shelf import ShelfPage
 from ui.snippets import SnippetsPage
+from ui.workspaces import WorkspacesPage
 from ui.status import Gauges, StatusLine
 from ui.style import style
 from ui.tabs import MORE, MorePage, SearchDoor, TabBar
@@ -83,14 +85,14 @@ from ui.welcome import WelcomePage
 from windows import Hotkeys, SessionWatch, excluded, keep_clipboard, locked, zoom
 
 HEADER, FOOTER, SIDE = 46, 30, 24
-HEIGHTS = {"Clipboard": 372, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 420,
+HEIGHTS = {"Clipboard": 372, "Documents": 420, "Shelf": 372, "Snippets": 372, "Projects": 420, "Workspaces": 420,
            "More": 334, "Phone": 432, "Settings": 436, "Notes": 372, "Welcome": 404, "Lyrics": 324, "Today": 334,
            "Ask": 432, "Translate": 372}
 TABS = ["Home", "Today", "Ask", "Clipboard", "Shelf"]     # always there. The person may pin those of MORE.
 TALL_ASK = 640      # the Ask page when the person wants more room
 SEARCH_WIDTH = 640
 UNDER_RICH = LONGEST * 4         # bytes of rich text that are checked
-INSIDE = {"Lyrics": "Home", "Translate": "Ask"}   # pages without a tab, and the tab they belong to
+INSIDE = {"Lyrics": "Home", "Translate": "Ask", "Workspaces": "Projects"}   # pages without a tab, and the tab they belong to
 BARE = ("Search", "Welcome")       # pages without the row of tabs
 SWIPE = 120                 # wheel units sideways that count as one page
 
@@ -132,7 +134,7 @@ class Pacecrest(QWidget):
         self.build_frame()
         self.home = HomePage(self.agenda, self.camera)
         self.tabs.addTab(self.home, "Home")
-        self.lyricist = Lyricist(self)
+        self.lyricist = Lyricist(self, timing=Timing(folder / "lyrics_timing.dat" if self.windows else None, protect))
         self.lyrics = LyricsPage(self.lyricist)
         self.tabs.addTab(self.lyrics, "Lyrics")
         self.notch = Notch(self)
@@ -161,6 +163,10 @@ class Pacecrest(QWidget):
             QTimer.singleShot(0, lambda: self.status.setText("Shelf and snippets cannot be read \u2022 changes are not saved this time"))
         self.projects = Projects(self)
         self.tabs.addTab(self.projects, "Projects")
+        self.workspaces = Workspaces(folder / "workspaces.dat" if self.windows else None, protect, self)
+        self.workspaces.failed.connect(self.status.setText)
+        self.workspace_page = WorkspacesPage(self, self.workspaces)
+        self.tabs.addTab(self.workspace_page, "Workspaces")
         self.notes = Notes(folder / "notes.dat" if self.windows else None, protect, self)
         self.notes.failed.connect(self.status.setText)
         self.note_page = NotesPage(self.notes)
@@ -169,6 +175,8 @@ class Pacecrest(QWidget):
         self.tabs.addTab(self.note_page, "Notes")
         self.tasks = Tasks(folder / "todo.dat" if self.windows else None, protect, self.notch, self.status.setText)
         self.home.add_below(self.sites, self.tasks.todo, self.notes)
+        self.home.add_workspaces(self.workspaces)
+        self.home.resume.connect(self.workspace_page.open_by_key)
         self.home.add_task.connect(self.tasks.add)
         self.home.open_today.connect(lambda: self.open_page("Today"))
         self.home.open_note.connect(self.show_paper)
@@ -365,6 +373,7 @@ class Pacecrest(QWidget):
         self.tabs.addTab(page, "Settings")
         self.blur, self.reduce, self.player = page.blur, page.reduce, page.player
         self.todo, self.tuck = page.todo, page.tuck
+        page.recent.toggled.connect(self.home.show_recent)
         self.hover, self.find_lyrics, self.strip = page.hover, page.lyrics, page.strip
         self.live, self.exclusions, self.calendar = page.live, page.exclusions, page.calendar
         page.said.connect(self.status.setText)
@@ -387,6 +396,8 @@ class Pacecrest(QWidget):
         page.tuck.toggled.connect(self.notch.tuck.set_enabled)
         page.hover.toggled.connect(lambda on: setattr(self.notch, "hover_opens", on))
         page.lyrics.toggled.connect(self.lyricist.set_enabled)
+        page.forget_timing.clicked.connect(lambda: (self.lyricist.forget_timing(), self.lyrics.refresh(),
+                                                    self.status.setText("Saved lyrics timing cleared")))
         page.strip.toggled.connect(self.show_line)
         page.player.toggled.connect(self.set_player)
         page.tour.clicked.connect(self.show_tour)
@@ -737,6 +748,10 @@ class Pacecrest(QWidget):
         else:
             self.status.setText("Windows could not open your default browser")
 
+    def browse_link(self, url):
+        """Open a link of a workspace in the default browser. @return success."""
+        return self.browse(QUrl(url if "://" in url else "https://" + url))
+
     def copy_text(self, text):
         """Copy an answer and stay open, so the conversation can go on."""
         if text:
@@ -933,6 +948,9 @@ class Pacecrest(QWidget):
         found += [Row("Projects", name, "Open", "folder", "#a85a18", lambda n=name: open_project(n),
                       " ".join(clip.label[:200] for clip in clips if not self.guard.holds_secret(clip)))
                   for name, clips in self.projects.groups.items()]
+        found += [Row("Workspaces", space.name, "Resume", "folder", "#a85a18",
+                      lambda k=space.id: self.workspace_page.open_by_key(k), "workspace resume")
+                  for space in self.workspaces.ordered()]
         found += [Row("Shelf", Path(path).name, "Open", "file", "#23774a", lambda p=path: open_file(p))
                   for path in (shelf.item(i).text() for i in range(shelf.count()))]
         found += [Row("Sites", site.name, "Open in browser", "globe", "#1f7f7a", lambda u=site.url: self.open_site(u), site.url)
@@ -1173,6 +1191,7 @@ class Pacecrest(QWidget):
             self.media.start()
 
     def shut_down(self):
+        self.workspace_page.restore.timer.stop()
         self.sound_watch.stop()
         self.system_watch.stop()
         self.recording.stop()
@@ -1534,6 +1553,7 @@ class Pacecrest(QWidget):
 
     def left_the_pc(self):
         """Lock, sleep or another user: nothing that was cleared comes back after this."""
+        self.workspace_page.lock()
         self.guard.forget()
         self.hello.cancel()
         self.voice_commands.leave()

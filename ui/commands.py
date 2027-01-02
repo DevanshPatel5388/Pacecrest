@@ -177,9 +177,6 @@ class Commands(QObject):
         if command.action not in ("open", "find"):
             self.action(command)
             return
-        if command.kind == "workspace":
-            self.panel.status.setText("Workspace restoration is not available in this version.")
-            return
         rows = self.named(command)
         if command.kind == "app" or (command.target in commands.APPS and not command.kind):
             self.present(command, text, rows, commands.Found((), True))
@@ -234,6 +231,9 @@ class Commands(QObject):
         if command.kind in ("", "project"):
             for name in p.projects.groups:
                 add("Projects", name, lambda n=name: self.project(n), "folder")
+        if command.kind in ("", "workspace"):
+            for space in p.workspaces.ordered():
+                add("Workspaces", space.name, lambda k=space.id: self.workspace(k), "folder", "Resume")
         return result
 
     def present(self, command, text, rows, found):
@@ -249,7 +249,7 @@ class Commands(QObject):
             combined.append((item.score, row))
         combined.sort(key=lambda item: item[0])
         exact = [r for rank, r in combined if rank == 0]
-        if command.action == "open" and len(exact) == 1 and found.complete:
+        if command.action == "open" and len(exact) == 1 and found.complete and exact[0].head != "Workspaces":
             exact[0].act()
             return
         # Every row remains a deliberate user selection, not an inferred action.
@@ -259,7 +259,9 @@ class Commands(QObject):
             self.choices.append(replace(row, act=lambda f=fn: self.selected(f)))
         self.search.command(text, self.choices)
         if self.choices:
-            self.panel.status.setText("Choose a match" if found.complete else
+            self.panel.status.setText(("Choose a workspace to resume its saved apps, files and sites"
+                                       if all(r.head == "Workspaces" for r in self.choices) else "Choose a match")
+                                      if found.complete else
                                       "Search limit reached • choose a match or use a more specific name")
         elif not self.locations.roots and command.kind in ("", "file", "folder"):
             row = Row("Search locations", "Choose folders to search", "Settings", "folder", "#23774a", self.manage)
@@ -308,6 +310,13 @@ class Commands(QObject):
             self.cancel()
             self.panel.projects.combo.setCurrentText(name)
             self.panel.open_page("Projects")
+
+    def workspace(self, key):
+        if self.active() and self.panel.workspaces.get(key):
+            self.cancel()
+            # Multi-resource restoration always requires an explicit choice. Keep
+            # the existing protected-workspace Windows Hello and restore checks.
+            self.panel.workspace_page.open_by_key(key)
 
     def finished(self, text):
         self.cancel()

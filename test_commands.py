@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication
 from services import commands as c
 from services.backup import FILES
 from services.voice import Voice
+from services.workspaces import Workspace
 
 
 class CommandTests(unittest.TestCase):
@@ -260,6 +261,23 @@ class CommandUITests(unittest.TestCase):
         self.v.left_the_pc()
         self.v.words_heard("Search", "Open Networking folder")
         self.assertEqual(self.opened, [])
+
+    def test_workspace_resume_requires_selection_and_uses_existing_guard(self):
+        space = Workspace("French Study", protected=True)
+        self.v.workspaces.put(space)
+        with patch.object(self.v.workspace_page, "open_by_key") as resume:
+            self.speak("Resume French Study workspace")
+            resume.assert_not_called()
+            self.assertEqual(self.v.finder.results.rows[0].head, "Workspaces")
+            self.v.finder.run(0)
+            resume.assert_called_once_with(space.id)
+
+    def test_unknown_workspace_never_launches_or_falls_back(self):
+        with patch.object(self.v.workspace_page, "open_by_key") as resume:
+            self.speak("Open Missing workspace")
+            resume.assert_not_called()
+            self.assertFalse(self.v.finder.results.rows)
+            self.assertIn("No match", self.v.status.text())
 
     def test_timer_without_model_and_no_replacement(self):
         self.speak("Start a 25-minute timer")

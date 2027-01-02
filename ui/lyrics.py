@@ -46,7 +46,8 @@ class LyricsView(Element, QWidget):
         return self.lyricist.lyrics.lines if self.lyricist.lyrics else ()
 
     def synced(self):
-        return bool(self.lyricist.lyrics and self.lyricist.lyrics.synced)
+        """Tell if the lines can follow the song. Without a position they are only read."""
+        return self.lyricist.following()
 
     def refill(self):
         """Measure the lines of another song."""
@@ -195,16 +196,30 @@ class LyricsPage(QWidget):
         line = QHBoxLayout(self.timing)
         line.setContentsMargins(12, 0, 0, 0)
         line.setSpacing(6)
-        note = QLabel("Out of time?")
-        note.setObjectName("hint")
-        line.addWidget(note)
-        for name, seconds, tip in (("Earlier", .5, "Show the lines half a second earlier"),
-                                   ("Later", -.5, "Show the lines half a second later")):
-            button = Button(name)
-            button.setFixedHeight(26)
-            button.setToolTip(tip)
-            button.clicked.connect(lambda checked=False, s=seconds: lyricist.nudge(s))
-            line.addWidget(button)
+        self.label = QLabel()
+        self.label.setObjectName("hint")
+        line.addWidget(self.label)
+        self.controls = []
+
+        def button(name, tip, action):
+            made = Button(name)
+            made.setFixedHeight(26)
+            made.setToolTip(tip)
+            made.setAccessibleName(tip)
+            made.clicked.connect(lambda checked=False: (action(), self.show_shift()))
+            self.controls.append(made)
+            line.addWidget(made)
+            return made
+
+        button("Earlier", "Show the lines 0.1 seconds earlier", lambda: lyricist.nudge(.1))
+        self.value = QLabel()
+        self.value.setObjectName("hint")
+        self.value.setAlignment(Qt.AlignCenter)
+        self.value.setMinimumWidth(78)
+        self.value.setAccessibleName("Timing adjustment")
+        line.addWidget(self.value)
+        button("Later", "Show the lines 0.1 seconds later", lambda: lyricist.nudge(-.1))
+        self.reset = button("Reset", "Go back to the timing of the library", lambda: lyricist.set_shift(0))
         line.addStretch()
         source = QLabel("Lyrics from LRCLIB")
         source.setObjectName("hint")
@@ -234,6 +249,18 @@ class LyricsPage(QWidget):
         lyricist.changed.connect(self.refresh)
         self.refresh()
 
+    def show_shift(self):
+        """Say what can be done about the timing, and how far it was moved."""
+        synced = bool(self.lyricist.lyrics and self.lyricist.lyrics.synced)
+        following = synced and self.lyricist.following()
+        self.label.setText("Lyrics timing" if following else "This player does not say where the song is"
+                           if synced else "No timed lyrics for this version")
+        for part in (*self.controls, self.value):
+            part.setVisible(following)
+        shift = self.lyricist.shift
+        self.value.setText(f"{abs(shift):.1f} s {'earlier' if shift > 0 else 'later'}" if shift else "0.0 s")
+        self.reset.setEnabled(bool(shift))
+
     def press(self):
         self.enable.emit() if self.lyricist.state == "off" else self.lyricist.retry()
 
@@ -244,6 +271,7 @@ class LyricsPage(QWidget):
         state = self.lyricist.state
         if state == "found":
             self.stack.setCurrentIndex(0)
+            self.show_shift()
             self.view.refill()
             return
         head, note = MESSAGES[state]

@@ -100,7 +100,7 @@ class Desktop:
                              ('lyrics', panel.find_lyrics), ('strip', panel.strip),
                              ('tint', form.tint), ('contrast', form.strong), ('battery', form.battery),
                              ('bluetooth', form.bluetooth), ('updates', form.updates), ('over', form.over),
-                             ('remind', form.remind), ('capture', form.always), ('speaksend', form.speak_send),
+                             ('remind', form.remind), ('wshome', form.recent), ('capture', form.always), ('speaksend', form.speak_send),
                              ('protect', form.protect), ('hello', form.hello),
                              ('hud', form.hud), ('hudsound', form.hud_kinds['sound']),
                              ('hudscreen', form.hud_kinds['screen']), ('hudkeys', form.hud_kinds['keys']),

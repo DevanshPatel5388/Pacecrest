@@ -1,3 +1,44 @@
+# Phase 4 Part 2
+
+Candidate e53478ce11e9e81940a0f6cec7ad6453af51d51c based on 268b7d510848cfe450d0f062dec40fbddf0e653a.
+Read the earlier checkpoint below as history. Commits 3a37592 and 56a310f implement
+the routing, document, consent, provider and UI changes. See KESHAV_ACTION_CONTRACT.md,
+KESHAV_SECURITY_REVIEW.md, KESHAV_AMBIENT_UI.md and KESHAV_WINDOWS_ACCEPTANCE.md.
+
+## Measured results
+
+| Offline check | Previous | Current |
+| --- | --- | --- |
+| Existing routing | 75/79 | 78/79 |
+| Frozen synthetic templates | 250/250 | 250/250 |
+| Transfer templates | 200/250 | 240/250 |
+| Document retrieval | 12/14 | 14/14 |
+
+services/keshav_route.py:90 normalizes direct requests and resolves corrections.
+services/keshav_docs.py:321 adds calendar cues and morphological variants to BM25.
+No general semantic model was trained. Existing suites were visible during development.
+Transfer failures are concentrated in file routing. The 49 additional requests in
+tools/eval_keshav_phase4.py initially scored 43/49, with three false screen routes.
+After using those failures for development the rerun scored 48/49. The 20 new
+single-passage retrieval questions scored 19/20. These small sets do not constitute
+a blind 500-case evaluation or verify generated answers.
+
+## Validation boundaries
+
+Git TLS verification failed and was kept enabled. GitHub connector files were checked
+against blob hashes. Discovery ran in isolated partial Linux snapshots containing
+six Keshav-side test modules and ten combined modules. It reached 109 passed, seven
+shared-engine skips alone and 182 passed, two Windows-only skips combined. Three
+overlapping Python files were combined with git merge-file using main a4d34813d4d61956079e4372bff4762fafa09487.
+Full repository discovery, packaging and hardware checks remain open. The PDF and
+Office fixture passed five repeats. PR 20 tests exercise startup budget and worker
+exit replies, but intermittent timing failures remain unresolved.
+
+Microbenchmarks and raw console output are in KESHAV_PHASE4_TESTS.txt. No local model
+runtime or authorized live inference endpoint was verified. tools/eval_keshav_models.py:55
+now measures time to nonblank output with a monotonic clock and rejects empty runs.
+No real model comparison, live speech timing or native overlay performance claim is made.
+
 # Phase 4 progress
 
 Partial implementation. Code under test at 531dc90df06c45f00cdb5d5bdb32c0296d8bed08.

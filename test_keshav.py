@@ -499,6 +499,33 @@ class Flows(Window):
         self.k.emergency()
         self.assertIsNone(self.k.watch)
 
+    def test_busy_stop_invalidates_job_and_preserves_non_commands(self):
+        self.k.job = "Reading"
+        before = self.k.serial
+        for draft in ("open notes.pdf", "Could you stop?\nExplain the word stop"):
+            self.ask.box.setText(draft)
+            self.ask.send()
+            self.assertEqual(self.k.serial, before)
+            self.assertEqual(self.ask.box.text(), draft)
+        self.ask.box.setText("please cancel now")
+        self.ask.send()
+        self.assertGreater(self.k.serial, before)
+        self.assertFalse(self.k.job)
+        self.assertFalse(self.ask.box.text())
+        self.assertTrue(self.k.wake_paused)
+
+    def test_stop_during_stream_only_cancels_current_request(self):
+        with patch.object(self.ask.assistant, "ask", return_value=42):
+            self.assertTrue(self.ask.put("Explain DNS"))
+        with patch.object(self.ask.assistant, "stop") as cancel:
+            self.ask.box.setText("How can I stop a service?")
+            self.ask.send()
+            cancel.assert_not_called()
+            self.ask.box.setText("stop")
+            self.ask.send()
+            cancel.assert_called_once_with(42)
+        self.assertFalse(self.ask.number)
+
     def test_remember_and_emergency_stop(self):
         self.k.prefs["memory"] = True
         with self.model("ok"):

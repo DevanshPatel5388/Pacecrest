@@ -737,7 +737,11 @@ class AskPage(QWidget):
 
     def send(self):
         text = self.box.text().strip()
-        if not text or self.number:
+        if not text:
+            return
+        if self.number:
+            if self.keshav and not self.attached:
+                self.keshav.stop_request(text)
             return
         if self.keshav and not self.attached and self.keshav.route(text):
             return

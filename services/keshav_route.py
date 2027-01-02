@@ -52,7 +52,7 @@ def strip_name(text, name="Keshav"):
 def normalize_request(text):
     """Remove polite framing only around imperatives, never reinterpret a how-to question."""
     text = re.sub(r"^(?:ok(?:ay)?[, ]+)?(?:please )?", "", text.strip(), flags=re.I)
-    match = re.match(r"^(?:can|could|would|will) you (?:please )?(.+)", text, re.I)
+    match = re.fullmatch(r"^(?:can|could|would|will) you (?:please )?(.+)", text, re.I)
     if match:
         text = match[1].rstrip("?.!")
     return re.sub(r" (?:for me|please)[.!?]?$", "", text, flags=re.I)

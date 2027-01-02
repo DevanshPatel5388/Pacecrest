@@ -705,12 +705,24 @@ class Keshav(QObject):
 
     # Routing
 
+    def stop_request(self, text):
+        """Only an explicit stop can interrupt work. Never dispatch a second action."""
+        if not self.prefs["enabled"]:
+            return False
+        clean = strip_name(text, self.prefs["name"])
+        if route(clean, attached=True).kind != "stop":
+            return False
+        self.emergency()
+        self.ask.box.clear()
+        return True
+
     def route(self, text):
         """@return True when Keshav took care of the words, so the Ask page must not send them."""
         if not self.prefs["enabled"]:
             return False
         if self.job:
-            self.notice("Still working · press Stop to cancel")
+            if not self.stop_request(text):
+                self.notice("Still working · press Stop to cancel")
             return True
         clean = strip_name(text, self.prefs["name"])
         if clean != text:

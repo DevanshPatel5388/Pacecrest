@@ -23,7 +23,9 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest -v test_voice_phase4b test_intents test_action_session test_native_intelligence test_commands test_search
-      - run: python tools/check_voice_windows.py
+      - name: Native search and descriptor smoke
+        if: always()
+        run: python tools/check_voice_windows.py
   package:
     runs-on: windows-latest
     steps:

@@ -540,7 +540,10 @@ def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monoton
                                 continue
                         else:
                             relevance = rank(entry.name)
-                        info = entry.stat(follow_symlinks=False)
+                        # Windows DirEntry.stat() reports zero device, inode and
+                        # link count. Never use that cached structure as an
+                        # authorization fingerprint; obtain live metadata.
+                        info = path.lstat() if sys.platform == "win32" else entry.stat(follow_symlinks=False)
                         if skipped(entry.name, info):
                             continue
                         if stat.S_ISDIR(info.st_mode):

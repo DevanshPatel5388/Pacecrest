@@ -1,64 +1,103 @@
-# Keshav in Ask
+# Keshav
 
-Experimental Windows feature. Keep this branch in draft until the Windows checks below pass.
+Keshav is an optional assistant on the Ask page. It is **off until you turn it on**. It is
+experimental: keep the pull request in draft until the [Windows checks](#windows-checklist) pass.
 
-## Try it from source
+Engineering details, measurements and the review are in [KESHAV_ENGINEERING.md](KESHAV_ENGINEERING.md).
 
-1. Use a fresh checkout of `feature/keshav-voice-vision-assistant`. Follow [the source setup](DEVELOPMENT.md) with Python 3.12 x64 and Start-Pacecrest.cmd. Start with a blank chat and non-sensitive content.
-2. In Ask choose a connected model. For on-device processing, select a local model, enable **Restrict Ask to on-device AI** and configure local transcription under Settings → Voice. The model and whisper-cli must already be available for offline use.
-3. Open Ask → Keshav → Assistant settings. Enable the assistant and choose **Voice and text**. Type a question and send. Select **Read last answer** to replay it. **Mute** keeps text. **Stop** or Ctrl+Shift+. in the app interrupts playback and cancels the active turn.
-4. Use Hold for local push-to-talk or use the existing mic for silence detection. Choose automatic sending in Voice settings if desired. Assign **Talk to Keshav** in Settings → Shortcuts for global access. Leave the shortcut empty to disable it.
-5. Try “Why is this graph declining?” or type a question and choose **Review my screen**. Select the front window or a display. Drag on the preview to crop, check the destination and inspect the selection for private information. Send the image once or read text locally, edit it and send only that text. Cancel to discard.
-6. Follow up with “Explain that more simply”. The model sees the prior explanation under Ask's normal history rules. For updated data explicitly review another snapshot. OCR alone cannot establish curve shapes or colors.
-7. For optional wake detection, open an empty Ask composer, select on-device dictation, choose **Listen for “Hey Keshav” once**, say the phrase and wait for Listening before asking. This uses the default microphone until recognition, cancellation, leaving Ask or five minutes. A Windows US English speech recognizer is required. The display name does not change the grammar.
-8. For file lookup choose a local search folder and try “Open Networking folder”. Select the intended item from the matches. To disable, turn off the assistant, reset the shortcut, clear the folder and restore any independent Ask privacy settings.
+## Set it up
 
-## Implementation and verification
+1. Start Pacecrest from source ([DEVELOPMENT.md](DEVELOPMENT.md): Python 3.12 x64, then
+   `Start-Pacecrest.cmd`), or install the build that the Windows workflow makes for this branch.
+2. On the Ask page, connect an AI or download Qwen.
+3. Open **Keshav** (button above the chat) > **Assistant settings** and turn on **Enable assistant**.
+4. Choose how it answers: **Text only**, **Voice · hide transcript** or **Voice and text**.
 
-| Path | Behavior | Evidence and limits |
-| --- | --- | --- |
-| services/voice.py | Existing whisper.cpp or configured cloud dictation, device choice and disconnect handling | Offscreen voice tests. Real accents, noise and hot unplug pending |
-| services/keshav.py | Qt speech, sentence queue, code filtering, brief mode, replay, voice, speed and volume | Simulated speech sink. System output only. 40 chunks maximum, two in brief mode |
-| services/keshav_wake.py | One-shot local System.Speech grammar, confidence threshold | Process output simulated. No custom trained model or measured false-trigger rate |
-| ui/keshav_screen.py | Qt capture, crop, Windows OCR, 90-second review timeout | Synthetic image and dialog checks. Windows capture and OCR pending |
-| ui/ask.py and services/assistant.py | One-turn image or text payload, selected provider pinned, standard Ask streaming and history | Mock checks include unsupported models, provider failure and follow-ups |
-| ui/keshav.py | Opt-in header controls, status, settings, cancellation, temporary chats and desktop routing | Offscreen Qt tests. Hold, shortcuts and DPI require Windows validation |
+For use that stays on the PC: choose Qwen, LM Studio or Ollama, turn on **Restrict Ask to on-device
+AI**, and choose on-device dictation in Settings > Voice.
 
-The answer appears in the existing transcript. Voice-only hides replies in the conversation view. It does not erase history. Temporary history switches to a separate in-memory chat store and clears the composer. Turning it off returns to the saved chats. Use Ask's history controls to delete saved conversations. The optional follow-up delay reopens local dictation after playback while Ask remains open. Set it to zero to disable. No live partial Whisper transcription, automatic acoustic echo cancellation, output waveform or independent output-device picker is provided.
+## What you can do
 
-## Privacy and permissions
+| You want to | Do this |
+|---|---|
+| Ask by voice | Microphone button, or hold **Hold**. Set a shortcut for **Talk to Keshav** in Settings > Shortcuts. |
+| Ask about a file | **Keshav > Attach a document**. PDF, Word, Excel, PowerPoint, CSV, text and code. Then ask as usual, and follow up. |
+| Ask about your screen | Type the question, for example “What does this error mean?”. Choose the window, crop, then **Send image** or **Read text locally**. |
+| Keep looking at one window | In that review window choose **look at this window again when I ask**. Lasts 5 minutes. |
+| Find files | “Find my lab report”, then “open the second one” or “summarize the first one”. Choose a search folder in settings first. |
+| Find files, with voice commands also installed | The search and the choice move to the Search page. To ask about a found file, attach it. |
+| Let the AI suggest a step | Ask for it in your own words. A row **Do it / Dismiss** appears. Nothing runs before you click. |
+| Save a preference | Turn on **Saved preferences**, then “remember that I like short answers”. See and edit them in the Keshav menu. |
+| Wake it by voice | Turn on **Keep listening for “Hey Keshav”**, or choose **Listen once** in the menu. |
+| Stop everything | **Stop**, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>.</kbd>, or your shortcut for **Stop Keshav**. |
 
-- Screen requests bypass automatic model fallback and omit earlier conversation turns. Only the question and approved selection are submitted with the system instructions. Image bytes and OCR text are transient. The question and reply, which can quote sensitive material, follow the chosen history mode. Subsequent ordinary turns follow Ask sharing rules. Providers may retain submitted content. Stopping cannot retract data already transmitted.
-- Vision routing uses conservative model-name patterns for OpenAI, Gemini, LM Studio and Ollama chat completions. Unknown models get OCR only. Actual vision support depends on model, server and configuration. No new keys, paid plan, provider, background model download or automatic tool calls are required.
-- Local-only restricts Ask generation and blocks cloud Ask dictation and Claude handoff. It does not disconnect other Pacecrest features or guarantee that a separately managed local server never accesses the internet. Existing local Whisper temporarily writes said.wav and removes it after recognition. Cloud dictation can send speech before the text is interpreted. Use local dictation for private questions and filenames.
-- The screenshot check blocks visible excluded executables, several credential tools and unidentified titled windows. It is best effort, can overblock, and cannot identify every password field, popup or protected surface. Inspect every preview. Images and OCR are treated as evidence. Assistant output never enters the action parser.
-- Local desktop actions require a confirmation or an explicit result selection. The fallback searches one folder, limits traversal to 20,000 entries and 20 matches, skips symlinks and junctions and restricts extensions. Use a trusted local folder. Mapped drives, reparse points and files changed between checking and opening need additional Windows review. The folder path and device preferences are ordinary user settings.
-- The optional wake process uses a fixed PowerShell command with no inserted user text. Standard Windows permissions apply. Lock and shutdown cancel pending work. In-flight provider calls can run until their timeout even after the UI discards their results.
+The small chips above the box show what goes along with your next question. Click one to remove it.
 
-## Dependencies and licensing
+## What is sent, and when
 
-No requirements changes. PySide6 Addons already supplies Qt Multimedia and Qt TextToSpeech. Check the Qt licensing option and speech engine plugins included in the packaged build before redistribution. Windows speech recognition, system voices, Windows PowerShell and OCR are supplied by Windows. The existing whisper.cpp integration remains in place. No voice weights, custom wake-word assets or third-party speech packages are bundled by this change. Local speech avoids an additional inference package. Windows speech quality depends on installed voices.
+- A question goes to the AI you chose. Nothing else is chosen for you.
+- A document is read on your PC. Only the parts the question needs are sent. Before they go to an
+  online AI, Keshav asks, once per document and AI.
+- A screen picture or its text is sent only after you review it. If you chose to keep looking, the
+  same window is copied again **only when you send a question**, and only while it is in front, has
+  the same title, is not on the excluded list, and the PC is unlocked.
+- Saved preferences go with each question while they are on.
+- Questions that carry a document or a picture are not passed to another AI when one fails.
+- “Hey Keshav” is recognized by Windows on your PC. While it listens in the background, the notch
+  shows a sign.
 
-## Windows acceptance checklist
+See [PRIVACY.md](PRIVACY.md).
 
-- Run the entire unittest suite from the full checkout. Build the installer and verify speech plugin discovery on a clean Windows account.
-- Test typed and spoken prompts, long answers, interruption, replay, mute, quick restart, silence, denied mic access and disconnects. Confirm no recording after lock, Stop, timeout or exit.
-- Measure wake accuracy across speakers and background noise. Verify no self-trigger from spoken answers. Check behavior with the English recognizer absent.
-- Use a synthetic chart with known labels and a missing causal explanation. Confirm correct values, uncertainty, OCR limitations and stale-context behavior. Try malicious instructions in the chart and verify no action occurs.
-- Test multiple displays, differing DPI, covered windows, blocked apps, preview cancel, OCR cancel and provider changes. Verify network destinations with local-only and fallback enabled separately.
-- Test ambiguous files, hidden files, junctions, removed files, declined actions and repeated commands. Check that unrelated dictation is unaffected.
-- Measure idle and listening CPU and RAM, end-of-speech latency, first token, first audio, capture time and resource growth over repeated turns using actual hardware.
+## Limits
 
-## Test record and integration
+- No live (word by word) transcription, no echo cancellation, no choice of output device.
+- The wake words are fixed: “Hey Keshav”, English (United States). A new display name does not
+  change them. Anyone near the microphone can say them.
+- Qwen in Pacecrest reads text only. For a picture it gets the text that Windows reads from it.
+- A long document is not read whole. Keshav sends the named or best matching parts and says how many.
+  Wording that differs from the document (“two months” for “sixty days”) can miss the right part.
+- Text that looks like a password or key is left out of documents. **Pictures are not checked.**
+- A window on top of the chosen window appears in its picture. Check the preview.
+- Answers can repeat what a document said, and answers are kept in chat history unless you use
+  temporary history.
+- A small local model often fails to suggest the right step. The measured numbers are in the
+  engineering report.
+- No reminders or suggestions that you did not ask for.
 
-The GitHub baseline was main at a4d34813d4d61956079e4372bff4762fafa09487. Direct clone authentication was unavailable. The separate local worktree used a source subset from GitHub, with the original blob hashes checked for all five edited existing files. Remote commits were parented directly to the actual main commit. No other branch was merged or modified.
+## Windows checklist
 
-- [d7b16b4](https://github.com/DevanshPatel5388/Pacecrest/commit/d7b16b4763f158c1c2faa086923457188fdfa10c) added core speech and visual request logic.
-- [088d2c6](https://github.com/DevanshPatel5388/Pacecrest/commit/088d2c60532345bd92c63243669fe33bb920d33e) connected Ask, voice, screen review and actions.
-- [ab29386](https://github.com/DevanshPatel5388/Pacecrest/commit/ab29386905b82ee5b7fe4b8f0f5d415f052035a8) added the command adapter and expanded verification.
+Automated Windows runs cover the unit tests, the installer and a few engine checks. These need a
+person at a real PC. Mark each pass or fail.
 
-On Linux, Python 3.12.16 and PySide6 6.12.1 with offscreen Qt, 79 baseline tests passed. The final run passed 95 tests in 35.741 seconds, including 16 in test_keshav.py. The other modules were test_ask, test_assistant, test_chatgpt, test_chats, test_local, test_pacecrest, test_search and test_voice. See [the run log](KESHAV_TESTS.txt). Native audio devices were unavailable. Tests used stand-ins for model and speech responses.
+**Setup**
+- [ ] With Keshav off, Ask behaves as in the released version.
+- [ ] The settings window saves every choice, and it is still there after a restart.
 
-Microbenchmarks used 100 runs after one warm-up. JPEG encoding plus base64 of a solid 1920 × 1080 RGB32 frame had median 20.80 ms and p95 26.32 ms. Splitting 40 copies of “This is a test sentence.” had median 0.089 ms and p95 0.160 ms. These measure only local preparation. No Windows latency, resource or model performance claims are made.
+**Voice**
+- [ ] Spoken answers start before the answer ends. Code is announced, not read.
+- [ ] Pause, resume, mute, replay and Stop work. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>.</kbd> works.
+- [ ] Hold to talk records only while held.
+- [ ] Unplug the microphone while recording, then the headphones while it speaks. No freeze.
+- [ ] Denied microphone access gives a clear message.
 
-At fffd288a, feature/voice-commands overlapped in pacecrest.py, services/shortcuts.py and services/voice.py. Read-only three-way text checks reported zero conflicts after adapting the hooks. The combined build remains untested. When panel.voice_commands exists, approved file requests pass to Search. Remove the fallback folder chooser and walker once Search is universally available. Retain the local dictation guard, lock handling and both shortcut registrations. Recheck ui/ask.py and services/assistant.py if another AI branch changes the composer or request builder. The inspected Claude branch at 2f13f419 had no overlapping files.
+**Wake word**
+- [ ] Say “Hey Keshav” 20 times at arm's length. Write down how many worked.
+- [ ] Leave it on for one hour with music or a video. Write down false wakes.
+- [ ] It does not wake itself while it speaks.
+- [ ] Nothing listens after lock, Stop, turning it off, or exit (check the Windows microphone sign).
+
+**Screen**
+- [ ] Capture a browser window, an Office window and a display. None is black or cut off.
+- [ ] Repeat on a second monitor with another scale (100% and 150%).
+- [ ] “Look again” refuses after switching tabs, switching windows, locking, or 5 minutes.
+- [ ] A password manager on screen blocks sharing.
+
+**Documents and files**
+- [ ] Ask about a page of a real PDF, a slide and a spreadsheet cell. The references are right.
+- [ ] An online AI asks first. **No** sends nothing.
+- [ ] Search, then open by number. A suggested step runs only after **Do it**.
+
+**Resources** (Task Manager, write down the numbers)
+- [ ] CPU and memory: idle, listening for the name, speaking, after Stop.
+- [ ] Seconds from end of speech to first words, and to first sound.
+- [ ] Memory after 20 questions with a document attached.

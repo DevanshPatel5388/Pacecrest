@@ -736,9 +736,10 @@ class Keshav(QObject):
 
     def action(self, verb, name, kind="any", report=None):
         """@param report called with an Outcome, for a step of a plan."""
+        asked = report is None                  # Typed or spoken, not a step the person clicked.
         report = report or (lambda outcome: self.notice(outcome.message) if outcome.state != "success" else None)
         if verb == "open" and (name in APPS or name in SETTINGS_NAMES):
-            if report.__name__ == "<lambda>" and not self.ask_yes(f"Open {name}?"):
+            if asked and not self.ask_yes(f"Open {name}?"):
                 return
             if windows.locked() or not launch(name):
                 report(Outcome("execution_failure", f"Windows could not open {name}"))

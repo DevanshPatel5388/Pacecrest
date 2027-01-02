@@ -71,8 +71,8 @@ def material(folder, name, text, question):
     return extra, question + "\n\n" + wrap(document.name, body) + remind(question), sent
 
 
-def evaluate(bot, model, folder, out):
-    system = SYSTEM.format(day=date.today().strftime("%A, %d %B %Y"))
+def evaluate(bot, model, folder, out, day=None):
+    system = SYSTEM.format(day=day or date.today().strftime("%A, %d %B %Y"))
     times, log = [], []
 
     def run(title, extra, question):

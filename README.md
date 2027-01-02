@@ -89,6 +89,31 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 - Type `10 min` or `tea 4 minutes` to start a quick timer. It counts down in the notch.
 - Or send your words to the AI you connected. Nothing you type is sent anywhere unless you choose **Ask AI**.
 
+#### Voice commands
+
+Click the microphone in Search (or press **Ctrl + Alt + V**, configurable under Shortcuts).
+Speak a short command, for example:
+
+- **Open Networking folder**, **Open Assignment.pdf**, or **Find résumé**.
+- **Open Calculator** or **Open Notepad**; open a previously saved site, note or project by name.
+- **Start a 25-minute timer**, **Set volume to 40 percent**, **Pause music**, or **Take a screenshot**.
+
+First select **Settings > Voice > Voice command locations and aliases** and add the local
+folders you want Pacecrest to search. You can assign a personal name to a supported file
+or folder inside those locations. Duplicate or approximate matches are shown for you to
+choose; only a unique exact match from a completed search opens automatically. Say
+“Open the first one” for a displayed choice, or use the keyboard or mouse.
+
+Commands use the existing offline speech reader even if ordinary dictation is set to a
+connected AI. The **57 MB** speech model must already be downloaded explicitly. There is
+no automatic cloud fallback, no listening in the background and no whole-drive indexing.
+The microphone stops after silence or after 20 seconds; closing the notch cancels the command.
+Only approved local folders and supported document/media formats are searched. Hidden,
+system, linked and network locations, executables and scripts are excluded. Folder grants
+and aliases are encrypted for the Windows account and excluded from portable backups.
+Removing a grant revokes access. Search limits may require selecting a smaller folder.
+Voice commands do not execute arbitrary shell commands or destructive actions.
+
 ### A notch that shows what matters
 
 <img src="docs/notch.png" alt="The closed notch at rest, with music, with music and a timer, and with a timer" width="860">
@@ -357,6 +382,7 @@ More detail: [Projects and actions](PROJECTS.md).
 | Keys | What they do |
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> | Open or close the search |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> | Speak a local voice command |
 | <kbd>Esc</kbd> | Close it |
 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Next page. Add <kbd>Shift</kbd> to go back |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> | Write a quick note |

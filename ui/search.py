@@ -9,6 +9,7 @@ from ui.icons import SHAPES, icon
 from ui.material import tile
 from ui.physics import SLIDE, Value
 from ui.ink import PAPER
+from ui.voice import MicButton
 
 FIELD, ROW, HEAD, TOP = 48, 40, 24, 10
 
@@ -110,8 +111,9 @@ class Results(Element, QWidget):
                 p.drawText(QRectF(10, y + 6, 28, 28), Qt.AlignCenter, row.mark)
             p.setFont(font(12))
             p.setPen(QColor(QUIET))
-            wide = p.fontMetrics().horizontalAdvance(row.does)
-            p.drawText(QRectF(self.width() - wide - 14, y, wide + 2, ROW), Qt.AlignVCenter, row.does)
+            does = p.fontMetrics().elidedText(row.does, Qt.ElideLeft, max(65, self.width() // 3))
+            wide = p.fontMetrics().horizontalAdvance(does)
+            p.drawText(QRectF(self.width() - wide - 14, y, wide + 2, ROW), Qt.AlignVCenter, does)
             p.setFont(font(17 if row.head == "Sum" else 13, QFont.DemiBold))
             p.setPen(QColor(WHITE))
             room = self.width() - wide - 80
@@ -123,36 +125,74 @@ class SearchPage(QWidget):
     """The box and its results. The page is as tall as they need."""
     resized = Signal()
     leave = Signal()
+    command_edited = Signal()
+    command_submitted = Signal(str)
 
-    def __init__(self, look):
+    def __init__(self, look, voice=None):
         """@param look returns the rows for what was typed."""
         super().__init__()
         self.look = look
+        self.command_mode = False
         self.box = Field(self)
         self.box.setPlaceholderText("Find a clip, site or action, type a sum, or ask")
         self.box.setAccessibleName("Search or ask")
         self.box.setMaxLength(2000)
         self.box.setStyleSheet("QLineEdit{font-size:17px;font-weight:500;border-radius:16px;padding:0 16px 0 44px;}")
         Magnifier(self.box)
+        self.mic = MicButton(voice, "Search", "Speak a command (on this PC)") if voice else None
+        if self.mic:
+            self.mic.setParent(self)
+            self.box.setStyleSheet("QLineEdit{font-size:17px;font-weight:500;border-radius:16px;padding:0 60px 0 44px;}")
         self.results = Results()
         self.results.setParent(self)
         self.box.textChanged.connect(self.refresh)
         self.box.step.connect(lambda way: self.results.choose(self.results.at + way))
-        self.box.returnPressed.connect(lambda: self.run(self.results.at))
+        self.box.returnPressed.connect(self.enter)
         self.box.leave.connect(self.leave)
         self.results.picked.connect(self.run)
 
     def refresh(self):
         before = self.tall()
-        self.results.show_rows(self.look(self.box.text().strip())[:MOST + 1])
+        if self.command_mode:
+            self.command_edited.emit()
+            if self.box.text().strip():
+                self.results.show_rows([])
+            else:
+                self.command_mode = False
+                self.results.show_rows(self.look("")[:MOST + 1])
+        else:
+            self.results.show_rows(self.look(self.box.text().strip())[:MOST + 1])
         if self.tall() != before:
             self.resized.emit()
 
     def start(self):
         """Empty the box and wait for words."""
+        self.command_mode = False
         self.box.clear()
         self.refresh()
         self.box.setFocus()
+
+    def command(self, text, rows=()):
+        """A private transcript is not a normal search or an Ask AI suggestion."""
+        before = self.tall()
+        self.command_mode = True
+        self.box.blockSignals(True)
+        self.box.setText(text)
+        self.box.blockSignals(False)
+        self.results.show_rows(list(rows))
+        if self.tall() != before:
+            self.resized.emit()
+
+    def clear_command(self):
+        if self.command_mode:
+            self.command("", [])
+            self.command_mode = False
+
+    def enter(self):
+        if self.command_mode and not self.results.rows:
+            self.command_submitted.emit(self.box.text())
+        else:
+            self.run(self.results.at)
 
     def run(self, at):
         if 0 <= at < len(self.results.rows):
@@ -170,6 +210,9 @@ class SearchPage(QWidget):
     def resizeEvent(self, event):
         self.box.setGeometry(0, TOP, self.width(), FIELD)
         self.results.setGeometry(0, TOP + FIELD + 4, self.width(), self.results.height())
+        if self.mic:
+            self.mic.move(self.width() - self.mic.width() - 9, TOP + (FIELD - self.mic.height()) // 2)
+            self.mic.raise_()
 
 
 class Magnifier(QWidget):

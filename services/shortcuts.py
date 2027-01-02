@@ -6,6 +6,7 @@ ACTIONS = {     # name: (what it does, the keys it starts with). No keys means o
     "speak": ("Speak a note", "Ctrl+Alt+M"),
     "hide": ("Hide or show the notch", "Ctrl+Alt+H"),
     "paste": ("Paste the next queued item", ""),
+    "commands": ("Speak a voice command", "Ctrl+Alt+V"),
 }
 MODS = {"Ctrl": 2, "Alt": 1, "Shift": 4}
 KEYS = {"Space": 0x20, "PageUp": 0x21, "PageDown": 0x22, "End": 0x23, "Home": 0x24, "Left": 0x25, "Up": 0x26,

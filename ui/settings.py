@@ -307,6 +307,9 @@ class SettingsPage(QWidget):
         self.connect_ai.setObjectName("primary")
         self.mic_access = Button("Microphone access in Windows")
         self.line(column, self.get_voice, self.connect_ai, self.drop_voice, self.mic_access, None)
+        self.command_places = Button("Voice command locations and aliases")
+        self.line(column, self.command_places, None)
+        self.hint(column, "Voice commands in Search always stay on this PC. Choose folders they can find.")
         self.speak_send = self.switch(column, "Send my question as soon as I stop speaking", True,
                                       "When this is off, your words wait in the box until you press Enter.")
 
@@ -324,8 +327,8 @@ class SettingsPage(QWidget):
             text = ("Free and private: your voice never leaves this PC. It needs one download from huggingface.co. "
                     "Good for clear speech; your AI is more accurate in other languages.")
         self.about_voice.setText(text)
-        self.get_voice.setVisible(not ai and not voice.has_model and voice.engine.is_file())
-        self.drop_voice.setVisible(not ai and voice.has_model)
+        self.get_voice.setVisible(not voice.has_model and voice.engine.is_file())
+        self.drop_voice.setVisible(voice.has_model)
         self.connect_ai.setVisible(ai and not names)
         if not voice.loading:
             self.get_voice.setText(f"Download ({MODEL_SIZE} MB)")

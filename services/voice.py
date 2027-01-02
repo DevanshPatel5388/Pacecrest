@@ -18,7 +18,8 @@ from urllib.request import Request, urlopen
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
 
 RATE = 16000            # samples a second, what speech models listen to
-MOST = 300              # seconds of one recording
+MOST = 300              # seconds of ordinary dictation
+COMMAND_MOST = 20       # a desktop command is brief
 PAUSE = 1.8             # seconds of silence that end a question
 WAIT = 8                # seconds without any word that end a question
 SOFT = 260              # loudness below which nothing counts as speech
@@ -184,7 +185,12 @@ class Voice(QObject):
 
     @property
     def ready(self):
-        return bool(self.assistant.ears()) if self.with_ai else self.has_model and self.engine.is_file()
+        return self.ready_for("")
+
+    def ready_for(self, who):
+        """Voice commands always use the offline reader, even with cloud dictation selected."""
+        return (bool(self.assistant.ears()) if self.with_ai and who != "Search"
+                else self.has_model and self.engine.is_file())
 
     def set_with_ai(self, on):
         self.with_ai = on
@@ -252,10 +258,14 @@ class Voice(QObject):
         @param who comes back with heard. @param patient waits through every silence, for longer notes.
         """
         if self.listening:
-            self.finish()
-        elif self.writing:
+            if self.asked_by == who:
+                self.finish()
+            else:
+                self.said.emit("Stop the other microphone first")
+        elif self.writing or self.process.state() != QProcess.NotRunning:
             self.said.emit("Still writing down what you said")
-        elif not self.ready:
+        elif not self.ready_for(who):
+            self.asked_by = who
             self.unready.emit()
         else:
             self.sound.clear()
@@ -279,8 +289,10 @@ class Voice(QObject):
             self.quiet, self.spoke = 0.0, True
         else:
             self.quiet += length
-        if len(self.sound) >= MOST * RATE * 2:
-            self.said.emit(f"Stopped after {MOST // 60} minutes")
+        limit = COMMAND_MOST if self.asked_by == "Search" else MOST
+        if len(self.sound) >= limit * RATE * 2:
+            self.said.emit(f"Stopped after {limit} seconds" if limit == COMMAND_MOST else
+                           f"Stopped after {limit // 60} minutes")
             self.finish()
         elif not self.patient and self.quiet >= (PAUSE if self.spoke else WAIT):
             self.finish()
@@ -289,8 +301,8 @@ class Voice(QObject):
         """Stop listening and write it down."""
         if not self.listening:
             return
-        self.ear.stop()
         self.listening = False
+        self.ear.stop()
         raw = bytes(self.sound)
         self.sound.clear()
         self.level.emit(0.0)
@@ -303,10 +315,10 @@ class Voice(QObject):
 
     def cancel(self):
         """Stop, and forget what was said."""
+        self.listening = self.writing = False
         self.ear.stop()
         self.sound.clear()
         self.number += 1
-        self.listening = self.writing = False
         if self.process.state() != QProcess.NotRunning:
             self.process.kill()
         self.changed.emit()
@@ -317,7 +329,7 @@ class Voice(QObject):
         self.number += 1
         self.writing = True
         self.changed.emit()
-        if self.with_ai:
+        if self.with_ai and self.asked_by != "Search":
             number, tongue, links = self.number, self.tongue, self.assistant.ears()
             self.said.emit(f"{links[0].service.name} is writing it down\u2026" if links else "Writing it down\u2026")
             sound = as_wave(raw)
@@ -334,6 +346,9 @@ class Voice(QObject):
             threading.Thread(target=run, daemon=True).start()
             return
         self.said.emit("Writing it down\u2026")
+        if self.asked_by == "Search" and not self.ready_for("Search"):
+            self.take(self.number, "", "Download the offline voice reader first")
+            return
         try:
             (self.folder / "said.wav").write_bytes(as_wave(raw))
         except OSError:
@@ -351,7 +366,8 @@ class Voice(QObject):
         good = code == 0 and status == QProcess.NormalExit
         if self.writing:
             self.take(self.number, out if good else "",
-                      "" if good else "This PC could not write it down. Choose your AI for it in Settings, Voice.")
+                      "" if good else ("The offline voice reader could not write it down." if self.asked_by == "Search"
+                                       else "This PC could not write it down. Choose your AI for it in Settings, Voice."))
 
     def broke(self, error):
         if error == QProcess.FailedToStart:

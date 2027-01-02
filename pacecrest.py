@@ -29,6 +29,7 @@ from services.local import Engine
 from services.camera import Camera
 from services.convert import OFFICE, PDF, Converter, fits
 from services.countdown import asked, spell
+from services.commands import Locations
 from services.finder import Row, find
 from services.guard import EXPIRY, HELD, NOTICE, UNDO, Guard
 from services.hello import NONE, Hello
@@ -55,6 +56,7 @@ from services.voice import TONGUES, Voice
 from tasks import Tasks
 from ui.ask import AskPage, TranslatePage
 from ui.clipboard import ClipboardPage
+from ui.commands import Commands
 from ui.documents import DocumentsPage
 from ui.elements import BLUE, Button, Glide, IconButton
 from ui.home import HomePage
@@ -228,7 +230,8 @@ class Pacecrest(QWidget):
         self.more.opened.connect(self.open_page)
         self.more.pinned.connect(self.set_pin)
         self.tabs.addTab(self.more, "More")
-        self.finder = SearchPage(self.look_up)
+        self.finder = SearchPage(self.look_up, self.voice)
+        self.voice_commands = Commands(self, Locations(folder / "voice-locations.dat" if self.windows else None, protect))
         self.finder.resized.connect(self.notch.grow)
         self.finder.leave.connect(lambda: self.open_page("Home"))
         self.tabs.addTab(self.finder, "Search")
@@ -397,6 +400,7 @@ class Pacecrest(QWidget):
         page.writer.currentIndexChanged.connect(lambda i: self.voice.set_with_ai(i == 1))
         page.tongue.currentTextChanged.connect(lambda name: setattr(self.voice, "tongue", TONGUES[name]))
         page.get_voice.clicked.connect(self.load_voice)
+        page.command_places.clicked.connect(self.voice_commands.manage)
         page.drop_voice.clicked.connect(self.voice.forget_model)
         page.connect_ai.clicked.connect(lambda: (self.open_page("Ask"), self.ask.open_panel(self.ask.form)))
         page.mic_access.clicked.connect(lambda: self.browse(QUrl("ms-settings:privacy-microphone")))
@@ -411,7 +415,7 @@ class Pacecrest(QWidget):
         page.sure.clicked.connect(self.bring_backup)
         self.found = None       # a backup that was opened and waits for a yes
         self.key = Hotkeys(self, {"search": self.open_search, "note": self.open_note, "speak": self.speak_note,
-                                  "hide": lambda: self.desktop.hide_notch()})
+                                  "hide": lambda: self.desktop.hide_notch(), "commands": self.speak_command})
         for box in page.keys.values():
             box.waiting.connect(self.key.pause)
         QApplication.instance().installNativeEventFilter(self.key)
@@ -508,7 +512,9 @@ class Pacecrest(QWidget):
         self.open_page("Settings")
         self.options.show_group("Voice")
         self.notch.expand()
-        self.status.setText("Choose who writes down what you say, then click the microphone again")
+        self.status.setText("Download the offline voice model for commands. Nothing is sent online."
+                            if self.voice.asked_by == "Search" else
+                            "Choose who writes down what you say, then click the microphone again")
 
     def voice_moved(self):
         if self.voice.listening:
@@ -522,14 +528,24 @@ class Pacecrest(QWidget):
 
     def words_heard(self, who, text):
         """Put spoken words where they belong, also when the notch has closed meanwhile."""
-        if who == "Notes":
+        if who == "Search":
+            self.voice_commands.spoken(text)
+        elif who == "Notes":
             self.note_page.hear_words(text)
             if not self.is_open:
                 self.tell("Note written", "mic", 0)
         elif who == "Ask":
             self.ask.hear_words(text, self.options.speak_send.isChecked() and self.is_open)
-        else:
+        elif who == "Translate":
             self.translate.hear_words(text)
+
+    def speak_command(self):
+        """The dedicated shortcut is deliberate; no always-listening microphone."""
+        if self.windows and locked():
+            return
+        if not (self.is_open and self.tabs.name == "Search"):
+            self.open_search()
+        self.voice.toggle("Search")
 
     def speak_note(self):
         """Start an empty note and listen, or stop and write it down."""
@@ -656,7 +672,8 @@ class Pacecrest(QWidget):
 
     def rested(self):
         """The notch is closing. The camera must be off by the time it has closed."""
-        self.voice.finish()         # Nothing listens while the notch is closed. What was said is kept.
+        self.voice_commands.leave()  # A command cannot execute after closing the notch.
+        self.voice.finish()         # Ordinary dictation keeps what was said.
         self.home.rest()
         if self.tabs.name == "Search":  # Next time the notch is clicked, it opens on Home.
             self.tabs.open("Home")
@@ -814,6 +831,8 @@ class Pacecrest(QWidget):
         self.tabs.open(name)
 
     def page_changed(self, name):
+        if name != "Search":
+            self.voice_commands.leave()
         self.show_tab(name)
         self.home.rest()
         self.show_note()
@@ -1163,6 +1182,7 @@ class Pacecrest(QWidget):
         self.reminders.timer.stop()
         self.phone.stop()
         self.reader.stop()
+        self.voice_commands.leave()
         self.voice.stop()
         clock.active.clear()
         self.notes.stop()
@@ -1516,6 +1536,9 @@ class Pacecrest(QWidget):
         """Lock, sleep or another user: nothing that was cleared comes back after this."""
         self.guard.forget()
         self.hello.cancel()
+        self.voice_commands.leave()
+        if self.tabs.name == "Search":
+            self.notch.collapse()
 
     def clear(self):
         """Forget the history. Pins stay, and ordinary text can come back for a few seconds."""

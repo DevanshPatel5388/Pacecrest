@@ -12,7 +12,7 @@ from services import commands as legacy
 
 FILE_TYPES = {
     "pdf": (".pdf",), "spreadsheet": (".xlsx", ".ods", ".csv"),
-    "presentation": (".pptx", ".odp"), "document": (".pdf", ".docx", ".odt", ".txt", ".md", ".rtf"),
+    "slide": (".pptx", ".odp"), "presentation": (".pptx", ".odp"), "document": (".pdf", ".docx", ".odt", ".txt", ".md", ".rtf"),
     "word document": (".docx", ".odt"), "image": (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"),
     "photo": (".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"),
     "video": (".mp4", ".mkv", ".webm"), "audio": (".mp3", ".wav", ".flac", ".m4a"),
@@ -73,6 +73,8 @@ def valid(intent):
     if type(intent) is not Intent or type(intent.criteria) is not Criteria:
         return False
     c = intent.criteria
+    if not all(type(value) is str for value in (intent.action, intent.source, intent.confidence, c.scope, c.order)):
+        return False
     if not (type(intent.target) is str and type(intent.kind) is str and
             type(intent.value) is int and type(intent.reference) is int and
             type(intent.steps) is tuple and type(c.extensions) is tuple and
@@ -167,7 +169,7 @@ def constraints(text, now):
             begin = day.replace(year=year, month=i, day=1)
             dates["in " + name.casefold()] = (begin, (begin + timedelta(days=32)).replace(day=1))
     pattern = "|".join(sorted(dates, key=len, reverse=True))
-    m = re.search(r"(?:^| )(?:i (?:worked on|edited|modified|updated|created|saved|downloaded|was working on) |(?:edited|modified|updated|saved|downloaded|from|created) )?(" + pattern + r")$", text)
+    m = re.search(r"(?:^| )(?:i (?:worked on|edited|modified|updated|revised|created|saved|downloaded|was working on) |(?:edited|modified|updated|revised|saved|downloaded|from|created) )?(" + pattern + r")$", text)
     if m:
         begin, end = dates[m[1]]
         created = "created" in m[0]
@@ -241,7 +243,7 @@ def parse(text, now=None):
         return Intent("previous_page")
     if re.search(r"\b(?:if i|hypothetically|as an example|for example|how to|what happens if)\b", words):
         return None
-    words = re.sub(r"^bring up (?=(?:the )?(?:\w+|\d+) (?:search )?result$)", "open ", words)
+    words = re.sub(r"^(?:bring up|pull up) (?=(?:the )?(?:\w+|\d+) (?:search )?result$)", "open ", words)
     old = legacy.parse(words)
     if old and old.action in CONTROLS:
         return Intent(old.action, value=old.value)
@@ -290,7 +292,7 @@ def parse(text, now=None):
         _, c = constraints(words, now)
         if c != Criteria():
             return Intent("refine", criteria=c)
-    m = re.fullmatch(r"(open|opn|pull up|bring up|take me to|go to|launch|start|switch to|find|fnd|search for|look for|locate|retrieve|track down|look up|show me|show|where is|where are|i need|i want to see|resume) (.+)", words)
+    m = re.fullmatch(r"(open|opn|pull up|bring up|take me to|go to|launch|start|switch to|find|fnd|search for|look for|locate|retrieve|track down|look up|list|show me|show|where is|where are|i need|i want to see|resume) (.+)", words)
     if not m:
         return None
     verb, text = m.groups()

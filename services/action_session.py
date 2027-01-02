@@ -57,6 +57,14 @@ class Result:
     excerpt: str = field(default="", repr=False)
     version: int = 1
 
+    @property
+    def completed(self):
+        return (self.request,) if self.state in ("success", "requested") else ()
+
+    @property
+    def error(self):
+        return "" if self.complete else self.state
+
 
 @dataclass(frozen=True)
 class Capability:
@@ -182,6 +190,8 @@ class Session:
             return reply("unsupported", "Unknown capability.")
         if not caps[op].available:
             return reply("denied", "Required access is unavailable.")
+        if stopped():
+            return reply("cancelled", "Request stopped.")
         if op == "apps":
             if (r.intent is not None or r.query or r.reference or r.ordinal or not commands.safe_words(r.name)
                     or not r.name.strip() or classify(r.name) != ORDINARY):
@@ -202,11 +212,11 @@ class Session:
                     or bool(i.criteria.content) != (op == "content")
                     or any(classify(x) != ORDINARY for x in (i.target, i.criteria.content) if x)):
                 return reply("invalid", "Expected a local file or folder query.")
-            if op == "content" and self.approve(op, i) is not True:
-                return reply("denied", "Content search declined.")
             scope = i.criteria.scope
             roots = discovery.scoped_roots(scope, self.roots())
-            if not roots or stopped():
+            if op == "content" and self.approve(op, i) is not True:
+                return reply("denied", "Content search declined.")
+            if not roots or stopped() or roots != discovery.scoped_roots(scope, self.roots()):
                 return reply("denied", "No available search scope.")
             found = commands.search(i, roots, cancelled=stopped)
             live = discovery.scoped_roots(scope, self.roots())

@@ -18,7 +18,8 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if sys.platform != "win32":          # Windows has no fonts without a real screen platform.
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from services import keshav_docs as docs
 from services.keshav import Sentences

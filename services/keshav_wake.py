@@ -13,6 +13,9 @@ try {
   $g.Culture = [cultureinfo]'en-US'
   $g.Append('Hey Keshav')
   $r.LoadGrammar([System.Speech.Recognition.Grammar]::new($g))
+  # Ordinary dictation competes for the words, so that similar ones are not taken for the name.
+  # Its results are never read or kept: only the confidence of the name is printed.
+  $r.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new())
   $r.SetInputToDefaultAudioDevice()
   [Console]::WriteLine('ready')
   while ($true) {

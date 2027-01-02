@@ -432,6 +432,22 @@ class Flows(Window):
         self.assertEqual(ended(), "multiple_matches")
         self.assertNotIn(str(folder), str(outcomes))
 
+    def test_small_local_model_is_offered_no_steps_and_reads_the_request_last(self):
+        (self.root / "notes.txt").write_text("The printer uses toner TN-450.")
+        self.k.attach_path(self.root / "notes.txt")
+        for _ in range(100):
+            QTest.qWait(10)
+            if not self.k.job:
+                break
+        qwen = Link("qwen", "", "Qwen3.5 2B")
+        turn = self.k.prepare("Which toner?", None, qwen, "Qwen3.5 2B", "")
+        self.assertGreater(turn.material.rfind("Which toner?"), turn.material.rfind("<<<end of shared material>>>"))
+        self.k.forget()
+        turn = self.k.prepare("launch notepad", None, qwen, "Qwen3.5 2B", "")
+        self.assertFalse(turn.offer)
+        self.assertNotIn("pacecrest", turn.system)
+        self.assertTrue(self.k.prepare("launch notepad", None, self.bot.links[0], "gpt-4o", "").offer)
+
     def test_kept_snapshot_only_for_the_same_model(self):
         self.k.keep_look("keep", ("picture-data", ""), None, "", None, ("openai", "", "gpt-4o"), "Display 1")
         with self.model("It falls in May."):

@@ -22,7 +22,7 @@ from services import context, hud, keshav_docs as docs
 from services.chats import Chats
 from services.keshav import Speaker, find, allowed
 from services.keshav_actions import OFFER, EngineAdapter, Outcome, Plan, Step, read_plan
-from services.keshav_context import STALE, UNTRUSTED, Context, Item, wrap
+from services.keshav_context import STALE, UNTRUSTED, Context, Item, remind, wrap
 from services.keshav_memory import Memory
 from services.keshav_route import route, strip_name
 from services.keshav_vision import by_name, sees
@@ -33,7 +33,7 @@ from ui.keshav_screen import Review, Watch, cut, grab, jpeg, safe, sources, titl
 from ui.keshav_tray import Tray
 
 DEFAULTS = dict(temporary=False, enabled=False, name="Keshav", mode=2, brief=False, local=False,
-                voice="", speed=0, volume=85, mic="", root="", threshold=80, follow=0,
+                voice="", speed=0, volume=85, mic="", root="", threshold=70, follow=0,
                 suggest=True, memory=False, wake_closed=False, chime=False)
 MODES = ["Text only", "Voice · hide transcript", "Voice and text"]
 APPS = {"calculator": ("calc.exe", "calculator:"), "notepad": ("notepad.exe", ""),
@@ -465,7 +465,7 @@ class Keshav(QObject):
             room = ROOM_LOCAL if stays else ROOM_CLOUD
             if link.kind == "qwen":
                 # Qwen has a small window: leave room for the prompt, the question and the answer.
-                spare = context.LOCAL_ROOM - context.weigh(system) - context.weigh(text) - 600
+                spare = context.LOCAL_ROOM - context.weigh(system) - 2 * context.weigh(text) - 600
                 room = min(room, max(0, spare) * 2)
             blocks = []
             for item in documents:
@@ -478,7 +478,7 @@ class Keshav(QObject):
                 refs |= sent
                 notes.append(f"{item.value.name}: {len(parts)} of {len(item.value.parts)} parts sent")
             if blocks:
-                turn.material = "\n\n" + "\n\n".join(blocks)
+                turn.material = "\n\n" + "\n\n".join(blocks) + remind(text)
                 example = "[" + sorted(refs)[0] + "]"
                 turn.system += "\n\n" + docs.CITE.format(example=example)
         if capture is None:
@@ -488,7 +488,9 @@ class Keshav(QObject):
             turn.system += "\n" + UNTRUSTED
         if self.prefs["memory"]:
             turn.system += self.memory.guidance()
-        if self.prefs["suggest"] and not untrusted:
+        # Measured: the small models of Qwen on this PC name no correct step, and the extra
+        # instructions only confuse them.
+        if self.prefs["suggest"] and not untrusted and link.kind != "qwen":
             turn.system += OFFER
             turn.offer = True
         turn.refs = frozenset(refs)

@@ -8,7 +8,7 @@ GitHub shows at most ten notes of one step, so long reports are cut off; the art
 import sys
 from pathlib import Path
 
-PIECE, MOST = 30000, 10
+PIECE, MOST = 3800, 10          # GitHub cuts a note at about 4,000 characters
 
 
 def pieces(folder):
@@ -19,6 +19,8 @@ def pieces(folder):
             text = text[-3000:]                     # Only the end matters: why a script stopped.
             if not text.strip():
                 continue
+        if path.name == "keshav-models.md":         # The tables only: answers are in the artifact.
+            text = "\n".join(line for line in text.splitlines() if line.startswith(("|", "## ")))
         for at in range(0, len(text), PIECE):
             yield f"{path.name} {at // PIECE + 1}", text[at:at + PIECE]
 

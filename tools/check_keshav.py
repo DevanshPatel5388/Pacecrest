@@ -177,7 +177,7 @@ def wake():
         said = [WAKE_WORDS, *OTHER_WORDS]
         sets = powershell(SPEAK, dict(SAID="|".join(said), OUT=folder))
         for title, grammar in (("name only", NAME_ONLY),
-                               ("name, with dictation competing", NAME_ONLY + "\n  " + DICTATION)):
+                               ("name, with dictation competing (as the app does)", NAME_ONLY + "\n  " + DICTATION)):
             scores = {}
             for row in powershell(listen_to_files(grammar), dict(OUT=folder), timeout=600):
                 name, _, score = row.partition(":")
@@ -186,7 +186,7 @@ def wake():
             others = [score for number, found in scores.items() if number for score in found]
             say(f"- Wake grammar, {title}, on speech made by Windows ({sets[-1]} voice and speed sets, "
                 "synthetic, no room noise):")
-            for threshold in (70, 80, 90):
+            for threshold in (50, 60, 70, 80, 90):
                 heard = sum(score >= threshold for score in mine)
                 false = sum(score >= threshold for score in others)
                 say(f"    - confidence {threshold}: heard the name {heard}/{len(mine)}, "

@@ -1,3 +1,4 @@
+import sys
 import tempfile
 import threading
 import unittest
@@ -12,7 +13,7 @@ from services.action_session import Request, Session
 
 class Actions(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
+        temp = tempfile.TemporaryDirectory(dir=Path.home() if sys.platform == "win32" else None)
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
         self.file = self.root / "café_report.txt"

@@ -21,6 +21,7 @@ INDEX_SCRIPT = r"""
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') { throw 'STA required' }
 $query = [Console]::In.ReadToEnd()
 $conn = [System.Data.OleDb.OleDbConnection]::new('Provider=Search.CollatorDSO.1;Extended Properties="Application=Windows";')
 try {
@@ -72,11 +73,11 @@ def request(script, data="", timeout=INDEX_TIMEOUT, cancelled=lambda: False):
     encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
     child = None
     try:
-        child = subprocess.Popen([str(exe), "-NoLogo", "-NoProfile", "-NonInteractive",
+        deadline = time.monotonic() + timeout
+        child = subprocess.Popen([str(exe), "-NoLogo", "-NoProfile", "-NonInteractive", "-Sta",
                                   "-EncodedCommand", encoded], stdin=subprocess.PIPE,
                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                  shell=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        deadline = time.monotonic() + timeout
         payload = data.encode("utf-8")
         while not cancelled():
             remaining = deadline - time.monotonic()
@@ -136,7 +137,7 @@ def candidates(roots, command, cancelled=lambda: False, runner=request):
     if not query or cancelled():
         return None
     rows = runner(INDEX_SCRIPT, query, INDEX_TIMEOUT, cancelled)
-    if rows is None:
+    if rows is None or cancelled():
         return None
     # Even local catalog data is untrusted: no path examined here.
     return tuple(x for x in rows[:MAX_ROWS] if type(x) is str and 0 < len(x) <= 1024 and "\0" not in x)
@@ -144,7 +145,7 @@ def candidates(roots, command, cancelled=lambda: False, runner=request):
 
 def start_apps(cancelled=lambda: False, runner=request):
     rows = runner(APPS_SCRIPT, "", APP_TIMEOUT, cancelled)
-    if rows is None:
+    if rows is None or cancelled():
         return ()
     return tuple((r["name"], r["id"]) for r in rows[:512]
                  if type(r) is dict and set(r) == {"name", "id"}

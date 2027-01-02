@@ -42,6 +42,7 @@ class Program:
     name: str
     path: Path
     identity: tuple
+    registration: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -130,13 +131,13 @@ def programs(target, cancelled=lambda: False, include_packaged=True):
                             examined += 1
                             try:
                                 with winreg.OpenKey(key, name) as item:
-                                    yield item
+                                    yield item, (hive, view, subkey + "\\" + name)
                             except OSError:
                                 continue
                 except OSError:
                     continue
 
-    for item in entries(r"Software\Microsoft\Windows\CurrentVersion\App Paths"):
+    for item, registration in entries(r"Software\Microsoft\Windows\CurrentVersion\App Paths"):
         try:
             raw, type_ = winreg.QueryValueEx(item, None)
             if type_ == winreg.REG_EXPAND_SZ:
@@ -149,11 +150,11 @@ def programs(target, cancelled=lambda: False, include_packaged=True):
                     friendly = p.name
                 if (rank(friendly) is not None or
                         rank(p.name) is not None):
-                    found[p.path] = replace(p, name=friendly)
+                    found[p.path] = replace(p, name=friendly, registration=(*registration, ""))
         except (OSError, ValueError, TypeError):
             continue
 
-    for item in entries(r"Software\Microsoft\Windows\CurrentVersion\Uninstall"):
+    for item, registration in entries(r"Software\Microsoft\Windows\CurrentVersion\Uninstall"):
         try:
             name, _ = winreg.QueryValueEx(item, "DisplayName")
             if not commands.safe_words(name) or rank(name) is None:
@@ -164,7 +165,7 @@ def programs(target, cancelled=lambda: False, include_packaged=True):
             path = icon_executable(os.path.expandvars(raw) if kind == winreg.REG_EXPAND_SZ else raw)
             p = trusted_program(path) if path else None
             if p:
-                found.setdefault(p.path, replace(p, name=name))
+                found.setdefault(p.path, replace(p, name=name, registration=(*registration, "DisplayIcon")))
         except (OSError, TypeError, ValueError):
             continue
     if include_packaged and not cancelled():
@@ -175,12 +176,31 @@ def programs(target, cancelled=lambda: False, include_packaged=True):
     return () if cancelled() else tuple(found.values())
 
 
+def registered(program):
+    """Re-read the exact registry source captured during discovery."""
+    if type(program) is not Program or len(program.registration) != 4:
+        return False
+    try:
+        import winreg
+        hive, view, key, value = program.registration
+        with winreg.OpenKey(hive, key, 0, winreg.KEY_READ | view) as item:
+            raw, kind = winreg.QueryValueEx(item, value or None)
+        if kind not in (winreg.REG_SZ, winreg.REG_EXPAND_SZ):
+            return False
+        if kind == winreg.REG_EXPAND_SZ:
+            raw = os.path.expandvars(raw)
+        path = icon_executable(raw) if value == "DisplayIcon" else raw
+        return bool(path and Path(path) == program.path)
+    except (ImportError, OSError, TypeError, ValueError):
+        return False
+
+
 def launch(program, active=lambda: True):
     if sys.platform != "win32":
         return False
     if type(program) is PackagedProgram:
         # Require the same current-user registration immediately before launch.
-        if packaged(program.name, program.app_id) != program or (program.name, program.app_id) not in native_search.start_apps():
+        if packaged(program.name, program.app_id) != program or (program.name, program.app_id) not in native_search.start_apps(lambda: not active()):
             return False
         try:
             from services.window_layout import Desk
@@ -192,6 +212,8 @@ def launch(program, active=lambda: True):
         except (OSError, RuntimeError):
             return False
     if type(program) is not Program:
+        return False
+    if not active() or not registered(program):
         return False
     current = trusted_program(str(program.path))
     if not current or current.identity != program.identity or current.path != program.path:

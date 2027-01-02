@@ -19,6 +19,7 @@ MAX_ROOTS, MAX_ALIASES, MAX_ENTRIES, MAX_DEPTH, MAX_RESULTS = 16, 40, 25000, 16,
 MAX_SECONDS = 3
 DOCUMENTS = frozenset(
     ".pdf .docx .xlsx .pptx .odt .ods .odp .txt .md .csv .json .xml .rtf "
+    ".py .js .ts .java .cs .c .cpp .h .hpp .go .rs .sql .css .yaml .yml .toml .ini "
     ".jpg .jpeg .png .webp .bmp .gif .tif .tiff .mp3 .wav .flac .m4a .mp4 .mkv .webm".split()
 )
 PRIVATE = frozenset(("appdata", "windows", "program files", "program files (x86)", "programdata",
@@ -172,7 +173,21 @@ def root_for(path):
     return path
 
 
-def allowed(path, roots, kind=""):
+def grant_snapshot(roots):
+    """Identity of approved directory roots; reject deleted/replaced grants."""
+    entries = []
+    for raw in roots:
+        root = root_for(raw)
+        if root is None:
+            continue
+        try:
+            entries.append((root, fingerprint(root.lstat())))
+        except OSError:
+            continue
+    return tuple(entries)
+
+
+def allowed(path, roots, kind="", source=False):
     """Revalidate at use, including a removed grant or an executable substitution."""
     # Reject out-of-scope candidates lexically *before* touching their paths.
     try:
@@ -193,7 +208,7 @@ def allowed(path, roots, kind=""):
             return None
         if stat.S_ISDIR(info.st_mode) and kind != "file":
             return path
-        if stat.S_ISREG(info.st_mode) and kind != "folder" and path.suffix.casefold() in DOCUMENTS:
+        if stat.S_ISREG(info.st_mode) and kind != "folder" and path.suffix.casefold() in DOCUMENTS and (source or openable(path)):
             return path
     except OSError:
         pass
@@ -218,11 +233,14 @@ def fingerprint(info):
     return (info.st_dev, info.st_ino, info.st_mode,
             0 if stat.S_ISDIR(info.st_mode) else info.st_mtime_ns,
             0 if stat.S_ISDIR(info.st_mode) else info.st_size,
-            0 if stat.S_ISDIR(info.st_mode) else info.st_ctime_ns)
+            0 if stat.S_ISDIR(info.st_mode) else info.st_ctime_ns,
+            0 if stat.S_ISDIR(info.st_mode) else info.st_nlink,
+            getattr(info, "st_file_attributes", 0),
+            getattr(info, "st_birthtime_ns", 0))
 
 
-def verified(match, roots):
-    path = allowed(match.path, roots, "folder" if match.folder else "file")
+def verified(match, roots, source=False):
+    path = allowed(match.path, roots, "folder" if match.folder else "file", source=source)
     try:
         return path if path and match.identity and fingerprint(path.lstat()) == match.identity else None
     except OSError:
@@ -237,6 +255,7 @@ class Found:
     content_limited: bool = False
     total: int = 0
     index_status: str = ""
+    issues: tuple = ()
 
     @property
     def exact(self):
@@ -259,7 +278,12 @@ def score(name, wanted, stem=""):
     return None
 
 
-TEXT_TYPES = frozenset((".txt", ".md", ".csv", ".json", ".xml"))
+SOURCE_TYPES = frozenset(".py .js .ts .java .cs .c .cpp .h .hpp .go .rs .sql .css .yaml .yml .toml .ini".split())
+TEXT_TYPES = frozenset((".txt", ".md", ".csv", ".json", ".xml")) | SOURCE_TYPES
+
+def openable(path):
+    """Never hand source scripts to shell associations; read locally instead."""
+    return Path(path).suffix.casefold() not in SOURCE_TYPES
 MAX_CONTENT_BYTES = 256 * 1024
 MAX_CONTENT_TOTAL = 8 * 1024 * 1024
 ADVANCED_RESULTS = 70
@@ -314,7 +338,7 @@ def read_bytes(path, identity, maximum):
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     fd = os.open(path, flags)
     try:
-        if fingerprint(os.fstat(fd)) != identity:
+        if skipped(path.name, os.fstat(fd)) or fingerprint(os.fstat(fd)) != identity:
             raise OSError("File changed")
         chunks, remaining = [], maximum + 1
         while remaining:
@@ -324,7 +348,7 @@ def read_bytes(path, identity, maximum):
             chunks.append(data)
             remaining -= len(data)
         data = b"".join(chunks)
-        if fingerprint(os.fstat(fd)) != identity:
+        if skipped(path.name, os.fstat(fd)) or fingerprint(os.fstat(fd)) != identity:
             raise OSError("File changed")
         return data[:maximum], len(data), len(data) > maximum
     finally:
@@ -338,18 +362,23 @@ def read_text(path, identity, maximum):
 
 
 def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monotonic,
-           limit=MAX_ENTRIES, progress=None):
+           limit=MAX_ENTRIES, progress=None, authorized=lambda: True, source=False):
     """One bounded on-demand scanner for legacy and advanced intents."""
     start, count, complete = now(), 0, True
     found = {}
     raw_roots = tuple(roots)
-    roots = tuple(r for raw in raw_roots if (r := root_for(raw)) is not None)
+    grants = grant_snapshot(raw_roots)
+    roots = tuple(root for root, _ in grants)
     complete = len(roots) == len(raw_roots)
+
+    def still_granted():
+        return not cancelled() and authorized() and grant_snapshot(roots) == grants
     wanted = command.target
     criteria = getattr(command, "criteria", None)
     advanced = criteria is not None
     from services import document_search, native_search
     content_limited, content_bytes = False, 0
+    issues = set()
     index_status, indexed_mode, index_deadline = "", False, 0
     indexed_count = 0
     rank = name_ranker(wanted) if advanced else lambda name, stem="": score(name, wanted, stem)
@@ -366,7 +395,7 @@ def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monoton
             complete = False
             return
         if info is None:
-            path = allowed(path, roots, command.kind)
+            path = allowed(path, roots, command.kind, source=source)
             if not path:
                 return
             try:
@@ -390,7 +419,7 @@ def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monoton
                 return
             if criteria.content and folder:
                 return
-        path = allowed(path, roots, command.kind)
+        path = allowed(path, roots, command.kind, source=source)
         if not path:
             return
         identity = fingerprint(info)
@@ -402,38 +431,50 @@ def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monoton
             complete = False
             return
         if criteria and criteria.content:
+            if not still_granted():
+                complete = False
+                return
             suffix = path.suffix.casefold()
             if suffix not in TEXT_TYPES | document_search.FORMATS or content_bytes >= MAX_CONTENT_TOTAL:
                 content_limited = True
+                issues.add("unsupported" if suffix not in TEXT_TYPES | document_search.FORMATS else "size_limit")
                 return
             try:
                 if suffix in document_search.FORMATS:
                     budget = min(document_search.MAX_FILE, MAX_CONTENT_TOTAL-content_bytes)
                     if info.st_size > budget:
                         content_limited = True
+                        issues.add("size_limit")
                         return
                     data, used, truncated = read_bytes(path, identity, budget)
                     content_bytes += used
                     if truncated:
                         content_limited = True
+                        issues.add("size_limit")
                         return
                     deadline = index_deadline if indexed_mode else start + MAX_SECONDS
-                    hit, partial = document_search.matches(data, suffix, criteria.content,
-                        cancelled, max(0, deadline-now()))
+                    outcome = document_search.matches(data, suffix, criteria.content,
+                        lambda: not still_granted(), max(0, deadline-now()))
+                    hit, partial = outcome
                     content_limited |= partial
+                    if partial:
+                        issues.add(getattr(outcome, "status", "partial"))
                     if not hit:
                         return
                 else:
                     raw, used, truncated = read_text(path, identity, min(MAX_CONTENT_BYTES, MAX_CONTENT_TOTAL-content_bytes))
                     content_bytes += used
                     content_limited |= truncated
+                    if truncated:
+                        issues.add("size_limit")
                     if folded(criteria.content) not in folded(raw):
                         return
-                if not verified(Match(path, rank, folder=folder, identity=identity), roots):
+                if not still_granted() or not verified(Match(path, rank, folder=folder, identity=identity), roots, source=source):
                     complete = False
                     return
             except (OSError, ValueError):
                 content_limited = True
+                issues.add("read_error")
                 return
         reason = ("Personal name" if alias else "Content match" if criteria and criteria.content
                   else ("Exact name", "Prefix / filter", "Name tokens", "Similar name")[min(rank, 3)])
@@ -443,28 +484,30 @@ def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monoton
         if normalize(alias) == normalize(wanted):
             add(Path(raw), 0, alias)
     if found and (not criteria or criteria == type(criteria)()):
-        return Found(tuple(found.values()), complete, 0, False, len(found))
+        return Found(tuple(found.values()), complete, 0, False, len(found)) if still_granted() else Found((), False)
 
     def ordering(m):
         order = criteria.order if criteria else "relevance"
         key = {"recent": -m.modified, "oldest": m.modified, "largest": -m.size,
                "smallest": m.size}.get(order, m.score)
-        return key, m.score, -m.modified if advanced else 0, str(m.path).casefold()
+        return (m.score if wanted else 0), key, -m.modified if advanced else 0, str(m.path).casefold()
 
 
     stack = [(r, 0) for r in reversed(roots)]
     seen = set()
     last_report = start
+    previewed = False
 
     def report():
-        nonlocal last_report
-        if progress and now() - last_report >= .35 and not cancelled():
+        nonlocal last_report, previewed
+        if progress and ((found and not previewed) or now() - last_report >= .35) and still_granted():
             last_report = now()
+            previewed = bool(found)
             sample = sorted(found.values(), key=ordering)[:ADVANCED_RESULTS]
             progress(Found(tuple(sample), False, count, content_limited, len(found)))
 
     while stack:
-        if done():
+        if done() or not still_granted():
             complete = False
             break
         folder, depth = stack.pop()
@@ -484,18 +527,32 @@ def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monoton
                     count += 1
                     report()
                     try:
+                        # DirEntry can classify normal files without stat calls on
+                        # many filesystems. All matching files/directories still
+                        # receive full no-follow metadata and permission checks.
+                        path = Path(entry.path)
+                        folder_entry = entry.is_dir(follow_symlinks=False)
+                        if not folder_entry:
+                            if path.suffix.casefold() not in DOCUMENTS or (not source and not openable(path)):
+                                continue
+                            relevance = rank(entry.name, path.stem)
+                            if relevance is None:
+                                continue
+                        else:
+                            relevance = rank(entry.name)
                         info = entry.stat(follow_symlinks=False)
                         if skipped(entry.name, info):
                             continue
-                        path = Path(entry.path)
                         if stat.S_ISDIR(info.st_mode):
                             if depth < MAX_DEPTH:
                                 stack.append((path, depth + 1))
                             else:
                                 complete = False
-                            add(path, rank(entry.name), info=info)
-                        elif stat.S_ISREG(info.st_mode) and path.suffix.casefold() in DOCUMENTS:
-                            add(path, rank(entry.name, path.stem), info=info)
+                            add(path, relevance, info=info)
+                        elif not folder_entry and stat.S_ISREG(info.st_mode):
+                            add(path, relevance, info=info)
+                        if found and not previewed:
+                            report()
                     except OSError:
                         complete = False
         except OSError:
@@ -503,9 +560,9 @@ def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monoton
 
     # Local scan is authoritative for coverage. Supplement a bounded/incomplete
     # scan from the existing Windows index, but never upgrade it to exhaustive.
-    if advanced and not complete and roots and not cancelled() and sys.platform == "win32":
+    if advanced and not complete and roots and still_granted() and sys.platform == "win32":
         index_status = "unavailable"
-        hints = native_search.candidates(roots, command, cancelled)
+        hints = native_search.candidates(roots, command, lambda: not still_granted())
         if hints is not None:
             index_status = "supplemented"
             indexed_mode = True
@@ -518,20 +575,22 @@ def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monoton
                     # Reject ineligible paths before any file-system probes.
                     if not local_drive(path) or not any(path.is_relative_to(r) for r in roots):
                         continue
-                    safe = allowed(path, roots, command.kind)
+                    safe = allowed(path, roots, command.kind, source=source)
                     if safe is None:
                         continue
                     indexed_count += 1
                     add(safe, rank(safe.name, safe.stem))
                 except (OSError, TypeError, ValueError):
                     continue
+    if not still_granted():
+        return Found((), False, count + indexed_count, content_limited, 0, index_status)
     matches = sorted(found.values(), key=ordering)
     cap = ADVANCED_RESULTS if advanced else MAX_RESULTS
     if advanced and criteria.limit:
         cap = min(cap, criteria.limit)
     exhaustive = (len(matches) <= cap if advanced else sum(m.score == 0 for m in matches) <= cap)
     return Found(tuple(matches[:cap]), complete and exhaustive and not cancelled() and not content_limited,
-                 count + indexed_count, content_limited, len(matches), index_status)
+                 count + indexed_count, content_limited, len(matches), index_status, tuple(sorted(issues)))
 
 
 class Locations:

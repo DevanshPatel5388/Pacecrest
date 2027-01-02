@@ -29,6 +29,7 @@ class Request:
     reference: str = ""
     ordinal: int = 0
     name: str = ""
+    depends_on: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,7 @@ class Result:
     verification: str = "none"
     excerpt: str = field(default="", repr=False)
     version: int = 1
+    issues: tuple[str, ...] = ()
 
     @property
     def completed(self):
@@ -89,6 +91,7 @@ class Snapshot:
     entities: tuple[Entity, ...]
     scope: str
     applications: bool = False
+    grants: tuple = ()
 
 
 class Session:
@@ -106,13 +109,22 @@ class Session:
             self.session = token()
             self.snapshots = {}
             self.seen = set()
+            self.cancellations = set()
+            self.receipts = {}
 
     def cancel(self, cancellation):
+        if type(cancellation) is not str:
+            return False
         with self.lock:
             event = self.pending.get(cancellation)
             if event:
                 event.set()
             return bool(event)
+
+    @staticmethod
+    def versions():
+        """The v1 wire shape remains supported; optional dependency receipts are additive."""
+        return (1,)
 
     def capabilities(self):
         granted = any(commands.root_for(x) for x in self.roots())
@@ -138,7 +150,10 @@ class Session:
                 or any(type(x) is not str or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", x)
                        for x in (r.session, r.workflow, r.request, r.cancellation, r.capability))
                 or any(type(x) is not str or len(x) > 200 for x in (r.query, r.reference, r.name))
-                or type(r.ordinal) is not int or type(r.deadline) not in (float, int)
+                or type(r.depends_on) is not tuple or len(r.depends_on) > 8
+                or any(type(x) is not str or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", x) for x in r.depends_on)
+                or len(set(r.depends_on)) != len(r.depends_on)
+                or type(r.ordinal) is not int or not 0 <= r.ordinal <= commands.ADVANCED_RESULTS or type(r.deadline) not in (float, int)
                 or not 0 < r.deadline < 1e12 or not math.isfinite(r.deadline)):
             return Result("", "", "", "invalid", "Malformed request.")
 
@@ -152,17 +167,31 @@ class Session:
         with self.lock:
             if r.session != self.session:
                 return reply("expired", "Start a new session.")
-            if r.request in self.seen or r.cancellation in self.pending:
+            if r.request in self.seen or r.cancellation in self.cancellations:
                 return reply("duplicate", "Use a fresh request and cancellation ID.")
             if len(self.pending) >= 4 or len(self.seen) >= 1024:
                 return reply("busy", "Wait for active work or reset the session.")
             self.seen.add(r.request)
+            self.cancellations.add(r.cancellation)
+            for dependency in r.depends_on:
+                receipt = self.receipts.get(dependency)
+                # Partial discovery can support explicit selection, never an inferred open.
+                if (not receipt or receipt[0] != r.workflow or
+                        receipt[1] not in ("success", "requested", "partial_search") or
+                        (receipt[2] and receipt[2] != r.query) or
+                        (receipt[3] and r.reference != receipt[3])):
+                    return reply("dependency_failed", "Previous step did not authorize this selection.")
             self.pending[r.cancellation] = event
         try:
             if not stopped():
                 result = self._perform(r, stopped, reply)
                 with self.lock:
                     if not stopped() or result.verification == "dispatch only":
+                        if r.session == self.session:
+                            state = ("partial_search" if result.state == "partial" and
+                                     r.capability in ("search", "content", "apps") else result.state)
+                            selection = result.entities[0].reference if r.capability == "resolve" and len(result.entities) == 1 else (r.reference if r.capability in ("read", "open", "launch") else "")
+                            self.receipts[r.request] = (r.workflow, state, result.query or r.query, selection)
                         return result
                     if result.query and r.capability in ("search", "content", "apps"):
                         self.snapshots.pop(result.query, None)
@@ -171,16 +200,20 @@ class Session:
             return reply("failure", "Local operation failed.")
         finally:
             with self.lock:
-                self.pending.pop(r.cancellation, None)
+                if self.pending.get(r.cancellation) is event:
+                    self.pending.pop(r.cancellation, None)
 
-    def _save(self, r, stopped, items, entities, scope="", applications=False):
+    def _save(self, r, stopped, items, entities, scope="", applications=False, grants=()):
         with self.lock:
-            if stopped():
+            if stopped() or r.session != self.session:
                 return ""
+            for key, snap in tuple(self.snapshots.items()):
+                if time.monotonic() >= snap.expires:
+                    self.snapshots.pop(key)
             if len(self.snapshots) >= 8:
                 del self.snapshots[next(iter(self.snapshots))]
             query = token()
-            self.snapshots[query] = Snapshot(r.workflow, time.monotonic()+120, items, entities, scope, applications)
+            self.snapshots[query] = Snapshot(r.workflow, time.monotonic()+120, items, entities, scope, applications, grants)
             return query
 
     def _perform(self, r, stopped, reply):
@@ -214,19 +247,25 @@ class Session:
                 return reply("invalid", "Expected a local file or folder query.")
             scope = i.criteria.scope
             roots = discovery.scoped_roots(scope, self.roots())
+            grants = commands.grant_snapshot(roots)
+            roots = tuple(path for path, _ in grants)
+            def authorized():
+                return grants == commands.grant_snapshot(discovery.scoped_roots(scope, self.roots()))
             if op == "content" and self.approve(op, i) is not True:
                 return reply("denied", "Content search declined.")
-            if not roots or stopped() or roots != discovery.scoped_roots(scope, self.roots()):
+            if not roots or stopped() or not authorized():
                 return reply("denied", "No available search scope.")
-            found = commands.search(i, roots, cancelled=stopped)
-            live = discovery.scoped_roots(scope, self.roots())
-            items = tuple(m for m in found.matches if not stopped() and commands.verified(m, live))
+            found = commands.search(i, roots, cancelled=stopped, authorized=authorized, source=True)
+            if not authorized():
+                return reply("denied", "Search permission changed.")
+            live = roots
+            items = tuple(m for m in found.matches if not stopped() and commands.verified(m, live, source=True))
             entities = tuple(Entity(token(), n, m.path.name, m.folder, m.size, m.modified)
                              for n, m in enumerate(items, 1))
             complete = found.complete and len(items) == len(found.matches)
-            query = self._save(r, stopped, items, entities, scope)
+            query = self._save(r, stopped, items, entities, scope, grants=grants)
             return reply("success" if complete else "partial", "Search complete." if complete else "Some results may be missing.",
-                         query=query, entities=entities, complete=complete, verification="identity",
+                         query=query, entities=entities, complete=complete, verification="identity", issues=found.issues,
                          followups=("resolve",) if items else ())
 
         if (r.intent is not None or not r.query or sum(map(bool, (r.reference, r.ordinal, r.name))) != 1
@@ -260,17 +299,24 @@ class Session:
         def current():
             if not active():
                 return None
-            resolved = commands.verified(match, discovery.scoped_roots(snap.scope, self.roots()))
-            return resolved if active() else None
+            live = commands.grant_snapshot(discovery.scoped_roots(snap.scope, self.roots()))
+            if any(g not in live for g in snap.grants):
+                return None
+            resolved = commands.verified(match, tuple(path for path, _ in snap.grants), source=True)
+            return resolved if active() and all(g in commands.grant_snapshot(discovery.scoped_roots(snap.scope, self.roots())) for g in snap.grants) else None
 
         path = current()
         if not path:
             return reply("stale", "Access or file identity changed.")
         readable = not match.folder and path.suffix.casefold() in commands.TEXT_TYPES
+        openable = match.folder or commands.openable(path)
         if op == "resolve":
-            follow = tuple(k for k in ("open", "read") if caps[k].available and (k != "read" or readable))
+            follow = tuple(k for k in ("open", "read") if caps[k].available and
+                           (readable if k == "read" else openable))
             return reply("success", "Selection verified.", query=r.query, entities=(entity,), complete=True,
                          verification="identity", followups=follow)
+        if op == "open" and not openable:
+            return reply("unsupported", "Source files cannot be launched.")
         if op == "read" and not readable:
             return reply("unsupported", "Only plain text formats can be read.")
         if stopped() or self.approve(op, path) is not True:
@@ -278,6 +324,11 @@ class Session:
         if current() != path or stopped():
             return reply("stale", "Selection changed.")
         if op == "open":
+            # Admit dispatch once under the lock. Cancellation/reset before
+            # admission wins; the host cannot undo dispatch once admitted.
+            with self.lock:
+                if not active():
+                    return reply("cancelled", "Action stopped.")
             sent = self.opener(path)
             return reply("requested" if sent else "failure", "Open requested." if sent else "Open failed.",
                          complete=bool(sent), verification="dispatch only")

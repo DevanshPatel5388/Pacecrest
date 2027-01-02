@@ -57,16 +57,18 @@ def execute(match, steps, roots, handlers, active=lambda: True, confirm=lambda _
         spec = REGISTRY[step]
         if ("folder" if match.folder else "file") not in spec.target_types:
             return fail("unsupported", "This operation does not support that target.")
-        path = commands.verified(match, roots())
+        path = commands.verified(match, roots(), source=True)
         if not path:
             return fail("permission_required", "That file or folder changed, is missing or is no longer permitted.")
         if spec.risk == "sensitive" and not confirm(spec):
             return fail("cancelled", "Copy cancelled.")
         if not active():
             return fail("cancelled", "Command cancelled.")
-        path = commands.verified(match, roots())
+        path = commands.verified(match, roots(), source=True)
         if not path:
             return fail("permission_required", "That file or folder changed, is missing or is no longer permitted.")
+        if step == "open" and not match.folder and not commands.openable(path):
+            return fail("unsupported", "Source files can be searched or read, but cannot be launched.")
         if step == "parent":
             path = commands.allowed(path.parent, roots(), "folder")
             if not path:

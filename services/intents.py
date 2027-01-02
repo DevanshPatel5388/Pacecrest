@@ -12,7 +12,7 @@ from services import commands as legacy
 
 FILE_TYPES = {
     "pdf": (".pdf",), "spreadsheet": (".xlsx", ".ods", ".csv"),
-    "presentation": (".pptx", ".odp"), "document": (".pdf", ".docx", ".odt", ".txt", ".md", ".rtf"),
+    "presentation": (".pptx", ".odp"), "slide": (".pptx", ".odp"), "csv": (".csv",), "source file": tuple(sorted(legacy.SOURCE_TYPES)), "document": (".pdf", ".docx", ".odt", ".txt", ".md", ".rtf"),
     "word document": (".docx", ".odt"), "image": (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".tif", ".tiff"),
     "photo": (".png", ".jpg", ".jpeg", ".webp", ".tif", ".tiff"),
     "video": (".mp4", ".mkv", ".webm"), "audio": (".mp3", ".wav", ".flac", ".m4a"),
@@ -29,7 +29,7 @@ SCOPES = ("desktop", "documents", "downloads", "pictures", "videos", "music")
 OPERATIONS = ("open", "parent", "copy_path", "metadata")
 CONTROLS = ("pause", "play", "next", "previous", "snip", "stop_timer", "timer", "volume")
 ORDINALS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6,
-            "last": -1, "other": -2, "previous": -3}
+            "last": -1, "other": -2, "previous": -3, **dict(zip(("seventh", "eighth", "ninth", "tenth", "eleventh", "twelfth"), range(7, 13)))}
 MAX_STEPS = 3
 
 
@@ -135,7 +135,7 @@ def constraints(text, now):
     if scope:
         c = replace(c, scope=scope[1])
         text = text[:scope.start()]
-    content = re.search(r" (?:containing|mentioning|with text) (.+)$", text)
+    content = re.search(r" (?:containing|mentioning|with (?:the )?text|that contain(?:s)?) (.+)$", text)
     if not content:
         # "PDF about X" is a literal document-content search, not semantic AI.
         kinds = ("pdf", "document", "word document", "spreadsheet", "presentation", "text file")
@@ -162,14 +162,18 @@ def constraints(text, now):
         "last month": ((month - timedelta(days=1)).replace(day=1), month),
         "this month": (month, (month + timedelta(days=32)).replace(day=1)),
         "earlier": (day, now),
+        "past week": (now-timedelta(days=7), now),
     }
     for i, name in enumerate(calendar.month_name):
         if i:
             year = now.year - (i > now.month)
             begin = day.replace(year=year, month=i, day=1)
             dates["in " + name.casefold()] = (begin, (begin + timedelta(days=32)).replace(day=1))
+    for match in re.finditer(r"\b(?:in the )?(?:past|last) ([1-9][0-9]?) days\b", text):
+        days = int(match[1])
+        dates[match[0]] = (now - timedelta(days=days), now)
     pattern = "|".join(sorted(dates, key=len, reverse=True))
-    m = re.search(r"(?:^| )(?:i (?:worked on|edited|modified|updated|revised|created|saved|downloaded|was working on) |(?:edited|modified|updated|revised|saved|downloaded|from|created) )?(" + pattern + r")$", text)
+    m = re.search(r"(?:^| )(?:that )?(?:i (?:worked on|edited|modified|updated|revised|created|saved|downloaded|was working on) |(?:edited|modified|updated|revised|saved|downloaded|from|created) )?(?:sometime )?(" + pattern + r")$", text)
     if m:
         begin, end = dates[m[1]]
         created = "created" in m[0]
@@ -185,6 +189,7 @@ def constraints(text, now):
             c = replace(c, order=order)
             text = re.sub(pattern, "", text, count=1)
             break
+    text = re.sub(r"\s+(?:that )?i (?:edited|modified|updated|revised|saved|worked on)$", "", text.strip())
     if "downloaded " in text or text.endswith(" downloaded"):
         c = replace(c, scope="downloads")
         text = re.sub(r"\bdownloaded\b", "", text)
@@ -244,6 +249,18 @@ def parse(text, now=None):
     if re.search(r"\b(?:if i|hypothetically|as an example|for example|how to|what happens if)\b", words):
         return None
     words = re.sub(r"^(?:bring up|pull up) (?=(?:the )?(?:\w+|\d+) (?:search )?result$)", "open ", words)
+    correction = re.fullmatch(r"(?:actually,? |no,? )+(?:i meant )?(?:the |a |an )?(.+?)(?:,? not (?:the |a |an )?.+)?", words)
+    if correction:
+        target, kind, criteria = entity(correction[1], Criteria())
+        if kind == "file" and criteria.extensions and not target:
+            return Intent("refine", criteria=criteria)
+    # Explicitly unsupported meeting/history context, conditional and vague references.
+    if re.search(r"\b(?:before|after) (?:my|the|our) (?:meeting|call|appointment)\b", words):
+        return None
+    if re.match(r"^(?:find|fnd|show|search|look|locate|retrieve|list|where)\b", words) and re.search(r"\b(?:containing|mentioning|with text) (?:that|this|the same)\b", words):
+        return None
+    words = re.sub(r"^(?:choose|select) (?=(?:the )?(?:\w+|\d+) (?:file|folder|result|one)$)", "open ", words)
+    words = re.sub(r"^open (?:the )?(?:result|file) (?:number |#)?([0-9]{1,2})$", r"open \1", words)
     old = legacy.parse(words)
     if old and old.action in CONTROLS:
         return Intent(old.action, value=old.value)
@@ -278,14 +295,16 @@ def parse(text, now=None):
             operation, target = "metadata", "it"
         elif ref[1] == "copy":
             operation = ""
-        target = re.sub(r" (?:(?:search )?result|one|file|folder|application)$", "", target)
-        if ref[2].startswith("previous "):
+        target = re.sub(r" (?:(?:search |matching )?result|one|file|folder|application)$", "", target)
+        if ref[2].startswith(("previous ", "the previously selected ")):
             target = "previous"
         if operation and (target in ("it", "file", "folder", "document", "application", "") or
                           target in ORDINALS or target.isdecimal() and len(target) <= 2):
             n = ORDINALS.get(target, int(target) if target.isdecimal() else 0)
             result = Intent("reference", steps=(operation, *steps), reference=n)
             return result if valid(result) else None
+    if re.fullmatch(r"(?:find|show|locate) the (?:older|newer|latest) version of (?:this|that) (?:document|file)", words):
+        return Intent("refine", criteria=Criteria(order="oldest" if "older" in words else "recent"))
     if re.match(r"^(?:no,? )?(?:i meant )?(?:the |that )?(?:one|document|file|folder|version|newer|older|other)\b", words):
         if re.fullmatch(r"(?:no,? )?(?:i meant )?(?:the )?other(?: one| file| folder)?", words):
             return Intent("reference", steps=("open",), reference=-2)
@@ -298,6 +317,8 @@ def parse(text, now=None):
     verb, text = m.groups()
     action = "open" if verb in ("open", "opn", "pull up", "bring up", "take me to", "go to", "launch", "start", "resume") else "switch" if verb == "switch to" else "find"
     text, c = constraints(text, now)
+    if re.search(r"\b(?:last|next) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", text):
+        return None
     # Generic relational phrase uses a literal folder name, not a learned association.
     relation = re.fullmatch(r"(?:folder|directory) (?:where i keep|for|with) (?:my |the )?(.+)", text)
     if relation:
@@ -314,7 +335,7 @@ def parse(text, now=None):
         text, kind = c.scope, "folder"
     if text in SCOPES and kind in ("", "folder") and c == Criteria():
         kind = "folder"
-    text = re.sub(r"^(?:called|named|about) ", "", text)
+    text = re.sub(r"^(?:called|named|about|related to|matching) ", "", text)
     if " about " in text:
         # Explicit topic words are name matching, not semantic content.
         text = text.replace(" about ", " ").strip()

@@ -3,6 +3,7 @@ import io
 import multiprocessing
 import re
 import time
+import threading
 import zipfile
 from xml.etree import ElementTree as ET
 
@@ -12,6 +13,18 @@ MAX_XML = 2 * 1024 * 1024
 MAX_MEMBERS = 512
 MAX_TEXT = 256 * 1024
 MAX_PAGES = 16
+WORKERS = threading.BoundedSemaphore(8)
+STATUSES = ("complete", "partial", "no_text", "password", "parse_error",
+            "unsupported", "size_limit", "timeout", "cancelled", "worker_error")
+
+
+class Outcome(tuple):
+    """Compatible (hit, partial) result with a non-sensitive reason code."""
+    def __new__(cls, hit, partial, status):
+        obj = super().__new__(cls, (bool(hit), bool(partial)))
+        obj.status = status
+        return obj
+
 
 WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 DRAW = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
@@ -50,7 +63,9 @@ def office(data, suffix):
         total, count, parts = 0, 0, []
         partial = False
         for entry in members:
-            if entry.flag_bits & 1 or entry.file_size > MAX_XML - total:
+            if entry.flag_bits & 1:
+                raise PermissionError("Encrypted archive member")
+            if entry.file_size > MAX_XML - total:
                 partial = True
                 continue
             with archive.open(entry) as source:
@@ -126,9 +141,11 @@ def worker(conn, data, suffix, needle):
     try:
         from services.commands import folded
         text, partial = pdf(data) if suffix == ".pdf" else office(data, suffix)
-        conn.send_bytes(bytes((int(folded(needle) in folded(text)), int(partial))))
-    except Exception:
-        conn.send_bytes(b"\x00\x01")
+        status = "no_text" if not text.strip() else "partial" if partial else "complete"
+        conn.send_bytes(bytes((int(folded(needle) in folded(text)), int(partial or status == "no_text"), STATUSES.index(status))))
+    except Exception as exc:
+        status = "password" if isinstance(exc, PermissionError) or getattr(exc, "err_code", None) == 4 else "parse_error"
+        conn.send_bytes(bytes((0, 1, STATUSES.index(status))))
     finally:
         conn.close()
 
@@ -136,30 +153,50 @@ def worker(conn, data, suffix, needle):
 def matches(data, suffix, needle, cancelled=lambda: False, timeout=1.0):
     """A spawned worker sees bytes only; bounded response, terminate on timeout.
     This is process isolation, not an OS sandbox or a hard memory limit."""
-    if suffix not in FORMATS or len(data) > MAX_FILE or cancelled() or timeout <= 0:
-        return False, True
-    ctx = multiprocessing.get_context("spawn")
-    read, write = ctx.Pipe(duplex=False)
-    process = ctx.Process(target=worker, args=(write, data, suffix, needle), daemon=True)
+    if cancelled():
+        return Outcome(False, True, "cancelled")
+    if suffix not in FORMATS:
+        return Outcome(False, True, "unsupported")
+    if len(data) > MAX_FILE:
+        return Outcome(False, True, "size_limit")
+    end = time.monotonic() + max(0, timeout)
+    while not cancelled() and time.monotonic() < end:
+        if WORKERS.acquire(timeout=min(.05, max(0, end-time.monotonic()))):
+            try:
+                return _match(data, suffix, needle, cancelled, end)
+            finally:
+                WORKERS.release()
+    return Outcome(False, True, "cancelled" if cancelled() else "timeout")
+
+
+def _match(data, suffix, needle, cancelled, end):
+    read = write = process = None
     try:
-        end = time.monotonic()+timeout
+        if cancelled() or time.monotonic() >= end:
+            return Outcome(False, True, "cancelled" if cancelled() else "timeout")
+        ctx = multiprocessing.get_context("spawn")
+        read, write = ctx.Pipe(duplex=False)
+        process = ctx.Process(target=worker, args=(write, data, suffix, needle), daemon=True)
         process.start()
         write.close()
         while not cancelled() and time.monotonic() < end:
             if read.poll(min(.05, max(0, end-time.monotonic()))):
-                result = read.recv_bytes(2)
+                result = read.recv_bytes(3)
                 if cancelled() or time.monotonic() >= end:
-                    return False, True
-                return (bool(result[0]), bool(result[1])) if len(result)==2 and all(x in (0, 1) for x in result) else (False, True)
-            # An exited child may have queued a reply just after poll timed out.
+                    break
+                if len(result) in (2, 3) and all(x in (0, 1) for x in result[:2]):
+                    status = STATUSES[result[2]] if len(result) == 3 and result[2] < len(STATUSES) else "partial" if result[1] else "complete"
+                    return Outcome(*result[:2], status)
+                return Outcome(False, True, "worker_error")
             if not process.is_alive() and not read.poll(0):
-                break
+                return Outcome(False, True, "worker_error")
     except (OSError, EOFError, RuntimeError, ValueError):
-        pass
+        return Outcome(False, True, "worker_error")
     finally:
-        read.close()
-        write.close()
-        if process.pid is not None:
+        for conn in (read, write):
+            if conn is not None:
+                conn.close()
+        if process is not None and process.pid is not None:
             if process.is_alive():
                 process.terminate()
             process.join(.2)
@@ -168,4 +205,4 @@ def matches(data, suffix, needle, cancelled=lambda: False, timeout=1.0):
                 process.join(.2)
             if not process.is_alive():
                 process.close()
-    return False, True
+    return Outcome(False, True, "cancelled" if cancelled() else "timeout")

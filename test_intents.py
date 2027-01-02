@@ -55,7 +55,7 @@ class Corpus(unittest.TestCase):
     def test_dates_workflows_and_references(self):
         now = datetime(2026, 12, 18, 10)
         cases = {
-            "Show slides modified in November": None,  # unsupported type: literal name search only
+            "Show slides modified in November": ("find", "", "file", "Modified in november", ()),  # explicit presentation type
             "Find the presentation I edited yesterday": ("find", "", "file", "Modified yesterday", ()),
             "Find the largest video files": ("find", "", "file", "", ()),
             "Find my tax statement and copy its file path": ("find", "tax statement", "", "", ("copy_path",)),
@@ -72,6 +72,7 @@ class Corpus(unittest.TestCase):
                     self.assertNotEqual(result.kind, "file")
                 else:
                     self.assertEqual((result.action, result.target, result.kind, result.criteria.date_label, result.steps), wanted)
+        self.assertEqual(intents.parse("Show slides modified in November", now).criteria.extensions, intents.FILE_TYPES["presentation"])
         date = intents.parse("show spreadsheets from last month", now).criteria
         self.assertEqual(datetime.fromtimestamp(date.after), datetime(2026, 11, 1))
         self.assertEqual(datetime.fromtimestamp(date.before), datetime(2026, 12, 1))

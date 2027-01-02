@@ -274,7 +274,13 @@ class Commands(QObject):
             values = {k: v for k, v in vars(new).items() if v != getattr(intents.Criteria(), k)}
             if new.after is not None:
                 values.update(after=new.after, before=new.before, created=new.created)
-            command = replace(self.query, action="find", steps=(), criteria=replace(old, **values))
+            target, kind = self.query.target, self.query.kind
+            if new.extensions:
+                kind = "file"
+                suffix = Path(target).suffix.casefold()
+                if suffix in commands.DOCUMENTS and suffix not in new.extensions:
+                    target = target[:-len(suffix)]
+            command = replace(self.query, action="find", target=target, kind=kind, steps=(), criteria=replace(old, **values))
         if command.action in intents.CONTROLS:
             self.reset_context()
             if command.source != "local":
@@ -324,7 +330,10 @@ class Commands(QObject):
         def run():
             try:
                 found = commands.search(command, roots, aliases, cancel.is_set,
-                                        progress=lambda partial: self.incremental.emit(number, command, partial, text, rows)) if roots else commands.Found((), True)
+                                        progress=lambda partial: self.incremental.emit(number, command, partial, text, rows),
+                                        authorized=lambda: all(any(Path(r).is_relative_to(g) for g, _ in commands.grant_snapshot(self.locations.roots)) for r in roots),
+                                        source=command.source == "local" and command.action == "find" and
+                                               bool(set(command.criteria.extensions) & commands.SOURCE_TYPES)) if roots else commands.Found((), True)
                 apps = discovery.programs(command.target, cancel.is_set, include_packaged=command.kind == "app") if discover else ()
             except Exception:
                 found, apps = commands.Found((), False), ()

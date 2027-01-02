@@ -1,0 +1,43 @@
+Phase 3 verification record — Linux, Python 3.12.16, PySide6 6.12.1.
+Source baseline: 01c553f06ef0704e4788e5490e9ac61327cd48bb.
+No Windows runner, paid provider, or cloud document service invoked.
+
+Final focused regression:
+  QT_QPA_PLATFORM=offscreen python -m unittest test_native_intelligence test_intents test_commands test_search test_programs
+  Ran 61 tests in 49.203s
+  OK (skipped=2)
+  59 passed. Windows-specific native catalog and Windows DPAPI checks skipped.
+  New test_native_intelligence.py: 10 methods, 9 passed and one Windows-only skip.
+  Fixtures include actual text-bearing PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP
+  archive content. Verify literal matching, malformed document handling, XML
+  entities/UTF-16 rejection, ZIP limits, deadline/cancellation, Windows SQL
+  scope escaping and no raw shell arguments, simulated untrusted index results,
+  unavailable fallback, recency tie-break, hardlinks, app ID validation,
+  registry icon parsing and mocked existing-workspace app launch.
+
+Wider affected suite (before two final native-transport tests were added and
+the test import order was corrected; final focused suite above includes them):
+  QT_QPA_PLATFORM=offscreen python -m unittest test_native_intelligence test_intents test_commands test_search test_voice test_workspaces test_lyrics test_media test_programs test_documents test_pdf_protection
+  Ran 170 tests in 144.419s
+  FAILED (failures=1, skipped=3): 166 passed.
+  Existing test_documents.ConvertTest.test_libre_office failed: expected
+  "Quarterly" in converted DOCX XML, not found.
+
+Independent cross-check in exact Phase 2 source tree
+(tree 3256a73061e1ef662d697fca261d1a27499a7837):
+  QT_QPA_PLATFORM=offscreen python -m unittest test_documents.ConvertTest.test_libre_office test_phone.PhoneTest.test_one_copy
+  Ran 2 tests in 8.561s
+  FAILED (failures=2). Both known baseline failures reproduced. Neither module
+  is changed by this phase.
+
+Full unittest discover was initiated but stopped producing output for over
+two minutes during an overlapping Linux/offscreen run. Interrupted with exit
+130. No completed full-suite result or claim of all-tests pass. Re-run serially
+on Windows before release; investigation of stalled suite remains required.
+
+Native Windows acceptance not executed on Linux. All Windows bridge calls in
+automated Linux tests are simulations or mocked transport, not native behavior.
+Use tools/check_native_search.py with a real authorized indexed file.
+
+Read-only merge-tree checks: no textual conflict with current main or Claude
+branch; existing docs/PRIVACY.md conflict with Keshav, no merge performed.

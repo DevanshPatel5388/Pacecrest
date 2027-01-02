@@ -89,6 +89,32 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 - Type `10 min` or `tea 4 minutes` to start a quick timer. It counts down in the notch.
 - Or send your words to the AI you connected. Nothing you type is sent anywhere unless you choose **Ask AI**.
 
+#### Voice commands
+
+Click the microphone in Search (or press **Ctrl + Alt + V**, configurable under Shortcuts).
+Speak a short command, for example:
+
+- **Open Networking folder**, **Open Assignment.pdf**, or **Find résumé**.
+- **Open Calculator** or **Open Notepad**; open a previously saved site, note or project by name.
+- **Resume French Study workspace**; choose the matching workspace to restore it through the existing confirmation and protection controls.
+- **Start a 25-minute timer**, **Set volume to 40 percent**, **Pause music**, or **Take a screenshot**.
+
+First select **Settings > Voice > Voice command locations and aliases** and add the local
+folders you want Pacecrest to search. You can assign a personal name to a supported file
+or folder inside those locations. Duplicate or approximate matches are shown for you to
+choose; only a unique exact match from a completed search opens automatically. Say
+“Open the first one” for a displayed choice, or use the keyboard or mouse.
+
+Commands use the existing offline speech reader even if ordinary dictation is set to a
+connected AI. The **57 MB** speech model must already be downloaded explicitly. There is
+no automatic cloud fallback, no listening in the background and no whole-drive indexing.
+The microphone stops after silence or after 20 seconds; closing the notch cancels the command.
+Only approved local folders and supported document/media formats are searched. Hidden,
+system, linked and network locations, executables and scripts are excluded. Folder grants
+and aliases are encrypted for the Windows account and excluded from portable backups.
+Removing a grant revokes access. Search limits may require selecting a smaller folder.
+Voice commands do not execute arbitrary shell commands or destructive actions.
+
 ### A notch that shows what matters
 
 <img src="docs/notch.png" alt="The closed notch at rest, with music, with music and a timer, and with a timer" width="860">
@@ -358,6 +384,7 @@ More detail: [Projects and actions](PROJECTS.md).
 | Keys | What they do |
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> | Open or close the search |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> | Speak a local voice command |
 | <kbd>Esc</kbd> | Close it |
 | <kbd>Ctrl</kbd>+<kbd>Tab</kbd> | Next page. Add <kbd>Shift</kbd> to go back |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> | Write a quick note |
@@ -383,6 +410,7 @@ Pacecrest has no account, no ads and no tracking.
 - **Lyrics** are off until you turn them on. Then the title and artist of what you play, videos under 15 minutes included, go to lrclib.net. Lyrics are never saved. If you correct the timing of a song, Pacecrest keeps that number on this PC, encrypted, under a fingerprint of the recording rather than its name.
 - **Weather** sends the coordinates of the cities you add to it to open-meteo.com. The world clock sends nothing. The name you type is sent there only when you choose **Search online**. Pacecrest does not read your location.
 - **Voice:** the microphone is on only between your click and the next one, or until you close the notch. With **This PC**, your voice never leaves your computer. With **My connected AI**, the recording goes to that service under its own terms. Pacecrest keeps no recording.
+- **Voice commands in Search** always use the offline speech reader. They search only folders you grant and keep no command history or persistent file index. Folder grants and aliases are encrypted for your Windows account and can be revoked under Settings > Voice.
 - **Ask and Translate** do nothing until you connect a service. Then what you ask or translate goes straight to the AI shown beside the box, under that service's own terms. A question takes the last messages of its chat along. Messages that stayed on your PC go to an online service only after you say yes, until Pacecrest closes. Copied text is sent only when you add it. Google may use what you send on its free tier to improve its products. Another AI answers for the chosen one only if you turn on automatic fallback; it is off at first, and paid services are never used that way. With Qwen on this PC, Ollama or LM Studio, nothing you ask leaves your PC, except with an Ollama model that is marked as cloud. Downloading a Qwen model gets it from huggingface.co. Your keys are saved encrypted. Your last 100 chats are saved encrypted on this PC, until you delete them under **Chat history**. They are not part of a backup.
 - **ChatGPT sign-in** happens in your browser, on OpenAI's page. Pacecrest never sees your password and cannot read your ChatGPT chats. It keeps your email address and the sign-in encrypted on this PC. **Disconnect** ChatGPT under **Connections** to sign out.
 - **Open in Claude** hands your question to the Claude app on your PC. Nothing is sent before you press <kbd>Enter</kbd> there.

@@ -1,0 +1,48 @@
+Pacecrest Universal Intents, Phase 2 — verification record
+Environment: Linux, Python 3, PySide6 offscreen. Native Windows APIs not exercised.
+Base: feature/voice-commands fffd288a66d42e18d182d2e4d99ced7e3f08d77a.
+
+Phase 1 targeted baseline:
+  QT_QPA_PLATFORM=offscreen python -m unittest test_commands test_search test_voice test_workspaces test_lyrics test_media
+  Ran 110 tests in 22.810s
+  OK (skipped=2): 108 passed.
+
+Phase 2 full regression, run started before the last ranker/registry/progressive-preview refinements:
+  QT_QPA_PLATFORM=offscreen python -m unittest discover -v
+  Ran 398 tests in 254.352s
+  FAILED (failures=2, skipped=3): 393 passed.
+  FAIL: test_documents.ConvertTest.test_libre_office
+    PDF-to-DOCX conversion output did not contain the expected "Quarterly" text.
+    Linux LibreOffice imported the PDF as preformatted binary-looking text.
+  FAIL: test_phone.PhoneTest.test_one_copy
+    call_other(place) returned False (local IPC unavailable in this environment).
+
+Independent cross-check on the exact Phase 1 commit in a detached worktree:
+  QT_QPA_PLATFORM=offscreen python -m unittest test_documents.ConvertTest.test_libre_office test_phone.PhoneTest.test_one_copy
+  Ran 2 tests in 3.274s
+  FAILED (failures=2): both same failures reproduced without Phase 2.
+  These modules were not modified.
+
+Final targeted regression on Phase 2 code:
+  QT_QPA_PLATFORM=offscreen python -m unittest test_intents test_commands test_search test_voice test_workspaces test_lyrics test_media
+  Ran 130 tests in 15.385s
+  OK (skipped=2): 128 passed.
+  20 new test methods in test_intents.py, including 180 distinct generated phrases
+  (162 successful expected parses, 18 expected clarifications), 30 exact generated
+  Unicode/name resolutions; all new test methods passed.
+  These are fixture success rates, not real-world speech accuracy estimates.
+
+Native Windows app launch, registry discovery, focus, microphone, DPAPI,
+settings and actual default document handlers require the Windows acceptance
+checklist. The two targeted skips are Windows DPAPI/path policy and Windows
+media-package imports. The full suite also skipped a platform-dependent test.
+No paid provider was invoked; existing AI provider request was mocked.
+
+Repository integration check (no merge or ref mutation):
+  git merge-tree --write-tree d05ff6c origin/feature/keshav-voice-vision-assistant
+  2c51e961d7cae658f2922315073d717d2c430f75 (no textual conflict)
+  git merge-tree --write-tree d05ff6c origin/claude/charming-cannon-81utdb
+  11ec31adf2eabc33456080dbd22d68654f1aea4d (no textual conflict)
+  Keshav runtime integration remains to be checked on Windows.
+
+Benchmark: docs/UNIVERSAL_INTENTS_BENCHMARK.json (synthetic Linux).

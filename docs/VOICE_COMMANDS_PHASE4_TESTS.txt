@@ -1,0 +1,112 @@
+Linux x86_64, AMD EPYC 9V74 virtualized host, Python 3.12.16, Qt offscreen.
+No Windows results. Counts below separate passes from skips. Runs overlap.
+
+Start 923f1613d10cc3236d78c3fd5fc237cdbfd1c311
+python -m unittest -v test_commands test_intents test_native_intelligence
+54 in 16.984s, 52 passed and 2 skipped (native catalog and Windows account protection).
+Separate unchanged worktree, test_phone test_documents test_daily, 42 in 27.627s,
+40 passed, failures test_one_copy (call_other returned false) and test_libre_office
+(expected Quarterly, DOCX contained misdecoded PDF bytes). Neither cause proven.
+
+Discovery during development, prior to registration of the new test module
+QT_QPA_PLATFORM=offscreen python -m unittest discover -v
+First attempt stopped at 140 s. Repeated with 480 s limit and 90 s faulthandler traces.
+409 in 423.153s, 403 passed, same 2 failures, 4 Windows skips (above, media and project protection).
+Long Qt stylesheet calls at test_daily.py:247, pacecrest.py:1076, test_pacecrest.py:41,
+test_voice.py:75. Later progress rules out a permanent deadlock in this run.
+test_memory.py disables GC for Qt thread safety. Accumulated widgets are a possible contributor.
+Early parallel probes included missing icalendar and transient UI and dependency failures.
+After installing requirements, separate processes (2 concurrent, 100s limit/module)
+reported the same 409 assertion results. test_pages reported OK then exited 139.
+test_memory has no standalone tests. This remains a teardown risk.
+No full discovery pass on final head is claimed.
+
+Focused command on final implementation 8c4ea1c7c0272f8647f0949f6f02a6dcacfdabbb
+git tree 203ad8830403721c810bc52a883380a6a40db066
+python -m unittest -v test_commands test_intents test_native_intelligence test_action_session test_search
+74 in 20.223s on fresh checkout, 72 passed, 2 Windows skips. Same tree 14.083s in development.
+14 new tests include concurrent duplicate dispatch, forged handles, cancellation, refusal,
+replacement, pagination, revoked roots, worker exit, mocked registered applications and deadlines.
+No observed unauthorized dispatch in these fixtures. No real application launched.
+
+Combined test on temporary tree 261f340b2af3804f2b2d4e4ba1fcdde23005ba78
+python -m unittest -v test_keshav test_keshav_core test_action_session test_native_intelligence test_intents test_commands test_search
+146 in 15.407s, 144 passed, 2 Windows skips. Keshav 268b7d5.
+Earlier combined runs with that branch took 17.022s (144 passed, 2 skipped) and
+19.132s (143 passed, 2 skipped, one literal slides regression, fixed before final test).
+Earlier voice changes with Keshav f31f6cf, excluding test_action_session and test_search,
+124 in 15.682s, 122 passed and 2 skipped. Legacy adapter exercised separately from v1.
+
+python tools/eval_voice_phase4.py
+Initial post-development transfer set 14/16 interpretation, 8/8 retrieval.
+Missed ordinal pull up and revised slides. Treat these as development examples after inspection.
+A slide type alias passed these examples but broke the legacy literal query test.
+Final replay 15/16 interpretation (93.75%, below target), 8/8 retrieval.
+One remaining slides miss. Small authored sets cannot establish production rates.
+
+PDF experiments, eight fresh searches at each concurrency, tuples = matches, complete, seconds.
+Minimal real searchable PDF per temporary directory. Spawned parser. First comparison used
+an equivalent standalone harness before dependency updates, under uncontrolled shared load.
+Phase 3
+1 [(1, True, 0.872), (1, True, 0.427), (1, True, 0.567), (1, True, 0.663), (1, True, 0.777), (1, True, 0.905), (1, True, 0.985), (1, True, 0.362)]
+4 [(1, True, 0.91), (1, True, 0.863), (1, True, 0.573), (0, False, 1.026), (1, True, 0.744), (1, True, 0.699), (1, True, 0.579), (1, True, 0.5)]
+8 [(1, True, 0.865), (1, True, 0.877), (0, False, 1.035), (0, False, 1.035), (0, False, 1.034), (0, False, 1.036), (1, True, 0.937), (0, False, 1.031)]
+First corrected rerun after repairing a cleanup error in an intermediate edit
+1 [(1, True, 0.555), (1, True, 0.503), (1, True, 0.358), (1, True, 0.354), (1, True, 0.732), (1, True, 0.577), (1, True, 0.461), (1, True, 0.507)]
+4 [(1, True, 0.716), (1, True, 1.4), (1, True, 1.423), (1, True, 1.61), (1, True, 0.554), (1, True, 0.759), (1, True, 0.482), (1, True, 0.396)]
+8 [(1, True, 0.568), (1, True, 1.037), (1, True, 1.16), (1, True, 0.847), (1, True, 0.763), (1, True, 0.99), (1, True, 1.204), (1, True, 1.11)]
+Phase 3 missed 6/24, all partial. Both corrected trials found 24/24 each.
+This supports deadline sensitivity without establishing the historical cause.
+No claim of eliminating intermittent misses. Run again on Windows under load.
+
+python tools/benchmark_phase4.py
+20 searches per size, groups of 100 distractor PDFs plus one exact target.
+Elapsed ms, nearest-rank p95, parent process CPU ms and parent peak RSS.
+Cancel delay is one cooperative check past a 5ms trigger per size, not an OS interrupt.
+Shared host, other tests active. First is first query, not first preview.
+No native speed comparison, child RSS, idle CPU or representative user corpus.
+1 [(1, True, 0.739), (1, True, 0.536), (1, True, 0.409), (1, True, 0.365), (1, True, 1.042), (1, True, 0.461), (1, True, 0.366), (1, True, 0.388)]
+4 [(1, True, 0.436), (1, True, 0.752), (1, True, 0.497), (1, True, 0.462), (1, True, 0.429), (1, True, 0.644), (1, True, 0.43), (1, True, 0.502)]
+8 [(1, True, 0.401), (1, True, 0.711), (1, True, 0.881), (1, True, 0.774), (1, True, 0.712), (1, True, 0.762), (1, True, 0.409), (1, True, 0.737)]
+250 first median p95 max CPU-median cancel-ms 9.53 10.318 13.046 16.945 10.313 0.159 exact 20 partial 0
+2500 first median p95 max CPU-median cancel-ms 107.079 93.796 174.991 187.861 93.789 0.108 exact 20 partial 0
+15000 first median p95 max CPU-median cancel-ms 543.169 681.324 1003.657 1318.064 679.461 0.221 exact 20 partial 0
+parent peak KiB 76524
+Focused and integrated log excerpts
+test_native_windows_account_protection (test_commands.CommandTests.test_native_windows_account_protection) ... skipped 'Windows DPAPI and path policy'
+test_native_catalog_and_start_apps_smoke (test_native_intelligence.Fixtures.test_native_catalog_and_start_apps_smoke) ... skipped 'Native Windows only'
+test_cancel_during_consent (test_action_session.Actions.test_cancel_during_consent) ... ok
+test_cancel_running_search (test_action_session.Actions.test_cancel_running_search) ... ok
+test_consent_and_replacement (test_action_session.Actions.test_consent_and_replacement) ... ok
+test_content_permission_and_unsupported (test_action_session.Actions.test_content_permission_and_unsupported) ... ok
+test_cross_query_session_workflow_and_forgery (test_action_session.Actions.test_cross_query_session_workflow_and_forgery) ... ok
+test_dates_and_references (test_action_session.Actions.test_dates_and_references) ... ok
+test_deadline_and_final_cancel (test_action_session.Actions.test_deadline_and_final_cancel) ... ok
+test_duplicate_dispatch (test_action_session.Actions.test_duplicate_dispatch) ... ok
+test_duplicate_names_and_expiration (test_action_session.Actions.test_duplicate_names_and_expiration) ... ok
+test_multiple_queries_pages_and_local_read (test_action_session.Actions.test_multiple_queries_pages_and_local_read) ... ok
+test_pdf_startup_budget (test_action_session.Actions.test_pdf_startup_budget) ... ok
+test_registered_app_dispatch (test_action_session.Actions.test_registered_app_dispatch) ... ok
+test_revocation_and_missing (test_action_session.Actions.test_revocation_and_missing) ... ok
+test_worker_reply_at_exit (test_action_session.Actions.test_worker_reply_at_exit) ... ok
+Ran 74 tests in 20.223s
+OK (skipped=2)
+test_real_command_engine_takes_the_search (test_keshav.Flows.test_real_command_engine_takes_the_search) ... This plugin does not support raise()
+test_cancel_during_consent (test_action_session.Actions.test_cancel_during_consent) ... ok
+test_cancel_running_search (test_action_session.Actions.test_cancel_running_search) ... ok
+test_consent_and_replacement (test_action_session.Actions.test_consent_and_replacement) ... ok
+test_content_permission_and_unsupported (test_action_session.Actions.test_content_permission_and_unsupported) ... ok
+test_cross_query_session_workflow_and_forgery (test_action_session.Actions.test_cross_query_session_workflow_and_forgery) ... ok
+test_dates_and_references (test_action_session.Actions.test_dates_and_references) ... ok
+test_deadline_and_final_cancel (test_action_session.Actions.test_deadline_and_final_cancel) ... ok
+test_duplicate_dispatch (test_action_session.Actions.test_duplicate_dispatch) ... ok
+test_duplicate_names_and_expiration (test_action_session.Actions.test_duplicate_names_and_expiration) ... ok
+test_multiple_queries_pages_and_local_read (test_action_session.Actions.test_multiple_queries_pages_and_local_read) ... ok
+test_pdf_startup_budget (test_action_session.Actions.test_pdf_startup_budget) ... ok
+test_registered_app_dispatch (test_action_session.Actions.test_registered_app_dispatch) ... ok
+test_revocation_and_missing (test_action_session.Actions.test_revocation_and_missing) ... ok
+test_worker_reply_at_exit (test_action_session.Actions.test_worker_reply_at_exit) ... ok
+test_native_catalog_and_start_apps_smoke (test_native_intelligence.Fixtures.test_native_catalog_and_start_apps_smoke) ... skipped 'Native Windows only'
+test_native_windows_account_protection (test_commands.CommandTests.test_native_windows_account_protection) ... skipped 'Windows DPAPI and path policy'
+Ran 146 tests in 15.407s
+OK (skipped=2)

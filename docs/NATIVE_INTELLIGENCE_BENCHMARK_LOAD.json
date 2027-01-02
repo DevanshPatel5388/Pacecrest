@@ -1,0 +1,38 @@
+{
+  "250-phase2": {
+    "first_ms": 32.45,
+    "repeat_median_ms": 47.315,
+    "complete": true,
+    "exact": true
+  },
+  "250-phase3": {
+    "first_ms": 84.17,
+    "repeat_median_ms": 30.565,
+    "complete": true,
+    "exact": true
+  },
+  "2500-phase2": {
+    "first_ms": 252.32,
+    "repeat_median_ms": 282.37,
+    "complete": true,
+    "exact": true
+  },
+  "2500-phase3": {
+    "first_ms": 275.06,
+    "repeat_median_ms": 267.99,
+    "complete": true,
+    "exact": true
+  },
+  "15000-phase2": {
+    "first_ms": 2629.88,
+    "repeat_median_ms": 2909.19,
+    "complete": true,
+    "exact": true
+  },
+  "15000-phase3": {
+    "first_ms": 1873.15,
+    "repeat_median_ms": 3005.2200000000003,
+    "complete": false,
+    "exact": false
+  }
+}

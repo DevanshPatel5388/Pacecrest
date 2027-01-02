@@ -24,10 +24,11 @@ def started_by_updater(target, name):
     return str(max(found, key=lambda path: path.stat().st_mtime)) if found else None
 
 
-def programs(folders=None, resolve=lambda path: QFileInfo(path).symLinkTarget()):
+def programs(folders=None, resolve=lambda path: QFileInfo(path).symLinkTarget(), full=False):
     """@return [file name, name] of each installed program, sorted by name.
 
     @param folders where to look for shortcuts. @param resolve gives a shortcut's target.
+    @param full give each program's path in place of its file name.
     """
     found = {}
     for folder in shortcut_folders() if folders is None else folders:
@@ -42,5 +43,5 @@ def programs(folders=None, resolve=lambda path: QFileInfo(path).symLinkTarget())
                 continue
             exe = PureWindowsPath(target).name.casefold()
             if not exe.startswith("unins"):
-                found.setdefault(exe, name)
-    return sorted(([exe, name] for exe, name in found.items()), key=lambda row: row[1].casefold())
+                found.setdefault(exe, (target if full else exe, name))
+    return sorted(([key, name] for key, name in found.values()), key=lambda row: row[1].casefold())

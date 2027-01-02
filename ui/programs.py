@@ -12,8 +12,10 @@ from ui.ink import dress
 class ProgramPicker(QDialog):
     """Ticks any number of programs, or adds one by its file."""
 
-    def __init__(self, choices, parent=None):
+    def __init__(self, choices, parent=None, full=False):
+        """@param full the choices hold full paths, and so does a program chosen by its file."""
         super().__init__(parent)
+        self.full = full
         self.setWindowTitle("Choose programs")
         self.setWindowFlag(Qt.WindowStaysOnTopHint)
         dress(self, "QListWidget::indicator{width:14px;height:14px;border-radius:4px;border:1px solid {quiet};}"
@@ -59,7 +61,8 @@ class ProgramPicker(QDialog):
         if path:
             name = windows.title_of(path) if windows.WINDOWS else PureWindowsPath(path).stem
             self.search.clear()
-            self.list.scrollToItem(self.add(PureWindowsPath(path).name.casefold(), name, True))
+            key = path if self.full else PureWindowsPath(path).name.casefold()
+            self.list.scrollToItem(self.add(key, name, True))
 
     def chosen(self):
         rows = (self.list.item(row) for row in range(self.list.count()))

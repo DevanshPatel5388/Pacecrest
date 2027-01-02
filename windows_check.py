@@ -105,6 +105,89 @@ def check_hud(pacecrest, check, out):
     pacecrest.system_watch.watch_locks(True)
 
 
+def check_workspaces(pacecrest, check, shoot):
+    """Smart Workspaces against the real Windows: look at a window, place it, save, close it and resume."""
+    from project_store import protect
+    from services.window_layout import arrange, normalize, target_box
+    from services.workspaces import Workspace, Workspaces
+    desk = pacecrest.workspace_page.restore.desk
+    screens = desk.monitors()
+    check("workspaces: Windows tells the displays", bool(screens) and screens[0].primary
+          and screens[0].work[2] <= screens[0].area[2])
+    note = Path(os.environ["SYSTEMROOT"]) / "System32" / "notepad.exe"
+
+    def seen(private=()):
+        return [window for window in desk.windows(private) if window.exe == "notepad.exe"]
+
+    def wait(ready, seconds=20):
+        until = time.monotonic() + seconds
+        while time.monotonic() < until and not ready():
+            QTest.qWait(200)
+        return ready()
+
+    def close(process):
+        process.kill()
+        process.wait(10)
+        wait(lambda: not seen())
+
+    running = subprocess.Popen([str(note)])
+    check("workspaces: an open program is found", wait(lambda: bool(seen())))
+    if not seen():
+        return
+    window = seen()[0]
+    check("workspaces: a private app is not looked at", not seen({"notepad.exe"}))
+    began = time.perf_counter()
+    desk.windows()
+    print(f"workspaces: capture took {(time.perf_counter() - began) * 1000:.0f} ms")
+    app = arrange([normalize(window, screens)], "Side by side")[0]
+    app.box = [0.5, 0.25, 0.4, 0.5]
+    wanted = target_box(app, screens)
+    check("workspaces: a window is placed", desk.place(window.hwnd, wanted, "normal"))
+    QTest.qWait(500)
+    saved = normalize(seen()[0], screens)
+    check("workspaces: its place is read back", max(abs(a - b) for a, b in zip(saved.box, app.box)) < 0.05)
+
+    file = OUT / "workspaces-check.dat"
+    store = Workspaces(file, protect)
+    space = Workspace("Quarter close", apps=[saved])
+    check("workspaces: saved with DPAPI", not store.put(space) and b"Quarter" not in file.read_bytes()
+          and b"notepad" not in file.read_bytes().lower())
+    check("workspaces: read back", Workspaces(file, protect).items == store.items)
+    file.unlink()
+    close(running)
+
+    restore = pacecrest.workspace_page.restore
+    ended = []
+    restore.finished.connect(ended.append)
+    began = time.perf_counter()
+    check("workspaces: resume begins", restore.start(space) == "")
+    wait(lambda: bool(ended), 30)
+    print(f"workspaces: resume took {time.perf_counter() - began:.1f} s \u2022 {ended}")
+    back = seen()
+    check("workspaces: the program is started again", len(back) == 1)
+    check("workspaces: and put back", bool(back) and max(
+        abs(a - b) for a, b in zip(normalize(back[0], screens).box, saved.box)) < 0.05)
+    restore.start(space)
+    wait(lambda: not restore.running, 30)
+    check("workspaces: resuming again starts no second copy", len(seen()) == 1)
+    for window in seen():
+        pid = windows.w.DWORD()
+        windows.user.GetWindowThreadProcessId(windows.w.HWND(window.hwnd), windows.c.byref(pid))
+        subprocess.run(["taskkill", "/F", "/PID", str(pid.value)], capture_output=True)
+    wait(lambda: not seen())
+    check("workspaces: nothing runs afterwards", not restore.timer.isActive())
+
+    pacecrest.workspaces.put(space.copy("Quarter close"))
+    pacecrest.open_page("Workspaces")
+    pacecrest.notch.expand()
+    QTest.qWait(900)
+    shoot("10-workspaces")
+    for item in list(pacecrest.workspaces.items):
+        pacecrest.workspaces.remove(item.id)
+    pacecrest.notch.collapse()
+    QTest.qWait(600)
+
+
 def describe(hwnd):
     title = windows.c.create_unicode_buffer(80)
     windows.user.GetWindowTextW(windows.w.HWND(hwnd), title, 80)
@@ -1054,6 +1137,7 @@ def main():
     check_focus(pacecrest, wall, check, shoot)
 
     check_launch(pacecrest, check, shoot)
+    check_workspaces(pacecrest, check, shoot)
     program = Path("dist/Pacecrest/Pacecrest.exe")
     if program.exists():
         report = OUT / "self-check.txt"

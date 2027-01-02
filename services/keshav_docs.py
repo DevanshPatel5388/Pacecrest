@@ -327,7 +327,15 @@ def search_terms(text):
                    "delivered": "delivery", "inspect": "inspection", "checked": "inspection",
                    "check": "inspection", "leave": "notice", "notify": "notice",
                    "thirty": "30", "sixty": "60", "ninety": "90"}
-    for term in words(text):
+    tokens = words(text)
+    # Temporal intent and recurring calendar expressions share an index feature.
+    if re.search(r"\b(?:when|how often|which days?|frequency|schedule|every|daily|weekly|monthly|annually|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b", text, re.I):
+        yield "@schedule"
+    for term in tokens:
+        if term in {"deliver", "delivers", "delivering", "arrival", "arrives", "arrived"}:
+            yield "delivery"
+        if term in {"validation", "validate", "validated", "inspection", "verify", "verified", "checks"}:
+            yield "inspection"
         yield term
         if term in equivalents:
             yield equivalents[term]
@@ -397,3 +405,36 @@ def unsupported_references(answer, sent):
         if ref.replace("p. ", "p.") not in sent and ref not in found:
             found.append(ref)
     return found
+
+
+def evidence_notes(answer, evidence):
+    """Conservative citation diagnostics. Never infer entailment from lexical overlap."""
+    notes = []
+    cited = False
+    number = re.compile(r"(?<!\w)[+-]?\d+(?:,\d{3})*(?:\.\d+)?%?(?!\w)")
+    for line in answer.splitlines():
+        refs = [r.replace("p. ", "p.") for r in re.findall(r"\[([^\]\n]{1,100})\]", line)]
+        valid = [r for r in refs if r in evidence]
+        if not valid:
+            continue
+        cited = True
+        if any(len(evidence[r]) > 1 for r in valid):
+            notes.append("Ambiguous citation · check the source file")
+            continue
+        available = set().union(*(evidence[r][0] for r in valid))
+        claims = number.findall(re.sub(r"\[[^\]]+\]", "", line))
+        if any(n.replace(",", "") not in available for n in claims):
+            notes.append("Check figures · some values aren't literal in the cited excerpts")
+    if not cited:
+        notes.append("No citation to the shared excerpts · verify the answer")
+    return list(dict.fromkeys(notes))
+
+
+def index_figures(index, parts):
+    """Retain numerical tokens only for this turn, grouped by document and reference."""
+    local = {}
+    for part in parts:
+        values = re.findall(r"(?<!\w)[+-]?\d+(?:,\d{3})*(?:\.\d+)?%?(?!\w)", part.text)
+        local.setdefault(part.ref, set()).update(v.replace(",", "") for v in values)
+    for ref, values in local.items():
+        index.setdefault(ref, []).append(values)

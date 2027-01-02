@@ -26,7 +26,7 @@ class Route:
 VISUAL = r"(?:graph|chart|diagram|dashboard|screen|window|page|error|dialog|popup|pop-up|warning)"
 # The word after the thing must end the thought. "this chart type" and "this page layout" are topics.
 ENDS = (r"(?=\s*(?:$|[?.!,]|(?:is|are|isn't|keeps?|shows?|says?|means?|doing|going|declining|rising|falling|telling|"
-        r"about|to me|showing|want|safe|for|mean|say|show|look|looking)\b))")
+        r"aloud|suddenly|drops?|about|to me|showing|want|safe|for|mean|say|show|look|looking)\b))")
 SHOWN = re.compile(
     r"\b(?:look at|see|read|review|check|analy[sz]e|explain|describe|summari[sz]e|what(?:'s| is| do you see)?(?: on)?|"
     r"help (?:me )?with)\b[^.?!\n]{0,30}\b(?:my|the|this) screen\b|"
@@ -52,6 +52,12 @@ def strip_name(text, name="Keshav"):
 def normalize_request(text):
     """Remove polite framing only around imperatives, never reinterpret a how-to question."""
     text = re.sub(r"^(?:ok(?:ay)?[, ]+)?(?:please )?", "", text.strip(), flags=re.I)
+    if not any(c in text for c in "\r\n"):
+        text = re.sub(r"[ \t]+", " ", text).replace("’", "'")
+    polite = re.fullmatch(r"(?:would|do) you mind (finding|locating|searching|looking|showing|reading|checking) (.+)", text, re.I)
+    if polite:
+        stem = polite[1][:-3].lower()
+        text = ("locate" if stem == "locat" else stem) + " " + polite[2].rstrip("?.!")
     match = re.fullmatch(r"^(?:can|could|would|will) you (?:please )?(.+)", text, re.I)
     if match:
         text = match[1].rstrip("?.!")
@@ -61,6 +67,16 @@ def normalize_request(text):
 def desktop(text):
     simple = re.sub(r"^(?:bring up|launch|start up|pull up) ", "open ", text, flags=re.I)
     simple = re.sub(r"^open the ", "open ", simple, flags=re.I)
+    # Retrieval cues are intentionally search-only. Preserve scope and date qualifiers.
+    if not re.search(r"\b(?:and|then|how|why|whether|if|except|without|not)\b", text, re.I):
+        query = re.fullmatch(r"(?:look for|search for|track down|retrieve|get|show me|pull up) (.{1,72})", text.rstrip("?.!"), re.I)
+        if query and not simple.lower().startswith("open "):
+            name = re.sub(r"(?<=\w)'s\b", "", query[1])
+            if re.search(r"\b(?:downloads|documents|desktop|workbooks?|presentations?|spreadsheets?|slides?|reports?|folder|file|directory|pdf|notes)\b", name, re.I):
+                return command('find "' + re.sub(r"^(?:my|the) ", "", name, flags=re.I) + '"')
+        foreign = re.fullmatch(r"(?:ouvre|cherche|trouve) (?:mon|le|la|ma) (?:dossier|fichier|document) (.{1,60})", text, re.I)
+        if foreign:
+            return command('find "' + foreign[1] + '"')
     task = command(simple)
     if task:
         return task
@@ -84,6 +100,11 @@ def route(text, *, attached=False, history=False, results=0):
     if "?" not in said and (found := REMEMBER.fullmatch(said.rstrip(".!"))):
         return Route("remember", text=found[1].strip())
     if results:
+        correction = re.fullmatch(r"(?:no,? |actually,? |i meant |i mean )+(?:the )?(first|second|third|fourth|fifth|last|[1-9]\d?)(?: one| file| result| match)?(?:,? not the (?:first|second|third|fourth|fifth|last)(?: one)?)?[.!]?", said, re.I)
+        if correction:
+            n = ORDINALS.get(correction[1].lower()) or int(correction[1])
+            n = results if n == -1 else n
+            return Route("clarify", number=n if n <= results else 0)
         said = re.sub(r"^(open|read|summari[sz]e) (?:result |number )([a-z]+|\d+)[.!?]?$",
                       lambda m: m[1] + " " + str(dict(one=1, two=2, three=3, four=4, five=5).get(m[2].lower(), m[2])),
                       said, flags=re.I)
@@ -95,10 +116,22 @@ def route(text, *, attached=False, history=False, results=0):
             number = results
         if 1 <= number <= results:
             return Route("pick", verb="open" if found[1].lower() == "open" else "read", number=number)
+    if not attached:
+        from services.keshav_compare import targets
+        if pair := targets(said):
+            return Route("compare", name=pair[0], text=pair[1])
     if not attached and (task := desktop(said)):
         return Route("files", verb=task[0], name=task[1])
     # Text that brings its own material (a colon, code, several lines) is not about the screen.
     if not attached and "\n" not in said and len(said) <= 160 and "\x60" not in said and ":" not in said:
+        if re.search(r"\b(?:don't|do not|never|without|hypothetically|what if|how (?:can|do|would) i|how to)\b", said, re.I):
+            return Route("answer")
+        if not history:
+            inspect = re.match(r"(?:look at|read|describe|explain|interpret|analy[sz]e|see|tell me|what|why|check)\b", said, re.I)
+            focus = re.search(r"\b(?:current|visible|active|this|that)\b(?: [\w-]+){0,3} " + VISUAL + ENDS, said, re.I)
+            viewpoint = re.search(r"\b(?:what (?:i'm|i am) (?:seeing|looking at)|what(?:'s| is) in front of me)\b", said, re.I)
+            if (inspect and (focus or viewpoint)) or re.match(r"^(?:que|quoi|regarde|lis|analyse|décris)\b.*\bsur (?:mon|cet|votre) écran\b", said, re.I):
+                return Route("screen")
         visual = re.sub(r"\b(?:monitor|display)\b", "screen", said, flags=re.I)
         if SHOWN.search(visual) or re.search(r"\b(?:translate|describe|read)\b.{0,40}\bon my screen\b", visual, re.I) or (not history and POINTING.search(said)):
             return Route("screen")

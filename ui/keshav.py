@@ -10,7 +10,7 @@ import re
 import threading
 import time
 from services.keshav_limits import StreamBudget
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal, QUrl
@@ -80,6 +80,7 @@ class Turn:
     material: str = ""          # appended to the question
     capture: tuple = None       # (jpeg in base64, text) of a kept or new look
     refs: frozenset = frozenset()
+    evidence: dict = field(default_factory=dict, repr=False)
     offer: bool = False         # the AI may suggest steps
     note: str = ""              # shown under the answer
 
@@ -113,6 +114,7 @@ class Keshav(QObject):
         from project_store import protect
         saved = panel.windows and getattr(panel, "folder", None)
         self.memory = Memory(Path(panel.folder) / "keshav_memory.dat" if saved else None, protect)
+        self.comparison = None
         self.adapter = EngineAdapter(panel)
         self.audio = self.waiting = self.job = ""
         self.serial = 0
@@ -501,6 +503,7 @@ class Keshav(QObject):
                     continue
                 body, sent = docs.render(item.value, parts, how)
                 blocks.append(wrap(item.value.name, body))
+                docs.index_figures(turn.evidence, parts)
                 refs |= sent
                 notes.append(f"{item.value.name}: {len(parts)} of {len(item.value.parts)} parts sent")
             if blocks:
@@ -597,6 +600,7 @@ class Keshav(QObject):
         if turn.note:
             notes.append(turn.note)
         if turn.refs:
+            notes.extend(docs.evidence_notes(message['content'], turn.evidence))
             unknown = docs.unsupported_references(message["content"], turn.refs)
             if unknown:
                 notes.append("Check: " + ", ".join(unknown[:3]) + " was not in what was sent")
@@ -658,6 +662,9 @@ class Keshav(QObject):
 
     def closed(self):
         """The page is hidden. Only an opted-in wake word keeps the microphone."""
+        if self.comparison:
+            self.comparison.cancel()
+            self.comparison = None
         if not self.prefs["wake_closed"]:
             self.wake.stop()
         self.timer.stop()
@@ -673,6 +680,9 @@ class Keshav(QObject):
     def stop(self):
         """Stop everything that runs now."""
         self.serial += 1
+        if self.comparison:
+            self.comparison.cancel()
+            self.comparison = None
         self.adapter.report = None
         self.holding = False
         self.done = None
@@ -748,6 +758,13 @@ class Keshav(QObject):
         elif found.kind == "screen":
             self.screen()
             return True                             # The words stay until the look is sent.
+        elif found.kind == "compare":
+            self.compare_files((found.name, found.text))
+            return True
+        elif found.kind == "clarify":
+            self.notice(f"Result {found.number} · say Read {found.number} or Open {found.number}"
+                        if found.number else "Choose a number from the current results")
+            return True
         elif found.kind == "pick":
             self.pick(results[0], found, clean)
             return True
@@ -760,6 +777,41 @@ class Keshav(QObject):
             return True
         self.ask.box.clear()
         return True
+
+    def compare_files(self, names):
+        from services.keshav_compare import Comparison
+        engine = self.adapter.engine
+        if engine is None or not hasattr(engine, "locations"):
+            self.notice("Voice Commands v1 required · attach the two documents manually")
+            return
+        chat, serial = self.chat(), self.serial
+        if self.context.live(chat):
+            self.notice("Clear shared context first to isolate this comparison")
+            return
+        if windows.locked() or not self.ask_yes(
+                f"Search approved folders and read {names[0]} and {names[1]} locally? "
+                "Only unique exact matches will be attached for review."):
+            return
+        if chat != self.chat() or serial != self.serial or windows.locked():
+            return
+        try:
+            flow = Comparison(lambda: tuple(engine.locations.roots), names)
+        except (ImportError, AttributeError):
+            self.notice("Voice Commands v1 unavailable")
+            return
+        self.comparison = flow
+
+        def ready(documents):
+            if chat != self.chat() or self.context.live(chat):
+                self.notice("Context changed · start the comparison again")
+                return
+            for doc in documents:
+                self.context.add(Item("document", doc.name, doc, chat, "comparison", sensitivity="private"))
+            self.refresh_tray()
+            self.ask.box.setText("Compare the two attached documents. Cite each difference by file and location.")
+            self.notice("Two files attached · review before sending")
+
+        self.worker("Comparing files", lambda cancel: flow.run(lambda: cancel() or windows.locked()), ready)
 
     def worker(self, title, work, done):
         self.serial += 1
@@ -782,6 +834,7 @@ class Keshav(QObject):
 
     def finish(self, token, value):
         if token == self.serial and self.done:
+            self.comparison = None
             done, self.done = self.done, None
             self.job = ""
             self.display()

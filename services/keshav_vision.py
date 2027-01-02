@@ -9,6 +9,7 @@ Asking sends the model name at most, never a question or a picture.
 """
 import json
 import re
+from time import monotonic
 from urllib.parse import urlsplit
 
 from services.assistant import call
@@ -26,7 +27,8 @@ NAMED = {
     "ollama": r"(?:llava|qwen2\.5vl|qwen3-vl|gemma3:(?:4|12|27)b)(?::[\w.-]+)?",
 }
 ASKED = ("ollama", "lmstudio", "openrouter", "mistral")
-known = {}          # (kind, base, model) -> (True or False, how it is known), until Pacecrest closes
+
+known = {}  # bounded per-endpoint capability observations
 
 
 def cloud_name(model):
@@ -47,16 +49,20 @@ def read(link, model, reply):
     if link.kind == "ollama":
         abilities = reply.get("capabilities")
         return "vision" in abilities if isinstance(abilities, list) else None
-    for row in reply.get("data") or []:
+    if not isinstance(reply.get("data"), list):
+        return None
+    for row in reply["data"]:
         if not isinstance(row, dict) or row.get("id") != model:
             continue
         if link.kind == "lmstudio":
             return row.get("type") == "vlm" if row.get("type") else None
         if link.kind == "openrouter":
-            inputs = (row.get("architecture") or {}).get("input_modalities")
+            if not isinstance(row.get("architecture"), dict):
+                return None
+            inputs = row["architecture"].get("input_modalities")
             return "image" in inputs if isinstance(inputs, list) else None
         abilities = row.get("capabilities")
-        return bool(abilities["vision"]) if isinstance(abilities, dict) and "vision" in abilities else None
+        return abilities["vision"] if isinstance(abilities, dict) and type(abilities.get("vision")) is bool else None
     return None
 
 
@@ -84,14 +90,17 @@ def ask(link, model, timeout=4):
 def sees(link, model, probe=ask):
     """@return (whether images may be sent, "service", "family", "name" or "unknown")."""
     key = (link.kind, link.base, model)
-    if key in known:
-        return known[key]
+    observation = known.get(key)
+    if observation and monotonic() < observation[0]:
+        return observation[1], "service"
     quick = by_name(link, model)
     if quick is not None:
         return quick, "family" if quick else "unknown"
     said = probe(link, model)
-    if said is not None:
-        known[key] = said, "service"
-        return known[key]
+    if type(said) is bool:
+        if len(known) >= 128:
+            known.pop(next(iter(known)), None)
+        known[key] = monotonic() + 300, said
+        return said, "service"
     guess = bool(link.kind in NAMED and re.fullmatch(NAMED[link.kind], model.lower()))
     return guess, "name" if guess else "unknown"

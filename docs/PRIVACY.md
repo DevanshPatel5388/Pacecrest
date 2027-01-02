@@ -1,6 +1,6 @@
 # Pacecrest privacy policy
 
-Last updated: 31 December 2026. Publisher: Devansh Patel.
+Last updated: 2 January 2027. Publisher: Devansh Patel.
 
 Pacecrest has no account, no ads and no tracking.
 
@@ -14,7 +14,12 @@ Pacecrest has no account, no ads and no tracking.
 - **Lyrics** are off until you turn them on. Then the title and artist of what you play, videos under 15 minutes included, go to lrclib.net. Lyrics are never saved. If you correct the timing of a song, Pacecrest keeps that number on this PC, encrypted, under a fingerprint of the recording rather than its name.
 - **Weather** sends the coordinates of the cities you add to it to open-meteo.com. The world clock sends nothing. The name you type is sent there only when you choose **Search online**. Pacecrest does not read your location.
 - **Mirror:** the camera is on only while the mirror is showing. No picture is kept or sent.
-- **Voice:** the microphone is on only between your click and the next one, or until you close the notch. With **This PC**, your voice never leaves your computer. With **My connected AI**, the recording goes to that service under its own terms. Pacecrest keeps no recording.
+- **Voice:** the microphone is on only between your click and the next one, or until you close the notch. The one exception is Keshav's wake word, if you turn it on. With **This PC**, your voice never leaves your computer. With **My connected AI**, the recording goes to that service under its own terms. Pacecrest keeps no recording.
+- **Keshav** (the assistant on the Ask page) is off until you turn it on. Details: [Keshav](KESHAV.md).
+  - **A document you attach** is read on your PC. Only the parts a question needs go to the AI, and before they go to an online AI, Pacecrest asks. The file's text is not saved in your chat, but answers can repeat what it says.
+  - **Your screen** is copied only after you review it and send it. If you choose it in that window, Pacecrest can copy the same window again each time you send a follow-up question, for five minutes. No picture is saved to disk.
+  - **Saved preferences** are off until you turn them on. They hold only what you write or ask it to remember, encrypted on this PC, and go along with your questions to the AI you chose.
+  - **“Hey Keshav”** is off until you turn it on. If you let it listen while the notch is closed, the microphone stays on, with a sign in the notch. Windows recognizes the words on your PC. **Stop** turns the listening off.
 - **Ask and Translate** do nothing until you connect a service. Then what you ask or translate goes straight to the AI shown beside the box, under that service's own terms. A question takes the last messages of its chat along. Messages that stayed on your PC go to an online service only after you say yes, until Pacecrest closes. Copied text is sent only when you add it. Google may use what you send on its free tier to improve its products. Another AI answers for the chosen one only if you turn on automatic fallback; it is off at first, and paid services are never used that way. With Qwen on this PC, Ollama or LM Studio, nothing you ask leaves your PC, except with an Ollama model that is marked as cloud. Downloading a Qwen model gets it from huggingface.co. Your keys are saved encrypted. Your last 100 chats are saved encrypted on this PC, until you delete them under **Chat history**. They are not part of a backup.
 - **ChatGPT sign-in** happens in your browser, on OpenAI's page. Pacecrest never sees your password and cannot read your ChatGPT chats. It keeps your email address and the sign-in encrypted on this PC. **Disconnect** ChatGPT under **Connections** to sign out.
 - **Open in Claude** hands your question to the Claude app on your PC. Nothing is sent before you press Enter there.

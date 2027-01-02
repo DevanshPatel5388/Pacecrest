@@ -73,6 +73,11 @@ jobs:
         timeout-minutes: 40
         shell: cmd
         run: .build\Scripts\python.exe tools\eval_keshav_models.py dist\Pacecrest\_internal\llm reports\keshav-models.md "Qwen3.5 0.8B" "Qwen3.5 2B"
+      - name: Show the Keshav reports on the build
+        if: always()
+        continue-on-error: true
+        shell: cmd
+        run: .build\Scripts\python.exe tools\show_reports.py reports
       - uses: actions/upload-artifact@v4
         if: always()
         with:

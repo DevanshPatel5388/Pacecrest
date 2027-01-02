@@ -179,6 +179,7 @@ class EngineAdapter:
     def __init__(self, panel):
         self.panel = panel
         self.report = None
+        self.last = None
         self.listening_to = None
 
     @property
@@ -205,6 +206,7 @@ class EngineAdapter:
             engine.resolved.connect(self.resolved)
             self.listening_to = engine
         self.report = report
+        self.last = None
         if not (self.panel.is_open and self.panel.tabs.name == "Search"):
             self.panel.open_search()
         kind = "folder" if item.kind == "folder" else "file"
@@ -216,6 +218,10 @@ class EngineAdapter:
         if report is None or result is None:
             return
         state = result.state if result.state in STATES else "execution_failure"
-        report(Outcome(state, str(result.message)[:200], int(result.count), bool(result.complete)))
+        outcome = Outcome(state, str(result.message)[:200], int(result.count), bool(result.complete))
+        if outcome == self.last:
+            return                  # the engine both signals a result and returns it
+        self.last = outcome
+        report(outcome)
         if state != "searching":
             self.report = None

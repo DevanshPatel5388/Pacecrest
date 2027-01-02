@@ -1,3 +1,5 @@
+import importlib.util
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -371,6 +373,10 @@ class Flows(Window):
         self.assertEqual(self.sent[-1][1][-1]["content"], "stop")
 
     def test_search_then_open_and_summarize_by_number(self):
+        # Keshav's own search, for builds without the command engine.
+        missing = patch.object(type(self.k.adapter), "engine", None)
+        missing.start()
+        self.addCleanup(missing.stop)
         (self.root / "alpha report.txt").write_text("alpha facts")
         (self.root / "beta report.txt").write_text("beta facts")
         self.k.prefs["root"] = str(self.root)
@@ -397,6 +403,34 @@ class Flows(Window):
                         break
         self.assertIn(chosen[0].stem.split()[0] + " facts", str(self.sent[-1][1]))
         self.assertNotIn(str(self.root), str(self.sent[-1][1]))
+
+    @unittest.skipUnless(importlib.util.find_spec("services.intents"),
+                         "needs the command engine of feature/voice-commands")
+    def test_real_command_engine_takes_the_search(self):
+        outcomes = []
+
+        def ended():
+            for _ in range(300):
+                if outcomes and outcomes[-1].state != "searching":
+                    break
+                QTest.qWait(10)
+            return outcomes[-1].state
+
+        granted = self.panel.voice_commands.locations
+        before = list(granted.roots)
+        folder = Path(tempfile.mkdtemp(dir=Path.home()))
+        self.addCleanup(shutil.rmtree, folder, True)
+        self.addCleanup(lambda: granted.change(before, dict(granted.aliases)))
+        (folder / "alpha report.txt").write_text("a")
+        (folder / "beta report.txt").write_text("b")
+        granted.change([], {})
+        self.k.action("find", "report", "any", outcomes.append)
+        self.assertEqual(ended(), "permission_required")
+        self.assertEqual(granted.add(str(folder)), "")
+        outcomes.clear()
+        self.k.action("find", "report", "any", outcomes.append)
+        self.assertEqual(ended(), "multiple_matches")
+        self.assertNotIn(str(folder), str(outcomes))
 
     def test_kept_snapshot_only_for_the_same_model(self):
         self.k.keep_look("keep", ("picture-data", ""), None, "", None, ("openai", "", "gpt-4o"), "Display 1")

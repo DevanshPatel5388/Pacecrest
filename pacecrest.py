@@ -428,6 +428,10 @@ class Pacecrest(QWidget):
         QApplication.instance().installNativeEventFilter(self.key)
         QApplication.instance().aboutToQuit.connect(self.key.stop)
         self.desktop = Desktop(self, page)
+        from ui.keshav import Keshav
+        self.keshav = Keshav(self)
+        self.key.acts["keshav"] = self.keshav.listen
+        self.key.acts["keshav_stop"] = self.keshav.emergency
         self.build_hud()
 
     # System HUD
@@ -669,6 +673,7 @@ class Pacecrest(QWidget):
         """The notch is closing. The camera must be off by the time it has closed."""
         self.voice.finish()         # Nothing listens while the notch is closed. What was said is kept.
         self.home.rest()
+        self.keshav.closed()
         if self.tabs.name == "Search":  # Next time the notch is clicked, it opens on Home.
             self.tabs.open("Home")
 
@@ -1172,6 +1177,7 @@ class Pacecrest(QWidget):
             self.media.start()
 
     def shut_down(self):
+        self.keshav.stop()
         self.workspace_page.restore.timer.stop()
         self.sound_watch.stop()
         self.system_watch.stop()
@@ -1533,6 +1539,7 @@ class Pacecrest(QWidget):
 
     def left_the_pc(self):
         """Lock, sleep or another user: nothing that was cleared comes back after this."""
+        self.keshav.stop()
         self.workspace_page.lock()
         self.guard.forget()
         self.hello.cancel()
@@ -1655,7 +1662,10 @@ def self_check(report):
             (home / "notes.dat").write_bytes(same_user(b"[]"))
             backup.save(Path(folder) / "all.pacecrest", "a password", home, same_user, None)
             kept = backup.read(Path(folder) / "all.pacecrest", "a password")["files"] == {"notes.dat": "W10="}
-        said = "ok" if drawn and kept and segno.make("a").matrix and phone_page.is_file() and SCRIPT.is_file() else "a part is missing"
+        from PySide6.QtTextToSpeech import QTextToSpeech         # Keshav reads answers with it.
+        speaks = sys.platform != "win32" or bool(QTextToSpeech.availableEngines())
+        said = "ok" if (drawn and kept and speaks and segno.make("a").matrix and phone_page.is_file()
+                        and SCRIPT.is_file()) else "a part is missing"
         if said == "ok" and store.packaged():
             said = f"ok packaged, startup task read: {store.ask()}"
         Path(report).write_text(said, encoding="utf-8")

@@ -47,6 +47,8 @@ class Chats:
         for name in ("kind", "by", "model", "note"):
             if m.get(name):
                 message[name] = str(m[name])
+        if m.get("external"):
+            message["external"] = True
         return message
 
     @staticmethod

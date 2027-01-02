@@ -532,9 +532,9 @@ class Assistant(QObject):
         self.engine.busy += 1
         try:
             base, key = self.engine.ensure(model)
-            body = dict(model=model, messages=messages, stream=True, cache_prompt=True,
+            body = dict(model=model, messages=messages, stream=True, cache_prompt=True, max_tokens=1536,
                         chat_template_kwargs=dict(enable_thinking=False))
-            with call(replace(SERVICES["qwen"], base=base), "/chat/completions", key, body, 600) as reply:
+            with call(replace(SERVICES["qwen"], base=base), "/chat/completions", key, body, 60) as reply:
                 yield from pieces(reply)
         finally:
             self.engine.busy -= 1
@@ -757,7 +757,7 @@ class Assistant(QObject):
             return f"You are offline. {model} on this PC answers."
         return self.why(link, model, tried)
 
-    def ask(self, messages):
+    def ask(self, messages, *, pinned=None):
         """Send a conversation to the chosen AI.
 
         The AI and the model are fixed now: choosing another one meanwhile changes nothing here.
@@ -766,7 +766,7 @@ class Assistant(QObject):
         """
         self.count += 1
         number = self.count
-        plan, ready = self.plan(), []
+        plan, ready = ([(replace(pinned[0]), pinned[1])] if pinned else self.plan()), []
         first = (plan and self.chosen()[0].id, self.model)
         for link, model in plan:
             try:
@@ -808,7 +808,7 @@ class Assistant(QObject):
                         out[link.id] = trouble
                 elif trouble.why in ("key", "offline"):
                     out[link.id] = trouble
-                elif trouble.why == "model":
+                elif trouble.why == "model" and not pinned:
                     try:
                         found = self.models_of(link)
                         self.tell(self.renewed, link.id, found)

@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QPlainTextEdit
 
 from services import context
 from services.guard import HELD
+from services.keshav_actions import visible
 from services.sensitive import classify
 from services.assistant import claude_link, has_claude
 from services.chats import Chats
@@ -297,6 +298,7 @@ class HistoryPanel(Panel):
 
 class AskPage(QWidget):
     """One conversation, whoever answers, and the earlier ones."""
+    keshav = None
     go = Signal(str)
     copy = Signal(str)
     resized = Signal()          # the person wants a taller or shorter page
@@ -337,6 +339,7 @@ class AskPage(QWidget):
         self.more.setToolTip("History, connections and more")
         self.more.setAccessibleName("More")
         self.more.clicked.connect(self.show_menu)
+        self.ask_header = top
         top.addWidget(self.fresh)
         top.addWidget(self.more)
         column.addLayout(top)
@@ -653,8 +656,10 @@ class AskPage(QWidget):
         return bool(chosen) and not context.here(*chosen) and context.kept_here(talk) \
             and (self.chats.current["id"], chosen[0].id) not in self.shared
 
-    def put(self, text, shown=""):
+    def put(self, text, shown="", *, capture=None):
         """Add a question and ask the chosen AI. @return whether it was sent."""
+        if self.keshav and not self.keshav.permits():
+            return False
         if not self.assistant.ready:
             if not self.assistant.claude and not has_claude():
                 self.open_panel(self.form)
@@ -673,20 +678,37 @@ class AskPage(QWidget):
             if self.isVisible():
                 self.show_picker()
             return False
-        if self.must_ask(self.talk):
+        if not capture and self.must_ask(self.talk):
             if not self.box.text() and not shown:
                 self.box.setText(text)
             self.hold((text, shown, False))
             return False
         link, model = chosen
-        earlier = [dict(m) for m in self.talk]
+        earlier = [] if capture else [dict(m) for m in self.talk]
         chat = self.chats.current["id"]
         system = SYSTEM.format(day=date.today().strftime("%A, %d %B %Y"))
+        # What Keshav adds goes along with this request only. The chat keeps the question as asked.
+        extra = None
+        if self.keshav:
+            # A job on copied text works on that text alone: no file, screen or look goes with it.
+            alone = shown.split(":", 1)[0] in JOBS
+            extra = self.keshav.prepare(text, capture, link, model, system, alone)
+            if extra is None:
+                if not shown and not self.box.text():
+                    self.box.setText(text)
+                return False
+            system += extra.system
+        asked = text + extra.material if extra else text
+        image = capture or (extra.capture if extra else None)
 
         def build(target, name):
-            return context.build(system, earlier, text, target, name, self.shared.get((chat, target.id), False))[0]
+            body = context.build(system, earlier, asked, target, name, self.shared.get((chat, target.id), False))[0]
+            if image:
+                from services.keshav import with_capture
+                return with_capture(body, image)
+            return body
         try:
-            left = context.build(system, earlier, text, link, model, self.shared.get((chat, link.id), False))[1]
+            left = context.build(system, earlier, asked, link, model, self.shared.get((chat, link.id), False))[1]
         except Trouble as error:
             self.trouble = str(error)
             if not shown and not self.box.text():
@@ -700,16 +722,30 @@ class AskPage(QWidget):
         answer = dict(role="assistant", content="", here=stays, kind=link.kind, by=short(link), model=model)
         if left:
             answer["note"] = "Older messages were left out to fit this model."
+        if extra and (image or extra.material or self.attached or alone):
+            answer["external"] = True
         self.talk.append(answer)
-        self.number = self.assistant.ask(build)
+        # Shared material never moves to another AI by itself.
+        pin = image or (extra and extra.material) or (self.keshav and (
+            self.keshav.prefs["enabled"] or self.keshav.prefs["local"]))
+        self.number = self.assistant.ask(build, pinned=chosen) if pin else self.assistant.ask(build)
+        if self.keshav:
+            self.keshav.begin(self.number, extra)
         self.chats.keep()
         self.draw(True)
         return True
 
     def send(self):
         text = self.box.text().strip()
-        if not text or self.number:
+        if not text:
             return
+        if self.number:
+            if self.keshav and not self.attached:
+                self.keshav.stop_request(text)
+            return
+        if self.keshav and not self.attached and self.keshav.route(text):
+            return
+        text = self.box.text().strip()
         content, shown = text, ""
         if self.attached:
             content = text + TEXT.format(text=self.attached)
@@ -720,6 +756,9 @@ class AskPage(QWidget):
 
     def hear_words(self, text, send):
         """Take a question that was spoken. @param send ask it now, or leave it in the box."""
+        if self.keshav and self.keshav.wake_draft:
+            send = False
+            self.keshav.wake_draft = False
         self.box.setText(f"{self.box.text().strip()} {text}".strip())
         self.box.setFocus()
         if send:
@@ -773,6 +812,11 @@ class AskPage(QWidget):
         if self.number or len(self.talk) < 2 or self.talk[-1]["role"] != "assistant":
             return
         question = self.talk[-2]
+        if question["shown"].endswith("· one turn only"):
+            self.box.setText(question["content"])
+            self.trouble = "Review a fresh snapshot from the assistant menu."
+            self.draw()
+            return
         if self.must_ask(self.talk[:-2]):
             self.hold((question["content"], question["shown"], True))
             return
@@ -792,6 +836,10 @@ class AskPage(QWidget):
 
     def open_claude(self, text):
         """@return whether the Claude app took the question."""
+        if self.keshav and self.keshav.prefs["local"]:
+            self.trouble = "Turn off local-only Ask before handing text to another app."
+            self.draw()
+            return False
         address, fits = claude_link(text)
         good = has_claude() and QDesktopServices.openUrl(QUrl.fromEncoded(address.encode("ascii")))
         self.trouble = "" if good else "The Claude app did not open. Install it, or connect an AI."
@@ -804,6 +852,8 @@ class AskPage(QWidget):
 
     def hear(self, number, text):
         if number == self.number:
+            if self.keshav and self.keshav.check_budget(number, text):
+                return
             self.talk[-1]["content"] += text
             if not self.redraw.isActive():
                 self.redraw.start()
@@ -821,6 +871,7 @@ class AskPage(QWidget):
         if number != self.number:
             return
         self.number, self.trouble = 0, trouble
+        received = bool(self.talk[-1]["content"])
         if not self.talk[-1]["content"]:
             self.talk.pop()             # No answer: the question can be sent again.
             question = self.talk.pop()
@@ -831,17 +882,24 @@ class AskPage(QWidget):
                 if question["shown"] == question["content"] or rest:
                     self.box.setText(typed)
         self.replaced = None
+        if self.keshav:
+            answered = self.talk[-1] if received else None
+            self.keshav.finished(number, answered, trouble)
         self.chats.keep()
         self.draw()
 
     def halt(self):
+        if self.keshav:
+            self.keshav.abandon()
+            self.keshav.silence()
         if self.number:
             number = self.number
             self.assistant.stop(number)
             self.end(number, "")
 
     def answer(self):
-        return next((m["content"] for m in reversed(self.talk) if m["role"] == "assistant" and m["content"]), "")
+        return visible(next((m["content"] for m in reversed(self.talk)
+                             if m["role"] == "assistant" and m["content"]), ""))
 
     def copy_answer(self):
         self.copy.emit(self.answer().strip())
@@ -964,8 +1022,10 @@ class AskPage(QWidget):
             else:
                 running = bool(self.number) and at == len(self.talk) - 1
                 model = m.get("model", "")
-                if m["content"]:
-                    parts.append(as_html(m["content"]))
+                if self.keshav and self.keshav.hide_answer and m["content"]:
+                    parts.append("<p>Voice reply · switch modes to show transcript</p>")
+                elif m["content"]:
+                    parts.append(as_html(visible(m["content"])))
                 else:
                     wait = (f"Starting {friendly('qwen', model)} on this PC\u2026"
                             if m.get("kind") == "qwen" and self.assistant.starting(model) else "Thinking\u2026")

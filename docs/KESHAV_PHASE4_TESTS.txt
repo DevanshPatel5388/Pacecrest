@@ -1,0 +1,487 @@
+Linux Python 3.12, PySide6 6.12, QT_QPA_PLATFORM=offscreen
+python -m unittest test_assistant test_chatgpt test_chats test_keshav test_keshav_core
+..............This plugin does not support raise()
+This plugin does not support raise()
+........................This plugin does not support raise()
+.............s........This plugin does not support raise()
+......qt.multimedia.ffmpeg: Using Qt multimedia with FFmpeg version 9.0.2 LGPL version 2.1 or later
+[W][11:56:45.184543] pw.conf      | [          conf.c: 1182 try_load_conf()] can't load config client.conf: No such file or directory
+[E][11:56:45.184577] pw.conf      | [          conf.c: 1215 pw_conf_load_conf_for_context()] can't load config client.conf: No such file or directory
+socket(): Operation not permitted
+socket(): Operation not permitted
+PulseAudioService: pa_context_connect() failed
+This plugin does not support propagateSizeHints()
+......invalid pdf header: b'not a'
+EOF marker not found
+..............................
+----------------------------------------------------------------------
+Ran 102 tests in 17.740s
+
+OK (skipped=1)
+python tools/eval_phase3.py
+answer 80 / 80 perfect templates 8 / 8
+files 90 / 90 perfect templates 9 / 9
+screen 80 / 80 perfect templates 8 / 8
+python tools/eval_keshav_transfer.py
+answer 100 / 100 ordinary questions diverted 0
+files 45 / 75 ordinary questions diverted 0
+screen 55 / 75 ordinary questions diverted 0
+python tools/eval_keshav.py
+routing, development: 56/56 (100%); questions kept from the AI by mistake: 0/26
+    answer    26/26
+    screen    8/8
+    files     8/8
+    stop      4/4
+    reset     3/3
+    remember  2/2
+    pick      5/5
+routing, held-out: 75/79 (95%); questions kept from the AI by mistake: 0/36
+    answer    36/36
+    screen    13/15
+    files     12/13
+    stop      5/5
+    reset     2/2
+    remember  2/3
+    pick      5/5
+retrieval, held-out: 12/14 (86%) with 2500 characters of room
+
+Part 2 candidate e53478ce11e9e81940a0f6cec7ad6453af51d51c
+QT_QPA_PLATFORM=offscreen. PySide6 Linux. Discovery covers only available modules.
+python tools/eval_phase3.py
+answer 80 / 80 perfect templates 8 / 8
+files 90 / 90 perfect templates 9 / 9
+screen 80 / 80 perfect templates 8 / 8
+python tools/eval_keshav_transfer.py
+answer 100 / 100 ordinary questions diverted 0
+files 65 / 75 ordinary questions diverted 0
+screen 75 / 75 ordinary questions diverted 0
+python tools/eval_keshav.py
+routing, development: 56/56 (100%); questions kept from the AI by mistake: 0/26
+    answer    26/26
+    screen    8/8
+    files     8/8
+    stop      4/4
+    reset     3/3
+    remember  2/2
+    pick      5/5
+routing, held-out: 78/79 (99%); questions kept from the AI by mistake: 0/36
+    answer    36/36
+    screen    15/15
+    files     13/13
+    stop      5/5
+    reset     2/2
+    remember  2/3
+    pick      5/5
+retrieval, held-out: 14/14 (100%) with 2500 characters of room
+python tools/eval_keshav_phase4.py
+answer 20 / 20 []
+files 11 / 12 [('I need my most recent quote from last month', 'answer')]
+screen 10 / 10 []
+stop 3 / 3 []
+reset 2 / 2 []
+compare 2 / 2 []
+Passage retrieval 19 / 20 ['What protection is needed offshore?']
+Keshav snapshot python -m unittest discover -v
+test_a_limit_is_remembered (test_assistant.AssistantTest.test_a_limit_is_remembered) ... ok
+test_a_model_that_is_gone_is_replaced_for_good (test_assistant.AssistantTest.test_a_model_that_is_gone_is_replaced_for_good) ... ok
+test_an_overloaded_model_is_asked_again_and_then_replaced (test_assistant.AssistantTest.test_an_overloaded_model_is_asked_again_and_then_replaced) ... ok
+test_answers_cannot_bring_html (test_assistant.AssistantTest.test_answers_cannot_bring_html) ... ok
+test_conversation (test_assistant.AssistantTest.test_conversation) ... ok
+test_errors_inside_a_stream (test_assistant.AssistantTest.test_errors_inside_a_stream) ... ok
+test_half_an_answer_is_not_started_again (test_assistant.AssistantTest.test_half_an_answer_is_not_started_again) ... ok
+test_key_is_checked_saved_and_forgotten (test_assistant.AssistantTest.test_key_is_checked_saved_and_forgotten) ... ok
+test_key_never_follows_a_redirect (test_assistant.AssistantTest.test_key_never_follows_a_redirect) ... ok
+test_list_of_ais (test_assistant.AssistantTest.test_list_of_ais) ... ok
+test_models_are_sorted_and_filtered (test_assistant.AssistantTest.test_models_are_sorted_and_filtered) ... ok
+test_models_of_each_service (test_assistant.AssistantTest.test_models_of_each_service) ... ok
+test_nobody_can_answer (test_assistant.AssistantTest.test_nobody_can_answer) ... ok
+test_own_addresses (test_assistant.AssistantTest.test_own_addresses) ... ok
+test_pages_in_the_notch (test_assistant.AssistantTest.test_pages_in_the_notch) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_stream_survives_odd_lines (test_assistant.AssistantTest.test_stream_survives_odd_lines) ... ok
+test_the_next_ai_answers (test_assistant.AssistantTest.test_the_next_ai_answers) ... ok
+test_translation (test_assistant.AssistantTest.test_translation) ... ok
+test_trouble_gives_the_question_back (test_assistant.AssistantTest.test_trouble_gives_the_question_back) ... ok
+test_claude_app (test_chatgpt.ChatGPTTest.test_claude_app) ... ok
+test_limits_and_broken_answers (test_chatgpt.ChatGPTTest.test_limits_and_broken_answers) ... ok
+test_other_account_and_cancel (test_chatgpt.ChatGPTTest.test_other_account_and_cancel) ... ok
+test_sign_in_and_ask (test_chatgpt.ChatGPTTest.test_sign_in_and_ask) ... ok
+test_sign_in_that_goes_wrong (test_chatgpt.ChatGPTTest.test_sign_in_that_goes_wrong) ... ok
+test_signatures (test_chatgpt.ChatGPTTest.test_signatures) ... ok
+test_the_door_opens_only_for_the_right_state (test_chatgpt.ChatGPTTest.test_the_door_opens_only_for_the_right_state) ... ok
+test_tokens_are_renewed (test_chatgpt.ChatGPTTest.test_tokens_are_renewed) ... ok
+test_a_chat_with_qwen_goes_online_only_after_a_yes (test_chats.ChatsTest.test_a_chat_with_qwen_goes_online_only_after_a_yes) ... ok
+test_new_chat_keeps_the_old_one_after_a_restart (test_chats.ChatsTest.test_new_chat_keeps_the_old_one_after_a_restart) ... ok
+test_the_choice_of_ai_stays_after_a_restart (test_chats.ChatsTest.test_the_choice_of_ai_stays_after_a_restart) ... ok
+test_limits (test_keshav.Budgets.test_limits) ... ok
+test_code (test_keshav.Core.test_code) ... ok
+test_command (test_keshav.Core.test_command) ... ok
+test_inline_code_and_comparisons_are_said (test_keshav.Core.test_inline_code_and_comparisons_are_said) ... ok
+test_questions_are_never_taken_for_file_commands (test_keshav.Core.test_questions_are_never_taken_for_file_commands) ... ok
+test_scope (test_keshav.Core.test_scope) ... ok
+test_stream (test_keshav.Core.test_stream) ... ok
+test_visual (test_keshav.Core.test_visual) ... ok
+This plugin does not support raise()
+test_a_change_while_deciding_sends_nothing (test_keshav.Flows.test_a_change_while_deciding_sends_nothing) ... ok
+test_a_job_on_copied_text_takes_nothing_else (test_keshav.Flows.test_a_job_on_copied_text_takes_nothing_else) ... ok
+test_a_stopped_answer_and_a_disabled_setting_offer_nothing (test_keshav.Flows.test_a_stopped_answer_and_a_disabled_setting_offer_nothing) ... ok
+test_another_provider_needs_its_own_yes_and_no_fallback (test_keshav.Flows.test_another_provider_needs_its_own_yes_and_no_fallback) ... ok
+test_background_errors_name_only_their_kind (test_keshav.Flows.test_background_errors_name_only_their_kind) ... ok
+test_busy_stop_invalidates_job_and_preserves_non_commands (test_keshav.Flows.test_busy_stop_invalidates_job_and_preserves_non_commands) ... ok
+test_cloud_watch_cannot_auto_share (test_keshav.Flows.test_cloud_watch_cannot_auto_share) ... ok
+test_disabled_keshav_changes_nothing (test_keshav.Flows.test_disabled_keshav_changes_nothing) ... ok
+test_document_goes_along_only_after_a_yes_and_is_not_kept (test_keshav.Flows.test_document_goes_along_only_after_a_yes_and_is_not_kept) ... ok
+test_handoff_review (test_keshav.Flows.test_handoff_review) ... ok
+test_import_does_not_offer_steps (test_keshav.Flows.test_import_does_not_offer_steps) ... ok
+test_kept_snapshot_only_for_the_same_model (test_keshav.Flows.test_kept_snapshot_only_for_the_same_model) ... ok
+test_new_chat_and_remove_forget_the_document (test_keshav.Flows.test_new_chat_and_remove_forget_the_document) ... ok
+test_real_command_engine_takes_the_search (test_keshav.Flows.test_real_command_engine_takes_the_search) ... skipped 'needs the command engine of feature/voice-commands'
+test_remember_and_emergency_stop (test_keshav.Flows.test_remember_and_emergency_stop) ... ok
+test_runaway (test_keshav.Flows.test_runaway) ... ok
+test_search_then_open_and_summarize_by_number (test_keshav.Flows.test_search_then_open_and_summarize_by_number) ... ok
+test_shared_comparison_requires_each_path_and_separate_send (test_keshav.Flows.test_shared_comparison_requires_each_path_and_separate_send) ... skipped 'requires shared search host'
+test_small_local_model_is_offered_no_steps_and_reads_the_request_last (test_keshav.Flows.test_small_local_model_is_offered_no_steps_and_reads_the_request_last) ... ok
+test_stop_during_stream_only_cancels_current_request (test_keshav.Flows.test_stop_during_stream_only_cancels_current_request) ... ok
+test_suggested_step_waits_for_a_click (test_keshav.Flows.test_suggested_step_waits_for_a_click) ... ok
+test_wake_never_auto_sends (test_keshav.Flows.test_wake_never_auto_sends) ... ok
+test_watch_looks_only_when_asked_and_says_why_not (test_keshav.Flows.test_watch_looks_only_when_asked_and_says_why_not) ... ok
+This plugin does not support raise()
+test_cancel_job (test_keshav.Integration.test_cancel_job) ... ok
+test_command_adapter (test_keshav.Integration.test_command_adapter) ... ok
+test_local (test_keshav.Integration.test_local) ... ok
+test_pin_failure (test_keshav.Integration.test_pin_failure) ... ok
+test_preview (test_keshav.Integration.test_preview) ... ok
+test_screen_route (test_keshav.Integration.test_screen_route) ... ok
+test_settings (test_keshav.Integration.test_settings) ... qt.multimedia.ffmpeg: Using Qt multimedia with FFmpeg version 9.0.2 LGPL version 2.1 or later
+[W][12:15:07.550223] pw.conf      | [          conf.c: 1182 try_load_conf()] can't load config client.conf: No such file or directory
+[E][12:15:07.550237] pw.conf      | [          conf.c: 1215 pw_conf_load_conf_for_context()] can't load config client.conf: No such file or directory
+socket(): Operation not permitted
+socket(): Operation not permitted
+PulseAudioService: pa_context_connect() failed
+This plugin does not support propagateSizeHints()
+ok
+test_snapshot_is_ephemeral (test_keshav.Integration.test_snapshot_is_ephemeral) ... ok
+test_temporary (test_keshav.Integration.test_temporary) ... ok
+test_voice_and_chat (test_keshav.Integration.test_voice_and_chat) ... ok
+test_wake_threshold (test_keshav.Integration.test_wake_threshold) ... ok
+test_csv_repeats_header (test_keshav_core.Documents.test_csv_repeats_header) ... ok
+test_damaged_unknown_large_and_missing (test_keshav_core.Documents.test_damaged_unknown_large_and_missing) ... invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_encodings_and_unicode (test_keshav_core.Documents.test_encodings_and_unicode) ... ok
+test_invented_references_are_noticed (test_keshav_core.Documents.test_invented_references_are_noticed) ... ok
+test_pdf_pages (test_keshav_core.Documents.test_pdf_pages) ... ok
+test_secrets_are_left_out (test_keshav_core.Documents.test_secrets_are_left_out) ... ok
+test_sheets_keep_cell_addresses (test_keshav_core.Documents.test_sheets_keep_cell_addresses) ... ok
+test_slides_in_shown_order_and_last_three (test_keshav_core.Documents.test_slides_in_shown_order_and_last_three) ... ok
+test_summary_spreads_over_the_file (test_keshav_core.Documents.test_summary_spreads_over_the_file) ... ok
+test_text_keeps_line_numbers (test_keshav_core.Documents.test_text_keeps_line_numbers) ... ok
+test_word_headings_and_tables (test_keshav_core.Documents.test_word_headings_and_tables) ... ok
+test_a_watch_refuses_anything_else (test_keshav_core.Looking.test_a_watch_refuses_anything_else) ... ok
+test_copied_text_keeps_everything_with_the_ai (test_keshav_core.Routing.test_copied_text_keeps_everything_with_the_ai) ... ok
+test_earlier_talk_keeps_pointing_words_in_the_chat (test_keshav_core.Routing.test_earlier_talk_keeps_pointing_words_in_the_chat) ... ok
+test_name_in_front (test_keshav_core.Routing.test_name_in_front) ... ok
+test_only_certain_requests_are_taken (test_keshav_core.Routing.test_only_certain_requests_are_taken) ... ok
+test_questions_go_to_the_ai (test_keshav_core.Routing.test_questions_go_to_the_ai) ... ok
+test_remember_and_pick (test_keshav_core.Routing.test_remember_and_pick) ... ok
+test_add_refuse_replace_and_reload (test_keshav_core.Saved.test_add_refuse_replace_and_reload) ... ok
+test_expiry_isolation_and_replacement (test_keshav_core.Shared.test_expiry_isolation_and_replacement) ... ok
+test_secrets_are_refused_and_fences_cannot_be_closed (test_keshav_core.Shared.test_secrets_are_refused_and_fences_cannot_be_closed) ... ok
+test_anything_odd_gives_no_step_at_all (test_keshav_core.Suggested.test_anything_odd_gives_no_step_at_all) ... ok
+test_block_must_end_the_answer_and_be_ours (test_keshav_core.Suggested.test_block_must_end_the_answer_and_be_ours) ... ok
+test_cancel_and_states (test_keshav_core.Suggested.test_cancel_and_states) ... ok
+test_half_arrived_block_is_hidden (test_keshav_core.Suggested.test_half_arrived_block_is_hidden) ... ok
+test_plan_runs_each_step_once (test_keshav_core.Suggested.test_plan_runs_each_step_once) ... ok
+test_valid_plan (test_keshav_core.Suggested.test_valid_plan) ... ok
+test_documented_families (test_keshav_core.Vision.test_documented_families) ... ok
+test_reading_model_lists (test_keshav_core.Vision.test_reading_model_lists) ... ok
+test_the_service_is_believed_over_the_name (test_keshav_core.Vision.test_the_service_is_believed_over_the_name) ... ok
+test_writing_systems (test_keshav_core.Voices.test_writing_systems) ... ok
+test_correction_does_not_execute (test_keshav_phase4.Intelligence.test_correction_does_not_execute) ... ok
+test_literal_and_duplicate_refs (test_keshav_phase4.Intelligence.test_literal_and_duplicate_refs) ... ok
+test_metadata (test_keshav_phase4.Intelligence.test_metadata) ... ok
+test_no_capture (test_keshav_phase4.Intelligence.test_no_capture) ... ok
+test_idle_and_levels (test_keshav_phase4.Presentation.test_idle_and_levels) ... ok
+test_no_implicit_screen_review (test_keshav_phase4.Presentation.test_no_implicit_screen_review) ... ok
+test_ordinal_does_not_turn_into_search (test_keshav_phase4.Presentation.test_ordinal_does_not_turn_into_search) ... ok
+test_priority (test_keshav_phase4.Presentation.test_priority) ... ok
+test_ambiguous (test_keshav_phase4.Shared.test_ambiguous) ... skipped 'requires Voice Commands v1'
+test_cancel (test_keshav_phase4.Shared.test_cancel) ... skipped 'requires Voice Commands v1'
+test_denied (test_keshav_phase4.Shared.test_denied) ... skipped 'requires Voice Commands v1'
+test_pair (test_keshav_phase4.Shared.test_pair) ... skipped 'requires Voice Commands v1'
+test_revoked (test_keshav_phase4.Shared.test_revoked) ... skipped 'requires Voice Commands v1'
+
+----------------------------------------------------------------------
+Ran 116 tests in 17.754s
+
+OK (skipped=7)
+Combined snapshot python -m unittest discover -v
+test_cancel_during_consent (test_action_session.Actions.test_cancel_during_consent) ... ok
+test_cancel_running_search (test_action_session.Actions.test_cancel_running_search) ... ok
+test_consent_and_replacement (test_action_session.Actions.test_consent_and_replacement) ... ok
+test_content_permission_and_unsupported (test_action_session.Actions.test_content_permission_and_unsupported) ... ok
+test_cross_query_session_workflow_and_forgery (test_action_session.Actions.test_cross_query_session_workflow_and_forgery) ... ok
+test_dates_and_references (test_action_session.Actions.test_dates_and_references) ... ok
+test_deadline_and_final_cancel (test_action_session.Actions.test_deadline_and_final_cancel) ... ok
+test_duplicate_dispatch (test_action_session.Actions.test_duplicate_dispatch) ... ok
+test_duplicate_names_and_expiration (test_action_session.Actions.test_duplicate_names_and_expiration) ... ok
+test_multiple_queries_pages_and_local_read (test_action_session.Actions.test_multiple_queries_pages_and_local_read) ... ok
+test_pdf_startup_budget (test_action_session.Actions.test_pdf_startup_budget) ... ok
+test_registered_app_dispatch (test_action_session.Actions.test_registered_app_dispatch) ... ok
+test_revocation_and_missing (test_action_session.Actions.test_revocation_and_missing) ... ok
+test_worker_reply_at_exit (test_action_session.Actions.test_worker_reply_at_exit) ... ok
+test_a_limit_is_remembered (test_assistant.AssistantTest.test_a_limit_is_remembered) ... ok
+test_a_model_that_is_gone_is_replaced_for_good (test_assistant.AssistantTest.test_a_model_that_is_gone_is_replaced_for_good) ... ok
+test_an_overloaded_model_is_asked_again_and_then_replaced (test_assistant.AssistantTest.test_an_overloaded_model_is_asked_again_and_then_replaced) ... ok
+test_answers_cannot_bring_html (test_assistant.AssistantTest.test_answers_cannot_bring_html) ... ok
+test_conversation (test_assistant.AssistantTest.test_conversation) ... ok
+test_errors_inside_a_stream (test_assistant.AssistantTest.test_errors_inside_a_stream) ... ok
+test_half_an_answer_is_not_started_again (test_assistant.AssistantTest.test_half_an_answer_is_not_started_again) ... ok
+test_key_is_checked_saved_and_forgotten (test_assistant.AssistantTest.test_key_is_checked_saved_and_forgotten) ... ok
+test_key_never_follows_a_redirect (test_assistant.AssistantTest.test_key_never_follows_a_redirect) ... ok
+test_list_of_ais (test_assistant.AssistantTest.test_list_of_ais) ... ok
+test_models_are_sorted_and_filtered (test_assistant.AssistantTest.test_models_are_sorted_and_filtered) ... ok
+test_models_of_each_service (test_assistant.AssistantTest.test_models_of_each_service) ... ok
+test_nobody_can_answer (test_assistant.AssistantTest.test_nobody_can_answer) ... ok
+test_own_addresses (test_assistant.AssistantTest.test_own_addresses) ... ok
+test_pages_in_the_notch (test_assistant.AssistantTest.test_pages_in_the_notch) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_stream_survives_odd_lines (test_assistant.AssistantTest.test_stream_survives_odd_lines) ... ok
+test_the_next_ai_answers (test_assistant.AssistantTest.test_the_next_ai_answers) ... ok
+test_translation (test_assistant.AssistantTest.test_translation) ... ok
+test_trouble_gives_the_question_back (test_assistant.AssistantTest.test_trouble_gives_the_question_back) ... ok
+test_claude_app (test_chatgpt.ChatGPTTest.test_claude_app) ... ok
+test_limits_and_broken_answers (test_chatgpt.ChatGPTTest.test_limits_and_broken_answers) ... ok
+test_other_account_and_cancel (test_chatgpt.ChatGPTTest.test_other_account_and_cancel) ... ok
+test_sign_in_and_ask (test_chatgpt.ChatGPTTest.test_sign_in_and_ask) ... ok
+test_sign_in_that_goes_wrong (test_chatgpt.ChatGPTTest.test_sign_in_that_goes_wrong) ... ok
+test_signatures (test_chatgpt.ChatGPTTest.test_signatures) ... ok
+test_the_door_opens_only_for_the_right_state (test_chatgpt.ChatGPTTest.test_the_door_opens_only_for_the_right_state) ... ok
+test_tokens_are_renewed (test_chatgpt.ChatGPTTest.test_tokens_are_renewed) ... ok
+test_a_chat_with_qwen_goes_online_only_after_a_yes (test_chats.ChatsTest.test_a_chat_with_qwen_goes_online_only_after_a_yes) ... ok
+test_new_chat_keeps_the_old_one_after_a_restart (test_chats.ChatsTest.test_new_chat_keeps_the_old_one_after_a_restart) ... ok
+test_the_choice_of_ai_stays_after_a_restart (test_chats.ChatsTest.test_the_choice_of_ai_stays_after_a_restart) ... ok
+test_account_protection_is_used_before_saving (test_commands.CommandTests.test_account_protection_is_used_before_saving) ... ok
+test_aliases_revocation_and_backup_scope (test_commands.CommandTests.test_aliases_revocation_and_backup_scope) ... ok
+test_ambiguous_partial_and_limited_results_do_not_auto_open (test_commands.CommandTests.test_ambiguous_partial_and_limited_results_do_not_auto_open) ... ok
+test_configuration_corrupt_fails_closed (test_commands.CommandTests.test_configuration_corrupt_fails_closed) ... ok
+test_executables_private_folders_and_links_are_not_returned (test_commands.CommandTests.test_executables_private_folders_and_links_are_not_returned) ... ok
+test_many_ambiguous_exact_matches (test_commands.CommandTests.test_many_ambiguous_exact_matches) ... ok
+test_native_windows_account_protection (test_commands.CommandTests.test_native_windows_account_protection) ... skipped 'Windows DPAPI and path policy'
+test_no_shell_or_privileged_commands (test_commands.CommandTests.test_no_shell_or_privileged_commands) ... ok
+test_parse_names_without_an_ai (test_commands.CommandTests.test_parse_names_without_an_ai) ... ok
+test_scope_and_exact_match (test_commands.CommandTests.test_scope_and_exact_match) ... ok
+test_target_revalidated_after_deletion_or_replacement (test_commands.CommandTests.test_target_revalidated_after_deletion_or_replacement) ... ok
+test_closing_while_recording_clears_and_never_dispatches (test_commands.CommandUITests.test_closing_while_recording_clears_and_never_dispatches) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_command_voice_never_uses_cloud_even_if_selected (test_commands.CommandUITests.test_command_voice_never_uses_cloud_even_if_selected) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_find_does_not_open_even_exact_result (test_commands.CommandUITests.test_find_does_not_open_even_exact_result) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_late_result_after_close_or_lock_is_ignored (test_commands.CommandUITests.test_late_result_after_close_or_lock_is_ignored) ... This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_microphone_click_transcribes_and_opening_is_local (test_commands.CommandUITests.test_microphone_click_transcribes_and_opening_is_local) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_missing_local_reader_does_not_fall_back_to_cloud (test_commands.CommandUITests.test_missing_local_reader_does_not_fall_back_to_cloud) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_multiple_matches_and_spoken_choice (test_commands.CommandUITests.test_multiple_matches_and_spoken_choice) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_revoked_result_cannot_open (test_commands.CommandUITests.test_revoked_result_cannot_open) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_timer_without_model_and_no_replacement (test_commands.CommandUITests.test_timer_without_model_and_no_replacement) ... This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_unknown_command_never_turns_into_online_question (test_commands.CommandUITests.test_unknown_command_never_turns_into_online_question) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_unknown_workspace_never_launches_or_falls_back (test_commands.CommandUITests.test_unknown_workspace_never_launches_or_falls_back) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_voice_folder_and_file_open (test_commands.CommandUITests.test_voice_folder_and_file_open) ... This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_workspace_resume_requires_selection_and_uses_existing_guard (test_commands.CommandUITests.test_workspace_resume_requires_selection_and_uses_existing_guard) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_180_distinct_unseen_names_and_phrasings (test_intents.Corpus.test_180_distinct_unseen_names_and_phrasings) ... ok
+test_dates_workflows_and_references (test_intents.Corpus.test_dates_workflows_and_references) ... ok
+test_malicious_paths_and_unsupported_plans (test_intents.Corpus.test_malicious_paths_and_unsupported_plans) ... ok
+test_adapter_cannot_open_automatically_and_context_expiry (test_intents.Phase2UI.test_adapter_cannot_open_automatically_and_context_expiry) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_copy_path_confirm_and_no_history_marker (test_intents.Phase2UI.test_copy_path_confirm_and_no_history_marker) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_followup_refining_and_open_it (test_intents.Phase2UI.test_followup_refining_and_open_it) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_pagination_and_voice_selection (test_intents.Phase2UI.test_pagination_and_voice_selection) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_provider_is_explicit_and_no_auto_execution (test_intents.Phase2UI.test_provider_is_explicit_and_no_auto_execution) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_secret_does_not_show_or_send (test_intents.Phase2UI.test_secret_does_not_show_or_send) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_typed_command_and_safe_plan (test_intents.Phase2UI.test_typed_command_and_safe_plan) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_30_generated_entity_resolutions_and_unicode (test_intents.SearchAndExecution.test_30_generated_entity_resolutions_and_unicode) ... ok
+test_ambiguity_pagination_and_limits (test_intents.SearchAndExecution.test_ambiguity_pagination_and_limits) ... ok
+test_content_search_is_literal_local_bounded_and_honest (test_intents.SearchAndExecution.test_content_search_is_literal_local_bounded_and_honest) ... ok
+test_incremental_results_are_partial_and_cancellable (test_intents.SearchAndExecution.test_incremental_results_are_partial_and_cancellable) ... ok
+test_known_folder_permissions (test_intents.SearchAndExecution.test_known_folder_permissions) ... ok
+test_metadata_types_dates_and_sort (test_intents.SearchAndExecution.test_metadata_types_dates_and_sort) ... ok
+test_parent_cannot_escape_grant (test_intents.SearchAndExecution.test_parent_cannot_escape_grant) ... ok
+test_safe_workflows_and_partial_failures (test_intents.SearchAndExecution.test_safe_workflows_and_partial_failures) ... ok
+test_stale_identity_and_revocation (test_intents.SearchAndExecution.test_stale_identity_and_revocation) ... ok
+test_untrusted_programs (test_intents.SearchAndExecution.test_untrusted_programs) ... ok
+test_limits (test_keshav.Budgets.test_limits) ... ok
+test_code (test_keshav.Core.test_code) ... ok
+test_command (test_keshav.Core.test_command) ... ok
+test_inline_code_and_comparisons_are_said (test_keshav.Core.test_inline_code_and_comparisons_are_said) ... ok
+test_questions_are_never_taken_for_file_commands (test_keshav.Core.test_questions_are_never_taken_for_file_commands) ... ok
+test_scope (test_keshav.Core.test_scope) ... ok
+test_stream (test_keshav.Core.test_stream) ... ok
+test_visual (test_keshav.Core.test_visual) ... ok
+This plugin does not support raise()
+test_a_change_while_deciding_sends_nothing (test_keshav.Flows.test_a_change_while_deciding_sends_nothing) ... ok
+test_a_job_on_copied_text_takes_nothing_else (test_keshav.Flows.test_a_job_on_copied_text_takes_nothing_else) ... ok
+test_a_stopped_answer_and_a_disabled_setting_offer_nothing (test_keshav.Flows.test_a_stopped_answer_and_a_disabled_setting_offer_nothing) ... ok
+test_another_provider_needs_its_own_yes_and_no_fallback (test_keshav.Flows.test_another_provider_needs_its_own_yes_and_no_fallback) ... ok
+test_background_errors_name_only_their_kind (test_keshav.Flows.test_background_errors_name_only_their_kind) ... ok
+test_busy_stop_invalidates_job_and_preserves_non_commands (test_keshav.Flows.test_busy_stop_invalidates_job_and_preserves_non_commands) ... ok
+test_cloud_watch_cannot_auto_share (test_keshav.Flows.test_cloud_watch_cannot_auto_share) ... ok
+test_disabled_keshav_changes_nothing (test_keshav.Flows.test_disabled_keshav_changes_nothing) ... ok
+test_document_goes_along_only_after_a_yes_and_is_not_kept (test_keshav.Flows.test_document_goes_along_only_after_a_yes_and_is_not_kept) ... ok
+test_handoff_review (test_keshav.Flows.test_handoff_review) ... ok
+test_import_does_not_offer_steps (test_keshav.Flows.test_import_does_not_offer_steps) ... ok
+test_kept_snapshot_only_for_the_same_model (test_keshav.Flows.test_kept_snapshot_only_for_the_same_model) ... ok
+test_new_chat_and_remove_forget_the_document (test_keshav.Flows.test_new_chat_and_remove_forget_the_document) ... ok
+test_real_command_engine_takes_the_search (test_keshav.Flows.test_real_command_engine_takes_the_search) ... This plugin does not support raise()
+ok
+test_remember_and_emergency_stop (test_keshav.Flows.test_remember_and_emergency_stop) ... ok
+test_runaway (test_keshav.Flows.test_runaway) ... ok
+test_search_then_open_and_summarize_by_number (test_keshav.Flows.test_search_then_open_and_summarize_by_number) ... ok
+test_shared_comparison_requires_each_path_and_separate_send (test_keshav.Flows.test_shared_comparison_requires_each_path_and_separate_send) ... ok
+test_small_local_model_is_offered_no_steps_and_reads_the_request_last (test_keshav.Flows.test_small_local_model_is_offered_no_steps_and_reads_the_request_last) ... ok
+test_stop_during_stream_only_cancels_current_request (test_keshav.Flows.test_stop_during_stream_only_cancels_current_request) ... ok
+test_suggested_step_waits_for_a_click (test_keshav.Flows.test_suggested_step_waits_for_a_click) ... ok
+test_wake_never_auto_sends (test_keshav.Flows.test_wake_never_auto_sends) ... ok
+test_watch_looks_only_when_asked_and_says_why_not (test_keshav.Flows.test_watch_looks_only_when_asked_and_says_why_not) ... ok
+This plugin does not support raise()
+test_cancel_job (test_keshav.Integration.test_cancel_job) ... ok
+test_command_adapter (test_keshav.Integration.test_command_adapter) ... ok
+test_local (test_keshav.Integration.test_local) ... ok
+test_pin_failure (test_keshav.Integration.test_pin_failure) ... ok
+test_preview (test_keshav.Integration.test_preview) ... ok
+test_screen_route (test_keshav.Integration.test_screen_route) ... ok
+test_settings (test_keshav.Integration.test_settings) ... qt.multimedia.ffmpeg: Using Qt multimedia with FFmpeg version 9.0.2 LGPL version 2.1 or later
+[W][12:15:20.667777] pw.conf      | [          conf.c: 1182 try_load_conf()] can't load config client.conf: No such file or directory
+[E][12:15:20.667789] pw.conf      | [          conf.c: 1215 pw_conf_load_conf_for_context()] can't load config client.conf: No such file or directory
+socket(): Operation not permitted
+socket(): Operation not permitted
+PulseAudioService: pa_context_connect() failed
+This plugin does not support propagateSizeHints()
+ok
+test_snapshot_is_ephemeral (test_keshav.Integration.test_snapshot_is_ephemeral) ... ok
+test_temporary (test_keshav.Integration.test_temporary) ... ok
+test_voice_and_chat (test_keshav.Integration.test_voice_and_chat) ... ok
+test_wake_threshold (test_keshav.Integration.test_wake_threshold) ... ok
+test_csv_repeats_header (test_keshav_core.Documents.test_csv_repeats_header) ... ok
+test_damaged_unknown_large_and_missing (test_keshav_core.Documents.test_damaged_unknown_large_and_missing) ... invalid pdf header: b'not a'
+EOF marker not found
+ok
+test_encodings_and_unicode (test_keshav_core.Documents.test_encodings_and_unicode) ... ok
+test_invented_references_are_noticed (test_keshav_core.Documents.test_invented_references_are_noticed) ... ok
+test_pdf_pages (test_keshav_core.Documents.test_pdf_pages) ... ok
+test_secrets_are_left_out (test_keshav_core.Documents.test_secrets_are_left_out) ... ok
+test_sheets_keep_cell_addresses (test_keshav_core.Documents.test_sheets_keep_cell_addresses) ... ok
+test_slides_in_shown_order_and_last_three (test_keshav_core.Documents.test_slides_in_shown_order_and_last_three) ... ok
+test_summary_spreads_over_the_file (test_keshav_core.Documents.test_summary_spreads_over_the_file) ... ok
+test_text_keeps_line_numbers (test_keshav_core.Documents.test_text_keeps_line_numbers) ... ok
+test_word_headings_and_tables (test_keshav_core.Documents.test_word_headings_and_tables) ... ok
+test_a_watch_refuses_anything_else (test_keshav_core.Looking.test_a_watch_refuses_anything_else) ... ok
+test_copied_text_keeps_everything_with_the_ai (test_keshav_core.Routing.test_copied_text_keeps_everything_with_the_ai) ... ok
+test_earlier_talk_keeps_pointing_words_in_the_chat (test_keshav_core.Routing.test_earlier_talk_keeps_pointing_words_in_the_chat) ... ok
+test_name_in_front (test_keshav_core.Routing.test_name_in_front) ... ok
+test_only_certain_requests_are_taken (test_keshav_core.Routing.test_only_certain_requests_are_taken) ... ok
+test_questions_go_to_the_ai (test_keshav_core.Routing.test_questions_go_to_the_ai) ... ok
+test_remember_and_pick (test_keshav_core.Routing.test_remember_and_pick) ... ok
+test_add_refuse_replace_and_reload (test_keshav_core.Saved.test_add_refuse_replace_and_reload) ... ok
+test_expiry_isolation_and_replacement (test_keshav_core.Shared.test_expiry_isolation_and_replacement) ... ok
+test_secrets_are_refused_and_fences_cannot_be_closed (test_keshav_core.Shared.test_secrets_are_refused_and_fences_cannot_be_closed) ... ok
+test_anything_odd_gives_no_step_at_all (test_keshav_core.Suggested.test_anything_odd_gives_no_step_at_all) ... ok
+test_block_must_end_the_answer_and_be_ours (test_keshav_core.Suggested.test_block_must_end_the_answer_and_be_ours) ... ok
+test_cancel_and_states (test_keshav_core.Suggested.test_cancel_and_states) ... ok
+test_half_arrived_block_is_hidden (test_keshav_core.Suggested.test_half_arrived_block_is_hidden) ... ok
+test_plan_runs_each_step_once (test_keshav_core.Suggested.test_plan_runs_each_step_once) ... ok
+test_valid_plan (test_keshav_core.Suggested.test_valid_plan) ... ok
+test_documented_families (test_keshav_core.Vision.test_documented_families) ... ok
+test_reading_model_lists (test_keshav_core.Vision.test_reading_model_lists) ... ok
+test_the_service_is_believed_over_the_name (test_keshav_core.Vision.test_the_service_is_believed_over_the_name) ... ok
+test_writing_systems (test_keshav_core.Voices.test_writing_systems) ... ok
+test_correction_does_not_execute (test_keshav_phase4.Intelligence.test_correction_does_not_execute) ... ok
+test_literal_and_duplicate_refs (test_keshav_phase4.Intelligence.test_literal_and_duplicate_refs) ... ok
+test_metadata (test_keshav_phase4.Intelligence.test_metadata) ... ok
+test_no_capture (test_keshav_phase4.Intelligence.test_no_capture) ... ok
+test_idle_and_levels (test_keshav_phase4.Presentation.test_idle_and_levels) ... ok
+test_no_implicit_screen_review (test_keshav_phase4.Presentation.test_no_implicit_screen_review) ... ok
+test_ordinal_does_not_turn_into_search (test_keshav_phase4.Presentation.test_ordinal_does_not_turn_into_search) ... ok
+test_priority (test_keshav_phase4.Presentation.test_priority) ... ok
+test_ambiguous (test_keshav_phase4.Shared.test_ambiguous) ... ok
+test_cancel (test_keshav_phase4.Shared.test_cancel) ... ok
+test_denied (test_keshav_phase4.Shared.test_denied) ... ok
+test_pair (test_keshav_phase4.Shared.test_pair) ... ok
+test_revoked (test_keshav_phase4.Shared.test_revoked) ... ok
+test_app_sources_strict_no_args_or_shortcuts (test_native_intelligence.Fixtures.test_app_sources_strict_no_args_or_shortcuts) ... ok
+test_fixed_native_transport_and_timeout (test_native_intelligence.Fixtures.test_fixed_native_transport_and_timeout) ... ok
+test_index_untrusted_rows_and_incomplete_search (test_native_intelligence.Fixtures.test_index_untrusted_rows_and_incomplete_search) ... ok
+test_malformed_and_oversize (test_native_intelligence.Fixtures.test_malformed_and_oversize) ... ok
+test_native_catalog_and_start_apps_smoke (test_native_intelligence.Fixtures.test_native_catalog_and_start_apps_smoke) ... skipped 'Native Windows only'
+test_native_failure_and_cancel_fall_back_without_false_completeness (test_native_intelligence.Fixtures.test_native_failure_and_cancel_fall_back_without_false_completeness) ... ok
+test_query_escaping_and_restricted_catalog (test_native_intelligence.Fixtures.test_query_escaping_and_restricted_catalog) ... ok
+test_real_pdf_and_office_formats (test_native_intelligence.Fixtures.test_real_pdf_and_office_formats) ... ok
+test_recency_breaks_relevance_ties (test_native_intelligence.Fixtures.test_recency_breaks_relevance_ties) ... ok
+test_scope_before_target_probe_and_hardlinks (test_native_intelligence.Fixtures.test_scope_before_target_probe_and_hardlinks) ... ok
+
+----------------------------------------------------------------------
+Ran 184 tests in 33.587s
+
+OK (skipped=2)
+Combined python -m unittest test_native_intelligence.Fixtures.test_real_pdf_and_office_formats (same test listed five times)
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 14.817s
+
+OK
+python tools/benchmark_keshav.py bench.md
+# Keshav benchmarks
+
+Linux-6.18.64-x86_64-with-glibc2.41, Python 3.12.16, 9 processors. No model, microphone or screen.
+
+| Work | Median ms | 95th percentile ms | Runs |
+|---|---|---|---|
+| Route one question | 0.02 | 0.14 | 2000 |
+| Cut a 3,000 character answer into speech | 2.05 | 8.36 | 200 |
+| Read a suggested step | 0.01 | 0.04 | 2000 |
+| Load a 872 KB text file | 708.85 | 1173.25 | 10 |
+| Choose from 727 parts | 302.70 | 579.19 | 20 |
+| Load a 100 page PDF | 7533.30 | 7533.30 | 3 |
+| Load a 20,000 row sheet | 512.43 | 547.56 | 5 |
+
+Python memory for one loaded text document: 1.0 MB. Still held after loading it 20 more times and letting go: 0.00 MB.

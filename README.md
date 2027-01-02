@@ -191,7 +191,7 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Space</kbd> anywhere and type.
 
   Without a connection, choose Qwen beside the box, or turn on automatic fallback and it steps in by itself. The first question takes longer while the model loads. It is closed after 3 minutes without a question to free the memory. A small model knows less than the online AIs and can be wrong more often. It cannot look anything up.
 - **Chat history:** **+** starts a new chat and keeps the old one. **⋯ > Chat history** opens, or deletes, your last 100 chats. They are saved encrypted on this PC only.
-- AI can be wrong. It cannot see your screen or change anything on your PC.
+- AI can be wrong. By itself it cannot see your screen or change anything on your PC. The optional [Keshav](docs/KESHAV.md) assistant, off until you turn it on, adds voice, documents and a screen view you review first. It can open files and apps only after you say yes.
 
 ### Translate
 

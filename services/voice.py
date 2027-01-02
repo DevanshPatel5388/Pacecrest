@@ -95,11 +95,18 @@ class Microphone(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.source = self.flow = self.change = None
+        self.device_id = ""
 
     def start(self):
         """@return True when a microphone was found."""
         from PySide6.QtMultimedia import QAudioFormat, QAudioSource, QMediaDevices
         device = QMediaDevices.defaultAudioInput()
+        if self.device_id:
+            device = next((d for d in QMediaDevices.audioInputs()
+                           if bytes(d.id()).hex() == self.device_id), None)
+            if device is None:
+                self.failed.emit("Selected microphone disconnected. Choose another input.")
+                return False
         if device.isNull():
             self.failed.emit("No microphone found. Connect one, or allow it in the Windows settings.")
             return False
@@ -121,7 +128,13 @@ class Microphone(QObject):
             self.failed.emit("The microphone could not be opened. Another app may be using it.")
             return False
         self.flow.readyRead.connect(self.read)
+        source = self.source
+        source.stateChanged.connect(lambda state: self.lost(source, state))
         return True
+
+    def lost(self, source, state):
+        if source is self.source and state.name == "StoppedState":
+            self.failed.emit("Microphone stopped. Check the device and try again.")
 
     def read(self):
         if self.flow:
@@ -165,6 +178,7 @@ class Voice(QObject):
         self.ear = Microphone(self)
         self.ear.came.connect(self.hear)
         self.ear.failed.connect(self.said)
+        self.ear.failed.connect(self.input_error)
         self.process = QProcess(self)
         self.process.finished.connect(self.finished)
         self.process.errorOccurred.connect(self.broke)
@@ -246,11 +260,18 @@ class Voice(QObject):
 
     # Listening
 
+    def input_error(self, _):
+        if self.listening:
+            self.cancel()
+
     def toggle(self, who, patient=False):
         """Start to listen, or stop and write down what was said.
 
         @param who comes back with heard. @param patient waits through every silence, for longer notes.
         """
+        if who == "Ask" and getattr(self, "local_only", False) and self.with_ai:
+            self.said.emit("Choose on-device transcription in Voice settings first.")
+            return
         if self.listening:
             self.finish()
         elif self.writing:
@@ -314,6 +335,9 @@ class Voice(QObject):
     # Writing
 
     def write(self, raw):
+        if self.asked_by == "Ask" and getattr(self, "local_only", False) and self.with_ai:
+            self.cancel()
+            return
         self.number += 1
         self.writing = True
         self.changed.emit()

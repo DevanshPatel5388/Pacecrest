@@ -3,7 +3,8 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import QLineEdit, QWidget
 
-from services.finder import MOST
+from services.finder import MOST, Row
+from services.intents import parse as parse_intent
 from ui.elements import QUIET, WHITE, Element, font
 from ui.icons import SHAPES, icon
 from ui.material import tile
@@ -111,7 +112,7 @@ class Results(Element, QWidget):
                 p.drawText(QRectF(10, y + 6, 28, 28), Qt.AlignCenter, row.mark)
             p.setFont(font(12))
             p.setPen(QColor(QUIET))
-            does = p.fontMetrics().elidedText(row.does, Qt.ElideLeft, max(65, self.width() // 3))
+            does = p.fontMetrics().elidedText(row.does, Qt.ElideMiddle if row.head in ("Files", "Folders") else Qt.ElideLeft, max(65, self.width() // 3))
             wide = p.fontMetrics().horizontalAdvance(does)
             p.drawText(QRectF(self.width() - wide - 14, y, wide + 2, ROW), Qt.AlignVCenter, does)
             p.setFont(font(17 if row.head == "Sum" else 13, QFont.DemiBold))
@@ -161,7 +162,14 @@ class SearchPage(QWidget):
                 self.command_mode = False
                 self.results.show_rows(self.look("")[:MOST + 1])
         else:
-            self.results.show_rows(self.look(self.box.text().strip())[:MOST + 1])
+            text = self.box.text().strip()
+            # Explicitly select a local command instead of sending command-shaped
+            # text to Ask. Ordinary Universal Search remains unchanged.
+            if parse_intent(text):
+                self.results.show_rows([Row("On this PC", "Run command", "Enter", "bolt", "#23774a",
+                                            lambda t=text: self.command_submitted.emit(t))])
+            else:
+                self.results.show_rows(self.look(text)[:MOST + 1])
         if self.tall() != before:
             self.resized.emit()
 

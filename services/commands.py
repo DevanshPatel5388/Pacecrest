@@ -195,12 +195,34 @@ class Match:
     score: int
     alias: str = ""
     folder: bool = False
+    identity: tuple = ()
+    modified: float = 0
+    size: int = 0
+    reason: str = ""
+
+
+def fingerprint(info):
+    # Directories may gain children between search and selection.
+    return (info.st_dev, info.st_ino, info.st_mode,
+            0 if stat.S_ISDIR(info.st_mode) else info.st_mtime_ns,
+            0 if stat.S_ISDIR(info.st_mode) else info.st_size)
+
+
+def verified(match, roots):
+    path = allowed(match.path, roots, "folder" if match.folder else "file")
+    try:
+        return path if path and match.identity and fingerprint(path.lstat()) == match.identity else None
+    except OSError:
+        return None
 
 
 @dataclass(frozen=True)
 class Found:
     matches: tuple
     complete: bool
+    scanned: int = 0
+    content_limited: bool = False
+    total: int = 0
 
     @property
     def exact(self):
@@ -223,33 +245,163 @@ def score(name, wanted, stem=""):
     return None
 
 
+TEXT_TYPES = frozenset((".txt", ".md", ".csv", ".json", ".xml"))
+MAX_CONTENT_BYTES = 256 * 1024
+MAX_CONTENT_TOTAL = 8 * 1024 * 1024
+ADVANCED_RESULTS = 70
+
+
+def folded(text):
+    return "".join(c for c in unicodedata.normalize("NFKD", normalize(text))
+                   if not unicodedata.combining(c))
+
+
+def name_ranker(wanted):
+    """Normalize the query once per search; exact names outrank all suggestions."""
+    wanted = normalize(wanted)
+    w = folded(wanted)
+    tokens = set(re.findall(r"\w+", w))
+
+    def rank(name, stem=""):
+        if not wanted:
+            return 1
+        name, stem = normalize(name), normalize(stem)
+        if wanted in (name, stem, name.replace(".", " ") if stem else name):
+            return 0
+        if name.startswith(wanted) or stem.startswith(wanted):
+            return 1
+        if wanted in name:
+            return 2
+        n = name if name.isascii() else folded(name)
+        st = stem if stem.isascii() else folded(stem)
+        if w in n or (tokens and tokens <= set(re.findall(r"\w+", n))):
+            return 2
+        if len(wanted) >= 4:
+            for candidate in (n, st):
+                if not candidate:
+                    continue
+                matcher = difflib.SequenceMatcher(None, w, candidate)
+                if matcher.quick_ratio() >= .78 and matcher.ratio() >= .78:
+                    return 3
+        return None
+
+    return rank
+
+
+def advanced_score(name, wanted, stem=""):
+    return name_ranker(wanted)(name, stem)
+
+
+def read_text(path, identity, maximum):
+    """Bounded literal content search; don't follow links or parse active formats."""
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(path, flags)
+    try:
+        if fingerprint(os.fstat(fd)) != identity:
+            raise OSError("File changed")
+        data = os.read(fd, maximum + 1)
+        if fingerprint(os.fstat(fd)) != identity:
+            raise OSError("File changed")
+        return data[:maximum].decode("utf-8-sig", errors="replace"), len(data), len(data) > maximum
+    finally:
+        os.close(fd)
+
+
 def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monotonic,
-           limit=MAX_ENTRIES):
-    """Bounded, on-demand name search. No content reads, no persistent index."""
+           limit=MAX_ENTRIES, progress=None):
+    """One bounded on-demand scanner for legacy and advanced intents."""
     start, count, complete = now(), 0, True
     found = {}
-    roots = tuple(r for raw in roots if (r := root_for(raw)) is not None)
+    raw_roots = tuple(roots)
+    roots = tuple(r for raw in raw_roots if (r := root_for(raw)) is not None)
+    complete = len(roots) == len(raw_roots)
     wanted = command.target
-
-    def add(path, rank, alias=""):
-        if rank is None:
-            return
-        path = allowed(path, roots, command.kind)
-        if path and (path not in found or rank < found[path].score):
-            found[path] = Match(path, rank, alias, path.is_dir())
-
-    # Explicit aliases take precedence, but only while their target remains allowed.
-    for alias, path in aliases:
-        if normalize(alias) == normalize(wanted):
-            add(path, 0, alias)
-    if found:
-        return Found(tuple(found.values()), True)
+    criteria = getattr(command, "criteria", None)
+    advanced = criteria is not None
+    content_limited, content_bytes = False, 0
+    rank = name_ranker(wanted) if advanced else lambda name, stem="": score(name, wanted, stem)
 
     def done():
         return cancelled() or count >= limit or now() - start >= MAX_SECONDS
 
+    def add(path, rank, alias="", info=None):
+        nonlocal complete, content_limited, content_bytes
+        if not local_drive(path) or rank is None or path in found and rank >= found[path].score:
+            return
+        if done():
+            complete = False
+            return
+        if info is None:
+            path = allowed(path, roots, command.kind)
+            if not path:
+                return
+            try:
+                info = path.lstat()
+            except OSError:
+                complete = False
+                return
+        folder = stat.S_ISDIR(info.st_mode)
+        if criteria:
+            if criteria.extensions and (folder or path.suffix.casefold() not in criteria.extensions):
+                return
+            if criteria.after is not None and info.st_mtime < criteria.after:
+                return
+            if criteria.before is not None and info.st_mtime >= criteria.before:
+                return
+            if criteria.content and folder:
+                return
+        path = allowed(path, roots, command.kind)
+        if not path:
+            return
+        identity = fingerprint(info)
+        try:
+            if fingerprint(path.lstat()) != identity:
+                complete = False
+                return
+        except OSError:
+            complete = False
+            return
+        if criteria and criteria.content:
+            if path.suffix.casefold() not in TEXT_TYPES or content_bytes >= MAX_CONTENT_TOTAL:
+                content_limited = True
+                return
+            try:
+                raw, used, truncated = read_text(path, identity, min(MAX_CONTENT_BYTES, MAX_CONTENT_TOTAL-content_bytes))
+                content_bytes += used
+                content_limited |= truncated
+                if folded(criteria.content) not in folded(raw):
+                    return
+            except (OSError, ValueError):
+                content_limited = True
+                return
+        reason = ("Personal name" if alias else "Content match" if criteria and criteria.content
+                  else ("Exact name", "Prefix / filter", "Name tokens", "Similar name")[min(rank, 3)])
+        found[path] = Match(path, rank, alias, folder, identity, info.st_mtime, info.st_size, reason)
+
+    for alias, raw in aliases:
+        if normalize(alias) == normalize(wanted):
+            add(Path(raw), 0, alias)
+    if found and (not criteria or criteria == type(criteria)()):
+        return Found(tuple(found.values()), complete, 0, False, len(found))
+
+    def ordering(m):
+        order = criteria.order if criteria else "relevance"
+        key = {"recent": -m.modified, "oldest": m.modified, "largest": -m.size,
+               "smallest": m.size}.get(order, m.score)
+        return key, m.score, str(m.path).casefold()
+
+
     stack = [(r, 0) for r in reversed(roots)]
     seen = set()
+    last_report = start
+
+    def report():
+        nonlocal last_report
+        if progress and now() - last_report >= .35 and not cancelled():
+            last_report = now()
+            sample = sorted(found.values(), key=ordering)[:ADVANCED_RESULTS]
+            progress(Found(tuple(sample), False, count, content_limited, len(found)))
+
     while stack:
         if done():
             complete = False
@@ -258,11 +410,10 @@ def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monoton
         if folder in seen:
             continue
         seen.add(folder)
-        # Revalidate before traversing (folder may have been replaced since enumeration).
         if not allowed(folder, roots, "folder"):
             complete = False
             continue
-        add(folder, score(folder.name, wanted))
+        add(folder, rank(folder.name))
         try:
             with os.scandir(folder) as entries:
                 for entry in entries:
@@ -270,6 +421,7 @@ def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monoton
                         complete = False
                         break
                     count += 1
+                    report()
                     try:
                         info = entry.stat(follow_symlinks=False)
                         if skipped(entry.name, info):
@@ -280,17 +432,21 @@ def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monoton
                                 stack.append((path, depth + 1))
                             else:
                                 complete = False
-                            add(path, score(entry.name, wanted))
+                            add(path, rank(entry.name), info=info)
                         elif stat.S_ISREG(info.st_mode) and path.suffix.casefold() in DOCUMENTS:
-                            add(path, score(entry.name, wanted, path.stem))
+                            add(path, rank(entry.name, path.stem), info=info)
                     except OSError:
                         complete = False
         except OSError:
             complete = False
-    # Retain all exact ambiguity information before applying the UI limit.
-    matches = sorted(found.values(), key=lambda m: (m.score, str(m.path).casefold()))
-    return Found(tuple(matches[:MAX_RESULTS]), complete and not cancelled() and
-                 sum(m.score == 0 for m in matches) <= MAX_RESULTS)
+
+    matches = sorted(found.values(), key=ordering)
+    cap = ADVANCED_RESULTS if advanced else MAX_RESULTS
+    if advanced and criteria.limit:
+        cap = min(cap, criteria.limit)
+    exhaustive = (len(matches) <= cap if advanced else sum(m.score == 0 for m in matches) <= cap)
+    return Found(tuple(matches[:cap]), complete and exhaustive and not cancelled() and not content_limited,
+                 count, content_limited, len(matches))
 
 
 class Locations:

@@ -64,15 +64,18 @@ jobs:
         timeout-minutes: 15
         shell: cmd
         run: |
-          .build\Scripts\python.exe tools\check_keshav.py reports\keshav-windows.md
+          if not exist reports mkdir reports
+          .build\Scripts\python.exe tools\check_keshav.py reports\keshav-windows.md > reports\keshav-windows.log 2>&1
           .build\Scripts\python.exe tools\eval_keshav.py --show > reports\keshav-evaluation.txt
-          .build\Scripts\python.exe tools\benchmark_keshav.py reports\keshav-benchmarks.md
+          .build\Scripts\python.exe tools\benchmark_keshav.py reports\keshav-benchmarks.md > reports\keshav-benchmarks.log 2>&1
       - name: Measure Keshav with real local models
         if: github.ref_name == 'feature/keshav-voice-vision-assistant'
         continue-on-error: true
         timeout-minutes: 40
         shell: cmd
-        run: .build\Scripts\python.exe tools\eval_keshav_models.py dist\Pacecrest\_internal\llm reports\keshav-models.md "Qwen3.5 0.8B" "Qwen3.5 2B"
+        run: |
+          if not exist reports mkdir reports
+          .build\Scripts\python.exe tools\eval_keshav_models.py dist\Pacecrest\_internal\llm reports\keshav-models.md "Qwen3.5 0.8B" "Qwen3.5 2B" > reports\keshav-models.log 2>&1
       - name: Show the Keshav reports on the build
         if: always()
         continue-on-error: true

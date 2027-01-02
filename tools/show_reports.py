@@ -15,8 +15,10 @@ def pieces(folder):
     """@return (title, text) for every part of every report."""
     for path in sorted(Path(folder).glob("keshav-*")):
         text = path.read_text(encoding="utf-8", errors="replace")
-        if path.suffix == ".txt" and text.startswith("\ufffd"):
-            text = path.read_text(encoding="utf-16", errors="replace")
+        if path.suffix == ".log":
+            text = text[-3000:]                     # Only the end matters: why a script stopped.
+            if not text.strip():
+                continue
         for at in range(0, len(text), PIECE):
             yield f"{path.name} {at // PIECE + 1}", text[at:at + PIECE]
 

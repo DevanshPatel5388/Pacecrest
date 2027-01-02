@@ -145,16 +145,21 @@ Write-Output $i
 
 WAKE_WORDS = "Hey Keshav"
 OTHER_WORDS = ["Hey Kevin", "Hey Keisha", "Hey cashew", "He shaved today", "Okay, what is next", "Hey, can you stop",
-               "The weather is nice", "Pay Cash Have", "Hey there", "Take the exit"]
+               "The weather is nice", "Pay Cash Have", "Hey there", "Take the exit",
+               "Hey Kesha", "Hey Cassia", "Hey, catch up", "Hay cash is low", "Keep the change", "Hey, can you shop"]
 
 
-def wake():
-    """Run the production grammar on sound files instead of the microphone."""
-    script = keshav_wake.SCRIPT
+NAME_ONLY = "$r.LoadGrammar([System.Speech.Recognition.Grammar]::new($g))"
+DICTATION = "$r.LoadGrammar([System.Speech.Recognition.DictationGrammar]::new())"
+
+
+def listen_to_files(grammar):
+    """@return the wake script of the app, changed to read sound files with the given grammars."""
+    script = keshav_wake.SCRIPT.replace(DICTATION, "").replace(NAME_ONLY, grammar)
     script = script.replace("$r.SetInputToDefaultAudioDevice()", "").replace("  [Console]::WriteLine('ready')\n", "")
     start = script.index("  while ($true) {")
     end = script.index("} finally")
-    script = (script[:start] + """  foreach ($file in Get-ChildItem $env:OUT -Filter *.wav | Sort-Object Name) {
+    return (script[:start] + """  foreach ($file in Get-ChildItem $env:OUT -Filter *.wav | Sort-Object Name) {
     $r.SetInputToWaveFile($file.FullName)
     $hit = $r.Recognize()
     $score = 0
@@ -163,23 +168,31 @@ def wake():
     $r.SetInputToNull()
   }
 """ + script[end:])
+
+
+def wake():
+    """Run the grammar on sound files instead of the microphone, with and without dictation
+    competing for the words, to choose between the two on numbers."""
     with tempfile.TemporaryDirectory() as folder:
         said = [WAKE_WORDS, *OTHER_WORDS]
         sets = powershell(SPEAK, dict(SAID="|".join(said), OUT=folder))
-        scores = {}
-        for row in powershell(script, dict(OUT=folder), timeout=600):
-            name, _, score = row.partition(":")
-            scores.setdefault(int(name.split("_")[0]), []).append(int(score))
-    mine = scores.get(0, [])
-    others = [score for number, found in scores.items() if number for score in found]
-    say(f"- Wake grammar on speech made by Windows ({sets[-1]} voice and speed sets, synthetic, no room noise):")
-    for threshold in (70, 80, 90):
-        heard = sum(score >= threshold for score in mine)
-        false = sum(score >= threshold for score in others)
-        say(f"    - confidence {threshold}: heard the name {heard}/{len(mine)}, "
-            f"woke on other words {false}/{len(others)}")
-    woke = sorted({said[number] for number, found in scores.items() if number and max(found) >= 80})
-    say(f"    - words that woke it at 80: {woke or 'none'}")
+        for title, grammar in (("name only", NAME_ONLY),
+                               ("name, with dictation competing", NAME_ONLY + "\n  " + DICTATION)):
+            scores = {}
+            for row in powershell(listen_to_files(grammar), dict(OUT=folder), timeout=600):
+                name, _, score = row.partition(":")
+                scores.setdefault(int(name.split("_")[0]), []).append(int(score))
+            mine = scores.get(0, [])
+            others = [score for number, found in scores.items() if number for score in found]
+            say(f"- Wake grammar, {title}, on speech made by Windows ({sets[-1]} voice and speed sets, "
+                "synthetic, no room noise):")
+            for threshold in (70, 80, 90):
+                heard = sum(score >= threshold for score in mine)
+                false = sum(score >= threshold for score in others)
+                say(f"    - confidence {threshold}: heard the name {heard}/{len(mine)}, "
+                    f"woke on other words {false}/{len(others)}")
+            woke = sorted({said[number] for number, found in scores.items() if number and max(found) >= 80})
+            say(f"    - words that woke it at 80: {woke or 'none'}")
 
 
 def apps():

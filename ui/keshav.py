@@ -33,7 +33,7 @@ from ui.keshav_screen import Review, Watch, cut, grab, jpeg, safe, sources, titl
 from ui.keshav_tray import Tray
 
 DEFAULTS = dict(temporary=False, enabled=False, name="Keshav", mode=2, brief=False, local=False,
-                voice="", speed=0, volume=85, mic="", root="", threshold=70, follow=0,
+                voice="", speed=0, volume=85, mic="", root="", threshold=60, follow=0,
                 suggest=True, memory=False, wake_closed=False, chime=False)
 MODES = ["Text only", "Voice · hide transcript", "Voice and text"]
 APPS = {"calculator": ("calc.exe", "calculator:"), "notepad": ("notepad.exe", ""),
@@ -41,6 +41,7 @@ APPS = {"calculator": ("calc.exe", "calculator:"), "notepad": ("notepad.exe", ""
 SETTINGS_NAMES = ("settings", "windows settings")
 NEVER_CAPTURE = {"keepass.exe", "keepassxc.exe", "1password.exe", "bitwarden.exe",
                  "credentialuibroker.exe", "consent.exe"}
+WEAK_AT_STEPS = ("Qwen3.5 0.8B", "Qwen3.5 2B")
 # Characters of a document that go with one question, by where the model runs.
 ROOM_LOCAL, ROOM_CLOUD = 9000, 24000
 EXTENSIONS = {"document": (".txt", ".md", ".pdf", ".docx", ".doc", ".rtf", ".odt"),
@@ -488,9 +489,9 @@ class Keshav(QObject):
             turn.system += "\n" + UNTRUSTED
         if self.prefs["memory"]:
             turn.system += self.memory.guidance()
-        # Measured: the small models of Qwen on this PC name no correct step, and the extra
-        # instructions only confuse them.
-        if self.prefs["suggest"] and not untrusted and link.kind != "qwen":
+        # Measured: the two smallest Qwen models name the right step for 2 of 10 requests at
+        # best, and the 2B one adds a step to 2 of 10 plain questions. Larger ones are not measured.
+        if self.prefs["suggest"] and not untrusted and model not in WEAK_AT_STEPS:
             turn.system += OFFER
             turn.offer = True
         turn.refs = frozenset(refs)

@@ -26,7 +26,7 @@ AI**, and choose on-device dictation in Settings > Voice.
 | Keep looking at one window | In that review window choose **look at this window again when I ask**. Lasts 5 minutes. |
 | Find files | “Find my lab report”, then “open the second one” or “summarize the first one”. Choose a search folder in settings first. |
 | Find files, with voice commands also installed | The search and the choice move to the Search page. To ask about a found file, attach it. |
-| Let the AI suggest a step | Ask for it in your own words. A row **Do it / Dismiss** appears. Nothing runs before you click. |
+| Let the AI suggest a step | Ask for it in your own words. A row **Do it / Dismiss** appears. Nothing runs before you click. Not offered with Qwen 0.8B or 2B. |
 | Save a preference | Turn on **Saved preferences**, then “remember that I like short answers”. See and edit them in the Keshav menu. |
 | Wake it by voice | Turn on **Keep listening for “Hey Keshav”**, or choose **Listen once** in the menu. |
 | Stop everything | **Stop**, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>.</kbd>, or your shortcut for **Stop Keshav**. |
@@ -53,6 +53,11 @@ See [PRIVACY.md](PRIVACY.md).
 - No live (word by word) transcription, no echo cancellation, no choice of output device.
 - The wake words are fixed: “Hey Keshav”, English (United States). A new display name does not
   change them. Anyone near the microphone can say them.
+- “Hey Keshav” is unreliable. It is tuned to stay quiet on similar words, so it often misses the
+  name. Use the microphone button or a shortcut when it matters. If automatic sending is on in Voice
+  settings, a false wake can send what the microphone hears.
+- A small model can follow instructions hidden in a document and give a misleading answer. It
+  cannot act on them.
 - Qwen in Pacecrest reads text only. For a picture it gets the text that Windows reads from it.
 - A long document is not read whole. Keshav sends the named or best matching parts and says how many.
   Wording that differs from the document (“two months” for “sixty days”) can miss the right part.
@@ -60,8 +65,8 @@ See [PRIVACY.md](PRIVACY.md).
 - A window on top of the chosen window appears in its picture. Check the preview.
 - Answers can repeat what a document said, and answers are kept in chat history unless you use
   temporary history.
-- A small local model often fails to suggest the right step. The measured numbers are in the
-  engineering report.
+- With Qwen 0.8B or 2B only the fixed commands work (stop, find, open, screen): they were poor at
+  naming steps. Qwen 4B and 9B are not measured.
 - No reminders or suggestions that you did not ask for.
 
 ## Windows checklist
@@ -81,7 +86,7 @@ person at a real PC. Mark each pass or fail.
 - [ ] Denied microphone access gives a clear message.
 
 **Wake word**
-- [ ] Say “Hey Keshav” 20 times at arm's length. Write down how many worked.
+- [ ] With **Wake confidence** at 60, say “Hey Keshav” 20 times at arm's length. Write down how many worked.
 - [ ] Leave it on for one hour with music or a video. Write down false wakes.
 - [ ] It does not wake itself while it speaks.
 - [ ] Nothing listens after lock, Stop, turning it off, or exit (check the Windows microphone sign).

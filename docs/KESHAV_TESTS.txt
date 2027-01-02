@@ -151,3 +151,120 @@ ok
 Ran 95 tests in 35.741s
 
 OK
+
+======================================================================
+Keshav Intelligence 2.0, 2027-01-02. Linux, Python 3.13, PySide6 6.12.1, offscreen Qt.
+Whole suite:  QT_QPA_PLATFORM=offscreen python -m unittest
+Ran 419 tests in 180.858s
+OK (skipped=3)
+
+Baseline before this work (commit fb5eec3): Ran 371 tests, OK (skipped=2).
+The log above this line covers nine modules only.
+
+Keshav modules:  python -m unittest -v test_keshav test_keshav_core
+(one test needs the command engine of feature/voice-commands and is skipped without it)
+test_code (test_keshav.Core.test_code) ... ok
+test_command (test_keshav.Core.test_command) ... ok
+test_inline_code_and_comparisons_are_said (test_keshav.Core.test_inline_code_and_comparisons_are_said) ... ok
+test_questions_are_never_taken_for_file_commands (test_keshav.Core.test_questions_are_never_taken_for_file_commands) ... ok
+test_scope (test_keshav.Core.test_scope) ... ok
+test_stream (test_keshav.Core.test_stream) ... ok
+test_visual (test_keshav.Core.test_visual) ... ok
+test_a_change_while_deciding_sends_nothing (test_keshav.Flows.test_a_change_while_deciding_sends_nothing) ... ok
+test_a_job_on_copied_text_takes_nothing_else (test_keshav.Flows.test_a_job_on_copied_text_takes_nothing_else) ... ok
+test_a_stopped_answer_and_a_disabled_setting_offer_nothing (test_keshav.Flows.test_a_stopped_answer_and_a_disabled_setting_offer_nothing) ... ok
+test_another_provider_needs_its_own_yes_and_no_fallback (test_keshav.Flows.test_another_provider_needs_its_own_yes_and_no_fallback) ... ok
+test_background_errors_name_only_their_kind (test_keshav.Flows.test_background_errors_name_only_their_kind) ... ok
+test_disabled_keshav_changes_nothing (test_keshav.Flows.test_disabled_keshav_changes_nothing) ... ok
+test_document_goes_along_only_after_a_yes_and_is_not_kept (test_keshav.Flows.test_document_goes_along_only_after_a_yes_and_is_not_kept) ... ok
+test_kept_snapshot_only_for_the_same_model (test_keshav.Flows.test_kept_snapshot_only_for_the_same_model) ... ok
+test_new_chat_and_remove_forget_the_document (test_keshav.Flows.test_new_chat_and_remove_forget_the_document) ... ok
+test_real_command_engine_takes_the_search (test_keshav.Flows.test_real_command_engine_takes_the_search) ... skipped 'needs the command engine of feature/voice-commands'
+test_remember_and_emergency_stop (test_keshav.Flows.test_remember_and_emergency_stop) ... ok
+test_search_then_open_and_summarize_by_number (test_keshav.Flows.test_search_then_open_and_summarize_by_number) ... ok
+test_small_local_model_is_offered_no_steps_and_reads_the_request_last (test_keshav.Flows.test_small_local_model_is_offered_no_steps_and_reads_the_request_last) ... ok
+test_suggested_step_waits_for_a_click (test_keshav.Flows.test_suggested_step_waits_for_a_click) ... ok
+test_watch_looks_only_when_asked_and_says_why_not (test_keshav.Flows.test_watch_looks_only_when_asked_and_says_why_not) ... ok
+test_cancel_job (test_keshav.Integration.test_cancel_job) ... ok
+test_command_adapter (test_keshav.Integration.test_command_adapter) ... ok
+test_local (test_keshav.Integration.test_local) ... ok
+test_pin_failure (test_keshav.Integration.test_pin_failure) ... ok
+test_preview (test_keshav.Integration.test_preview) ... ok
+test_screen_route (test_keshav.Integration.test_screen_route) ... ok
+test_snapshot_is_ephemeral (test_keshav.Integration.test_snapshot_is_ephemeral) ... ok
+test_temporary (test_keshav.Integration.test_temporary) ... ok
+test_voice_and_chat (test_keshav.Integration.test_voice_and_chat) ... ok
+test_wake_threshold (test_keshav.Integration.test_wake_threshold) ... ok
+test_csv_repeats_header (test_keshav_core.Documents.test_csv_repeats_header) ... ok
+test_encodings_and_unicode (test_keshav_core.Documents.test_encodings_and_unicode) ... ok
+test_invented_references_are_noticed (test_keshav_core.Documents.test_invented_references_are_noticed) ... ok
+test_pdf_pages (test_keshav_core.Documents.test_pdf_pages) ... ok
+test_secrets_are_left_out (test_keshav_core.Documents.test_secrets_are_left_out) ... ok
+test_sheets_keep_cell_addresses (test_keshav_core.Documents.test_sheets_keep_cell_addresses) ... ok
+test_slides_in_shown_order_and_last_three (test_keshav_core.Documents.test_slides_in_shown_order_and_last_three) ... ok
+test_summary_spreads_over_the_file (test_keshav_core.Documents.test_summary_spreads_over_the_file) ... ok
+test_text_keeps_line_numbers (test_keshav_core.Documents.test_text_keeps_line_numbers) ... ok
+test_word_headings_and_tables (test_keshav_core.Documents.test_word_headings_and_tables) ... ok
+test_a_watch_refuses_anything_else (test_keshav_core.Looking.test_a_watch_refuses_anything_else) ... ok
+test_copied_text_keeps_everything_with_the_ai (test_keshav_core.Routing.test_copied_text_keeps_everything_with_the_ai) ... ok
+test_earlier_talk_keeps_pointing_words_in_the_chat (test_keshav_core.Routing.test_earlier_talk_keeps_pointing_words_in_the_chat) ... ok
+test_name_in_front (test_keshav_core.Routing.test_name_in_front) ... ok
+test_only_certain_requests_are_taken (test_keshav_core.Routing.test_only_certain_requests_are_taken) ... ok
+test_questions_go_to_the_ai (test_keshav_core.Routing.test_questions_go_to_the_ai) ... ok
+test_remember_and_pick (test_keshav_core.Routing.test_remember_and_pick) ... ok
+test_add_refuse_replace_and_reload (test_keshav_core.Saved.test_add_refuse_replace_and_reload) ... ok
+test_expiry_isolation_and_replacement (test_keshav_core.Shared.test_expiry_isolation_and_replacement) ... ok
+test_secrets_are_refused_and_fences_cannot_be_closed (test_keshav_core.Shared.test_secrets_are_refused_and_fences_cannot_be_closed) ... ok
+test_anything_odd_gives_no_step_at_all (test_keshav_core.Suggested.test_anything_odd_gives_no_step_at_all) ... ok
+test_block_must_end_the_answer_and_be_ours (test_keshav_core.Suggested.test_block_must_end_the_answer_and_be_ours) ... ok
+test_cancel_and_states (test_keshav_core.Suggested.test_cancel_and_states) ... ok
+test_half_arrived_block_is_hidden (test_keshav_core.Suggested.test_half_arrived_block_is_hidden) ... ok
+test_plan_runs_each_step_once (test_keshav_core.Suggested.test_plan_runs_each_step_once) ... ok
+test_valid_plan (test_keshav_core.Suggested.test_valid_plan) ... ok
+test_documented_families (test_keshav_core.Vision.test_documented_families) ... ok
+test_reading_model_lists (test_keshav_core.Vision.test_reading_model_lists) ... ok
+test_the_service_is_believed_over_the_name (test_keshav_core.Vision.test_the_service_is_believed_over_the_name) ... ok
+test_writing_systems (test_keshav_core.Voices.test_writing_systems) ... ok
+Ran 64 tests in 1.278s
+OK (skipped=1)
+
+Evaluation:  python tools/eval_keshav.py --show
+routing, development: 56/56 (100%); questions kept from the AI by mistake: 0/26
+    answer    26/26
+    screen    8/8
+    files     8/8
+    stop      4/4
+    reset     3/3
+    remember  2/2
+    pick      5/5
+routing, held-out: 60/79 (76%); questions kept from the AI by mistake: 0/36
+    answer    36/36
+    screen    8/15
+    files     7/13
+    stop      3/5
+    reset     1/2
+    remember  2/3
+    pick      3/5
+      wanted screen, got answer: 'what does this dialog want from me?'
+      wanted screen, got answer: 'why is this diagram showing two routers?'
+      wanted screen, got answer: 'is this popup safe to click?'
+      wanted screen, got answer: "check out what's on my monitor"
+      wanted screen, got answer: "can you see what I'm looking at?"
+      wanted screen, got answer: "read what's in front of me"
+      wanted screen, got answer: 'translate the text on my screen'
+      wanted files, got answer: 'open the settings'
+      wanted files, got answer: 'launch notepad'
+      wanted files, got answer: 'can you open the calculator for me?'
+      wanted files, got answer: 'where did I put my lab report'
+      wanted files, got answer: 'search my PC for the network diagram'
+      wanted files, got answer: "show me last week's presentation"
+      wanted stop, got answer: 'ok stop now'
+      wanted stop, got answer: 'shut up'
+      wanted reset, got answer: 'remove the attachments'
+      wanted remember, got answer: 'note for the future: I like tables'
+      wanted pick, got answer: 'open number two'
+      wanted pick, got answer: "what's in the first one?"
+retrieval, held-out: 11/14 (79%) with 2500 characters of room
+      missed 'sixty days' (matching): If I want to leave, how early do I need to tell them?
+      missed 'every second Monday' (matching): how often do we check the sterilizer
+      missed 'Tuesdays' (spread): when do ingredients arrive

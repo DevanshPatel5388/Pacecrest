@@ -1,0 +1,24 @@
+/* Visual polish over version 1: one dark palette, calmer type, tighter rhythm */
+:root{--gap:clamp(72px,8vw,120px);--h2:clamp(2.25rem,1.6rem + 2.4vw,3.5rem)}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3{text-wrap:balance}
+p{text-wrap:pretty}
+.button{border-radius:999px;min-height:48px}
+.button.small{border-radius:999px}
+.button.quiet{background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff1f}
+.phone{background:radial-gradient(70% 60% at 75% 40%,#1654f033,#0000 70%),radial-gradient(50% 50% at 10% 90%,#12bdb61f,#0000 70%),#071020;margin-top:0;border-block:1px solid #ffffff12;padding-block:clamp(72px,8vw,120px)}
+.docs,.privacy{background:var(--night);color:var(--text);color-scheme:dark;--line:#a8b3c72e;--mute:#a8b3c7}
+.docs{padding-block:clamp(72px,8vw,120px)}
+.privacy{--aqua:#85f5e5;padding-block:clamp(72px,8vw,120px);border-top:1px solid #ffffff12}
+.privacy dd,.privacy>div>p{color:var(--mute)}
+.features{padding-block:clamp(72px,8vw,120px);border-block:1px solid #ffffff12}
+.news article:first-of-type header *{font-size:clamp(1rem,1rem + 2vw,2.75rem);letter-spacing:-.03em;line-height:1.15}
+.news article:first-of-type header time{font-size:.875rem;letter-spacing:0}
+.docs-head p{color:var(--mute)}
+.docs .bench{color:var(--ink);color-scheme:light;--text:var(--ink);--mute:var(--ink-mute);--line:#0b152624;--lightningcss-light:initial;--lightningcss-dark: ;box-shadow:0 40px 90px -40px #000c;border-radius:28px}
+.news .timeline article[data-first] header strong{font-size:clamp(2.5rem,2rem + 3vw,4.5rem);letter-spacing:-.045em}
+/* WCAG AA: the note under the document tools was 2.8:1 */
+.docs>.bench>small{color:#a8b3c7!important}
+
+/* Keep header links on one line. */
+.nav nav a{white-space:nowrap}

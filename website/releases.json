@@ -1,0 +1,61 @@
+{
+  "v0.23.0": {
+    "title": "Weather in several cities",
+    "added": [
+      "Weather for up to 12 cities. Swipe the card to change city.",
+      "Celsius or Fahrenheit with one click.",
+      "City suggestions as you type, even when the spelling is wrong."
+    ],
+    "improved": [
+      "The world clock holds 24 cities and scrolls.",
+      "City search works on your PC, so typing sends nothing."
+    ]
+  },
+  "v0.21.0": {
+    "title": "Speak instead of typing",
+    "added": [
+      "Speak questions, translations and notes.",
+      "Ctrl + Alt + M starts a spoken note in any app.",
+      "Choose who writes it down: this PC, or the AI you connected."
+    ],
+    "improved": [
+      "Separate phone link help for iPhone and Android.",
+      "The phone always says why something was refused."
+    ]
+  },
+  "v0.20.0": {
+    "title": "A new look, and much more in it",
+    "added": [
+      "Search or ask from one box.",
+      "Ask and Translate with an AI you connect.",
+      "Phone link for iPhone and Android.",
+      "Document tools, synced lyrics, Today, quick notes and event reminders."
+    ],
+    "improved": [
+      "A simpler layout with fewer buttons.",
+      "Smoother glass, a light look and larger sizes."
+    ]
+  },
+  "v0.8.1": {
+    "title": "Focus mode for any program",
+    "improved": [
+      "Allow any installed program during focus.",
+      "Uninstall asks whether to delete your data."
+    ],
+    "fixed": [
+      "A song from Spotify’s web player reopens there, not in a YouTube search."
+    ]
+  },
+  "v0.7.2": {
+    "title": "Music resumes after a restart",
+    "fixed": [
+      "Play opens Spotify and resumes the last song after the player was closed."
+    ]
+  },
+  "v0.7.0": {
+    "title": "First public release",
+    "added": [
+      "Music, to-do list, focus mode, clipboard, quick launch, snips, shelf and calendar."
+    ]
+  }
+}

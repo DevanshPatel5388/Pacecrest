@@ -1,0 +1,43 @@
+name: Website
+# Rebuilds https://pacecrest.pages.dev from GitHub Releases and publishes it.
+on:
+  release:
+    types: [published, released, edited, deleted]
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'   # catches a release whose event was missed
+permissions:
+  contents: read
+concurrency:
+  group: website
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+        run: python3 website/build.py
+      - name: Skip a timed run when nothing changed
+        id: changed
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && curl -fsS https://pacecrest.pages.dev/release.json | cmp -s - website/dist/release.json; then
+            echo "publish=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish to Cloudflare Pages
+        if: steps.changed.outputs.publish == 'yes'
+        working-directory: website
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: cc6b1e26d58d9803d39857eaad71d6e7
+        run: npx --yes wrangler@4 pages deploy dist --project-name pacecrest --branch main

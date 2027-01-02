@@ -11,7 +11,7 @@ Pacecrest has no account, no ads and no tracking.
 - Documents are converted and edited on your computer. Nothing is uploaded.
 - During focus mode, Pacecrest reads the address bar of your browser, never the page. It keeps only the sites that you add.
 - Pacecrest uses the internet for what you add or turn on: your calendar link, the icon of a site when you add it to quick launch, lyrics, weather and AI. Besides that, it asks GitHub once a day whether there is a newer version. Turn that off in **Settings > Privacy and backup**. The Microsoft Store version does not ask GitHub; the Store handles updates.
-- **Lyrics** are off until you turn them on. Then the title and artist of what you play, videos under 15 minutes included, go to lrclib.net.
+- **Lyrics** are off until you turn them on. Then the title and artist of what you play, videos under 15 minutes included, go to lrclib.net. Lyrics are never saved. If you correct the timing of a song, Pacecrest keeps that number on this PC, encrypted, under a fingerprint of the recording rather than its name.
 - **Weather** sends the coordinates of the cities you add to it to open-meteo.com. The world clock sends nothing. The name you type is sent there only when you choose **Search online**. Pacecrest does not read your location.
 - **Mirror:** the camera is on only while the mirror is showing. No picture is kept or sent.
 - **Voice:** the microphone is on only between your click and the next one, or until you close the notch. With **This PC**, your voice never leaves your computer. With **My connected AI**, the recording goes to that service under its own terms. Pacecrest keeps no recording.

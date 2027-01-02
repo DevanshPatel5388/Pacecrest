@@ -84,7 +84,7 @@ def request(script, data="", timeout=INDEX_TIMEOUT, cancelled=lambda: False):
                 break
             try:
                 output, _ = child.communicate(payload, timeout=min(.1, remaining))
-                if child.returncode or len(output) > MAX_OUTPUT:
+                if cancelled() or time.monotonic() >= deadline or child.returncode or len(output) > MAX_OUTPUT:
                     return None
                 result = json.loads(output.decode("utf-8-sig"))
                 return result if isinstance(result, list) else None

@@ -273,7 +273,7 @@ class Commands(QObject):
             old, new = self.query.criteria, command.criteria
             values = {k: v for k, v in vars(new).items() if v != getattr(intents.Criteria(), k)}
             if new.after is not None:
-                values.update(after=new.after, before=new.before)
+                values.update(after=new.after, before=new.before, created=new.created)
             command = replace(self.query, action="find", steps=(), criteria=replace(old, **values))
         if command.action in intents.CONTROLS:
             self.reset_context()
@@ -350,7 +350,8 @@ class Commands(QObject):
             if isinstance(rows, tuple):
                 rows, apps = rows
                 for app in apps:
-                    rows.append((commands.advanced_score(app.name, command.target) or 1, Row("Installed apps", app.name, "Choose to launch", "bolt", "#23774a",
+                    rank = commands.advanced_score(app.name, command.target)
+                    rows.append((3 if rank is None else rank, Row("Installed apps", app.name, "Choose to launch", "bolt", "#23774a",
                                          lambda a=app: self.launch_registered(a))))
             self.present(command, text, rows, found)
 
@@ -416,12 +417,20 @@ class Commands(QObject):
     def launch_registered(self, program):
         if not self.active():
             return
+        generation = self.generation
         if QMessageBox.question(self.panel.notch, "Launch application?", f"Open this registered program?\n{program.path}",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             self.publish("cancelled", "Launch cancelled")
             return
-        if self.active() and discovery.launch(program):
-            self.finished("Application launched")
+        def current():
+            return self.active() and generation == self.generation
+        if not current():
+            return
+        launched = discovery.launch(program, current)
+        if not current():
+            return
+        if launched:
+            self.finished("Launch requested")
         else:
             self.publish("execution_failure", "The application is unavailable or changed.")
 
@@ -565,6 +574,8 @@ class Commands(QObject):
             note += " · Then " + " → ".join(intent_actions.REGISTRY[s].description for s in self.query.steps)
         if self.query and self.query.criteria.date_label:
             note += " · " + self.query.criteria.date_label
+        if self.query and self.query.criteria.scope:
+            note += " · " + self.query.criteria.scope.title()
         if not self.complete:
             note += " · Search incomplete"
         if self.index_status == "supplemented":
@@ -628,8 +639,11 @@ class Commands(QObject):
             return QMessageBox.question(self.panel.notch, "Copy file path?",
                 "Copy the selected path to the clipboard? It will be excluded from clipboard history.",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+        generation = self.generation
         result = intent_actions.execute(match, steps, lambda: self.locations.roots,
-                                       handlers, self.active, confirm)
+                                       handlers, lambda: self.active() and generation == self.generation, confirm)
+        if generation != self.generation:
+            return
         # Publish after collapse to preserve the final structured result.
         if result.state == "success" and steps[-1] in ("open", "parent"):
             self.finished(result.message)

@@ -109,6 +109,7 @@ def programs(target, cancelled=lambda: False, include_packaged=True):
     """Inspect Windows App Paths registry, not shortcut payloads or PATH."""
     if sys.platform != "win32":
         return ()
+    rank = commands.name_ranker(target)
     import winreg
     found = {}
     start = time.monotonic()
@@ -146,8 +147,8 @@ def programs(target, cancelled=lambda: False, include_packaged=True):
                 friendly = title_of(str(p.path))
                 if not commands.safe_words(friendly):
                     friendly = p.name
-                if (commands.advanced_score(friendly, target) is not None or
-                        commands.advanced_score(p.name, target) is not None):
+                if (rank(friendly) is not None or
+                        rank(p.name) is not None):
                     found[p.path] = replace(p, name=friendly)
         except (OSError, ValueError, TypeError):
             continue
@@ -155,7 +156,7 @@ def programs(target, cancelled=lambda: False, include_packaged=True):
     for item in entries(r"Software\Microsoft\Windows\CurrentVersion\Uninstall"):
         try:
             name, _ = winreg.QueryValueEx(item, "DisplayName")
-            if not commands.safe_words(name) or commands.advanced_score(name, target) is None:
+            if not commands.safe_words(name) or rank(name) is None:
                 continue
             raw, kind = winreg.QueryValueEx(item, "DisplayIcon")
             if kind not in (winreg.REG_SZ, winreg.REG_EXPAND_SZ):
@@ -169,12 +170,12 @@ def programs(target, cancelled=lambda: False, include_packaged=True):
     if include_packaged and not cancelled():
         for name, ident in native_search.start_apps(cancelled):
             p = packaged(name, ident)
-            if p and commands.advanced_score(name, target) is not None:
+            if p and rank(name) is not None:
                 found.setdefault(ident, p)
-    return tuple(found.values())
+    return () if cancelled() else tuple(found.values())
 
 
-def launch(program):
+def launch(program, active=lambda: True):
     if sys.platform != "win32":
         return False
     if type(program) is PackagedProgram:
@@ -184,6 +185,8 @@ def launch(program):
         try:
             from services.window_layout import Desk
             from services.workspaces import App
+            if not active():
+                return False
             Desk().launch(App("app:" + program.app_id, program.name))
             return True
         except (OSError, RuntimeError):
@@ -196,6 +199,8 @@ def launch(program):
     try:
         # Fixed exact executable, no shell or transcript-supplied arguments.
         import subprocess
+        if not active():
+            return False
         subprocess.Popen([str(program.path)], cwd=str(program.path.parent), shell=False)
         return True
     except OSError:

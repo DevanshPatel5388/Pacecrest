@@ -142,14 +142,17 @@ def matches(data, suffix, needle, cancelled=lambda: False, timeout=1.0):
     read, write = ctx.Pipe(duplex=False)
     process = ctx.Process(target=worker, args=(write, data, suffix, needle), daemon=True)
     try:
+        end = time.monotonic()+timeout
         process.start()
         write.close()
-        end = time.monotonic()+timeout
         while not cancelled() and time.monotonic() < end:
             if read.poll(min(.05, max(0, end-time.monotonic()))):
                 result = read.recv_bytes(2)
+                if cancelled() or time.monotonic() >= end:
+                    return False, True
                 return (bool(result[0]), bool(result[1])) if len(result)==2 and all(x in (0, 1) for x in result) else (False, True)
-            if not process.is_alive():
+            # An exited child may have queued a reply just after poll timed out.
+            if not process.is_alive() and not read.poll(0):
                 break
     except (OSError, EOFError, RuntimeError, ValueError):
         pass

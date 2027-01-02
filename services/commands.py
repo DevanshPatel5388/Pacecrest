@@ -274,7 +274,7 @@ def name_ranker(wanted):
     """Normalize the query once per search; exact names outrank all suggestions."""
     wanted = normalize(wanted)
     w = folded(wanted)
-    tokens = set(re.findall(r"\w+", w))
+    tokens = set(re.findall(r"[^\W_]+", w))
 
     def rank(name, stem=""):
         if not wanted:
@@ -288,11 +288,14 @@ def name_ranker(wanted):
             return 2
         n = name if name.isascii() else folded(name)
         st = stem if stem.isascii() else folded(stem)
-        if w in n or (tokens and tokens <= set(re.findall(r"\w+", n))):
+        if w in n or (tokens and tokens <= set(re.findall(r"[^\W_]+", n))):
             return 2
         if len(wanted) >= 4:
             for candidate in (n, st):
                 if not candidate:
+                    continue
+                # SequenceMatcher cannot beat the length-only upper bound.
+                if 2 * min(len(w), len(candidate)) < .78 * (len(w) + len(candidate)):
                     continue
                 matcher = difflib.SequenceMatcher(None, w, candidate)
                 if matcher.quick_ratio() >= .78 and matcher.ratio() >= .78:
@@ -375,9 +378,15 @@ def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monoton
         if criteria:
             if criteria.extensions and (folder or path.suffix.casefold() not in criteria.extensions):
                 return
-            if criteria.after is not None and info.st_mtime < criteria.after:
+            stamp = info.st_mtime
+            if criteria.created:
+                stamp = getattr(info, "st_birthtime", None)
+                if stamp is None:
+                    complete = False
+                    return
+            if criteria.after is not None and stamp < criteria.after:
                 return
-            if criteria.before is not None and info.st_mtime >= criteria.before:
+            if criteria.before is not None and stamp >= criteria.before:
                 return
             if criteria.content and folder:
                 return
@@ -410,7 +419,7 @@ def search(command, roots, aliases=(), cancelled=lambda: False, now=time.monoton
                         return
                     deadline = index_deadline if indexed_mode else start + MAX_SECONDS
                     hit, partial = document_search.matches(data, suffix, criteria.content,
-                        cancelled, min(1.0, max(0, deadline-now())))
+                        cancelled, max(0, deadline-now()))
                     content_limited |= partial
                     if not hit:
                         return

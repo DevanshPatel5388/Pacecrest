@@ -43,6 +43,7 @@ class Criteria:
     content: str = ""
     date_label: str = ""
     limit: int = 0
+    created: bool = False
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,7 @@ def valid(intent):
     if not (type(intent.target) is str and type(intent.kind) is str and
             type(intent.value) is int and type(intent.reference) is int and
             type(intent.steps) is tuple and type(c.extensions) is tuple and
+            type(c.created) is bool and (not c.created or c.after is not None) and
             type(c.limit) is int and 0 <= c.limit <= 20 and
             all(type(s) is str and s in legacy.DOCUMENTS for s in c.extensions) and
             all(t is None or (type(t) in (int, float) and -2208988800 <= t <= 7258118400)
@@ -125,7 +127,7 @@ def clean(text):
 
 
 def constraints(text, now):
-    """Extract explicit modifiers. Dates refer to local filesystem modification."""
+    """Extract explicit modifiers. Dates use local calendar boundaries."""
     c = Criteria()
     scope = re.search(r" (?:in|from|under) (?:my |the )?(" + "|".join(SCOPES) + r")(?: folder)?$", text)
     if scope:
@@ -165,10 +167,12 @@ def constraints(text, now):
             begin = day.replace(year=year, month=i, day=1)
             dates["in " + name.casefold()] = (begin, (begin + timedelta(days=32)).replace(day=1))
     pattern = "|".join(sorted(dates, key=len, reverse=True))
-    m = re.search(r"(?:^| )(?:i (?:worked on|edited|modified|downloaded|was working on) |(?:edited|modified|downloaded|from|created) )?(" + pattern + r")$", text)
+    m = re.search(r"(?:^| )(?:i (?:worked on|edited|modified|updated|created|saved|downloaded|was working on) |(?:edited|modified|updated|saved|downloaded|from|created) )?(" + pattern + r")$", text)
     if m:
         begin, end = dates[m[1]]
-        c = replace(c, after=begin.timestamp(), before=end.timestamp(), date_label="Modified " + m[1])
+        created = "created" in m[0]
+        c = replace(c, after=begin.timestamp(), before=end.timestamp(), created=created,
+                    date_label=("Created " if created else "Modified ") + m[1])
         if "downloaded" in m[0]:
             c = replace(c, scope="downloads", date_label="Downloads · modified " + m[1])
         text = text[:m.start()].strip()
@@ -235,6 +239,9 @@ def parse(text, now=None):
         return Intent("next_page")
     if words in ("previous page", "back a page", "previous results"):
         return Intent("previous_page")
+    if re.search(r"\b(?:if i|hypothetically|as an example|for example|how to|what happens if)\b", words):
+        return None
+    words = re.sub(r"^bring up (?=(?:the )?(?:\w+|\d+) (?:search )?result$)", "open ", words)
     old = legacy.parse(words)
     if old and old.action in CONTROLS:
         return Intent(old.action, value=old.value)
@@ -269,7 +276,7 @@ def parse(text, now=None):
             operation, target = "metadata", "it"
         elif ref[1] == "copy":
             operation = ""
-        target = re.sub(r" (?:result|one|file|folder|application)$", "", target)
+        target = re.sub(r" (?:(?:search )?result|one|file|folder|application)$", "", target)
         if ref[2].startswith("previous "):
             target = "previous"
         if operation and (target in ("it", "file", "folder", "document", "application", "") or
@@ -278,12 +285,12 @@ def parse(text, now=None):
             result = Intent("reference", steps=(operation, *steps), reference=n)
             return result if valid(result) else None
     if re.match(r"^(?:no,? )?(?:i meant )?(?:the |that )?(?:one|document|file|folder|version|newer|older|other)\b", words):
-        if "other" in words:
+        if re.fullmatch(r"(?:no,? )?(?:i meant )?(?:the )?other(?: one| file| folder)?", words):
             return Intent("reference", steps=("open",), reference=-2)
         _, c = constraints(words, now)
         if c != Criteria():
             return Intent("refine", criteria=c)
-    m = re.fullmatch(r"(open|opn|pull up|bring up|take me to|go to|launch|start|switch to|find|fnd|search for|look for|locate|retrieve|show me|show|where is|where are|i need|i want to see|resume) (.+)", words)
+    m = re.fullmatch(r"(open|opn|pull up|bring up|take me to|go to|launch|start|switch to|find|fnd|search for|look for|locate|retrieve|track down|look up|show me|show|where is|where are|i need|i want to see|resume) (.+)", words)
     if not m:
         return None
     verb, text = m.groups()

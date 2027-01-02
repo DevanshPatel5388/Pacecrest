@@ -71,6 +71,8 @@ def execute(match, steps, roots, handlers, active=lambda: True, confirm=lambda _
             path = commands.allowed(path.parent, roots(), "folder")
             if not path:
                 return fail("permission_required", "The containing folder is outside your approved locations.")
+        if not active():
+            return fail("cancelled", "Command cancelled.")
         try:
             if not handlers[step](path):
                 return fail("execution_failure", "Windows could not complete " + spec.description.lower() + ".")

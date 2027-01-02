@@ -690,7 +690,9 @@ class AskPage(QWidget):
         # What Keshav adds goes along with this request only. The chat keeps the question as asked.
         extra = None
         if self.keshav:
-            extra = self.keshav.prepare(text, capture, link, model, system)
+            # A job on copied text works on that text alone: no file, screen or look goes with it.
+            alone = shown.split(":", 1)[0] in JOBS
+            extra = self.keshav.prepare(text, capture, link, model, system, alone)
             if extra is None:
                 if not shown and not self.box.text():
                     self.box.setText(text)

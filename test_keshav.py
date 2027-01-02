@@ -448,3 +448,35 @@ class Flows(Window):
             self.k.keep_listening()
             start.assert_not_called()
 
+
+    def test_a_job_on_copied_text_takes_nothing_else(self):
+        self.attach("a.txt", "file words")
+        self.k.keep_look("keep", ("picture-data", ""), None, "", None, ("openai", "", "gpt-4o"), "Display 1")
+        with self.model("ok"), patch.object(self.k, "ask_yes") as yes:
+            self.ask.work_on_copy("Summarize", "copied words")
+            self.wait()
+            yes.assert_not_called()
+        self.assertNotIn("file words", str(self.sent[-1][1]))
+        self.assertNotIn("picture-data", str(self.sent[-1][1]))
+
+    def test_a_change_while_deciding_sends_nothing(self):
+        self.attach("a.txt", "file words")
+
+        def switch(_):
+            self.ask.clear()
+            return True
+        with self.model("ok") as words, patch.object(self.k, "ask_yes", side_effect=switch):
+            self.ask.box.setText("what is it?")
+            self.ask.send()
+            words.assert_not_called()
+
+    def test_background_errors_name_only_their_kind(self):
+        def broken(cancel):
+            raise KeyError("secret file words")
+        self.k.worker("Reading", broken, lambda value: None)
+        for _ in range(100):
+            QTest.qWait(10)
+            if not self.k.job:
+                break
+        self.assertIn("(KeyError)", self.panel.status.text())
+        self.assertNotIn("secret", self.panel.status.text())

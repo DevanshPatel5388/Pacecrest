@@ -63,6 +63,12 @@ def launch(name):
     return bool(address) and QDesktopServices.openUrl(QUrl(address))
 
 
+@dataclass(frozen=True)
+class Failed:
+    """Background work that ended in an error nobody expected."""
+    kind: str
+
+
 @dataclass
 class Turn:
     """What Keshav adds to one request."""
@@ -421,17 +427,21 @@ class Keshav(QObject):
 
     # One request
 
-    def prepare(self, text, capture, link, model, system):
+    def prepare(self, text, capture, link, model, system, alone=False):
         """Decide what goes along with a question.
 
         @param capture a newly reviewed look, or None.
         @param system the prompt of the Ask page, to know how much room is left.
+        @param alone the request works on its own text only.
         @return a Turn, or None when the person declined to share something.
         """
         turn = Turn(self.chat())
         if not self.prefs["enabled"]:
             return turn
         self.reveal = False
+        if alone:
+            turn.system += self.memory.guidance() if self.prefs["memory"] else ""
+            return turn
         live = self.context.live(turn.chat)
         scope = (link.kind, link.base, model)
         documents = [item for item in live if item.kind == "document"] if capture is None else []
@@ -444,6 +454,10 @@ class Keshav(QObject):
                 if not self.ask_yes(f"Send parts of {names} to {who} ({link.service.name}) online?\n\n"
                                     "Only the parts needed for your questions are sent."):
                     self.notice("Nothing was sent. Choose an on-device AI, or remove the document.")
+                    return None
+                now = self.panel.assistant.chosen()
+                if self.ask.number or self.chat() != turn.chat or not now or (now[0].id, now[1]) != (link.id, model):
+                    self.notice("Something changed while you decided. Send the question again.")
                     return None
                 self.consent |= {(item.ref, link.id) for item in ask}
         notes, refs = [], set()
@@ -697,8 +711,8 @@ class Keshav(QObject):
                 value = work(lambda: self.serial != token)
             except docs.Unreadable as error:
                 value = error
-            except Exception:
-                value = None
+            except Exception as error:
+                value = Failed(type(error).__name__)    # The kind only: the text may quote a file.
             try:
                 self.result.emit(token, value)
             except RuntimeError:
@@ -710,8 +724,9 @@ class Keshav(QObject):
             done, self.done = self.done, None
             self.job = ""
             self.display()
-            if value is None:
-                self.notice("Could not complete this request")
+            if value is None or isinstance(value, Failed):
+                kind = f" ({value.kind})" if value else ""
+                self.notice(f"Could not complete this request{kind}")
             elif isinstance(value, docs.Unreadable):
                 self.notice(str(value))
             elif not windows.locked():

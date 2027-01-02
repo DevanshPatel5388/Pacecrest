@@ -21,6 +21,7 @@ from services.sensitive import classify
 
 BIGGEST = 25 * 1024 ** 2        # bytes of a file that is read
 UNPACKED = 40 * 1024 ** 2       # bytes of one part inside a Word, Excel or PowerPoint file
+UNPACKED_ALL = 200 * 1024 ** 2  # bytes of all its XML parts together
 MOST_TEXT = 1_500_000           # characters kept of one document
 MOST_PAGES = 1500
 PART = 1200                     # characters of one part, about
@@ -102,7 +103,7 @@ def tree(pack, name):
     if info.file_size > UNPACKED:
         raise Unreadable("This document is too large to read")
     data = pack.read(info)
-    if b"<!DOCTYPE" in data[:2000]:
+    if b"<!DOCTYPE" in data:
         raise Unreadable("This document has an unexpected form")
     return ElementTree.fromstring(data)
 
@@ -170,6 +171,8 @@ def cells(pack, cancelled):
     links = related(pack, "xl/workbook.xml")
     parts, size = [], 0
     for sheet in tree(pack, "xl/workbook.xml").iter(SHEET + "sheet"):
+        if cancelled() or size > MOST_TEXT:
+            break
         name, block, first, last = sheet.get("name", "Sheet"), [], "", ""
 
         def close():
@@ -250,6 +253,9 @@ def load(path, cancelled=lambda: False):
             kind, parts = "page", pages(path, cancelled)
         elif suffix in (".docx", ".pptx", ".xlsx"):
             with zipfile.ZipFile(path) as pack:
+                if sum(one.file_size for one in pack.infolist() if one.filename.endswith((".xml", ".rels"))) \
+                        > UNPACKED_ALL:
+                    raise Unreadable("This document is too large to read")
                 kind, parts = (("section", word(pack)) if suffix == ".docx" else
                                ("slide", slides(pack, cancelled)) if suffix == ".pptx" else
                                ("sheet", cells(pack, cancelled)))

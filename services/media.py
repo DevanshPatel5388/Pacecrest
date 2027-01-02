@@ -15,11 +15,16 @@ import windows
 
 PLAYING = 4
 ART_LIMIT = 5 * 1024**2
-ART_REFRESHES = 5
+ART_REFRESHES = 10
 TIMEOUT = 3
 PLAYER = "spotify"
 RESUME_LIMIT = 30      # seconds to wait for a player that is starting
 SETTLE = 5             # seconds a new window gets before it is sent the play key
+POLL = 0.5             # seconds between looks at the player
+GAP = 15               # seconds without a look which mean the PC slept, longer than any slow read
+LATE = 2               # seconds past the end which show that the timeline is stale
+NEVER = 86400          # a time stamp older than this was never set
+EARLY = 2              # seconds a new song's numbers may arrive before its title
 
 
 @dataclass(frozen=True)
@@ -37,22 +42,91 @@ class Track:
     live: bool = True  # False when this is the remembered last track.
     site: str = ""        # "spotify" once a browser has shown it was Spotify's web player
     started: float = field(default=0.0, compare=False)  # when second 0 was, on the monotonic clock
+    rate: float = 1.0     # playback speed
+    timed: bool = True    # False when the player's position cannot be trusted
+    album: str = ""
+    exact: float = field(default=-1.0, compare=False)  # the position with its fraction, or -1
 
 
-def timeline(session, playing):
-    """Return (position, duration) in seconds, or zeros when the player hides them."""
+def reading(session):
+    """What the player last said about its timeline.
+
+    @return (position, duration, when it said so, start of its timeline), or None when it hides them.
+    """
     try:
         line = session.get_timeline_properties()
-        position, duration = line.position.total_seconds(), line.end_time.total_seconds()
-        if duration <= 0:
-            return 0.0, 0.0
-        if playing:  # Windows updates the position only occasionally.
-            age = (datetime.now(timezone.utc) - line.last_updated_time).total_seconds()
-            if 0 < age < duration:
-                position += age
-        return max(0.0, min(position, duration)), float(int(duration))
-    except (AttributeError, OSError, TypeError):
-        return 0.0, 0.0
+        first = getattr(line, "start_time", None)
+        start = first.total_seconds() if first else 0.0
+        position = line.position.total_seconds() - start
+        duration = line.end_time.total_seconds() - start
+        if not 0 < duration < 1e6:
+            return None
+        return position, duration, getattr(line, "last_updated_time", None), start
+    except (AttributeError, OSError, TypeError, ValueError, OverflowError):
+        return None
+
+
+class Clock:
+    """Works out where a song is between the player's rare reports.
+
+    Each new report is a fresh anchor, so errors never add up. Between reports only the
+    monotonic clock counts, and it stands still while the player is paused.
+    """
+
+    def __init__(self):
+        self.song = self.seen = self.looked = self.paused = None
+        self.spot = self.at = self.since = 0.0
+        self.rate = 1.0
+        self.playing = self.trusted = False
+
+    def estimate(self, now):
+        return self.spot + (now - self.at) * self.rate if self.playing else self.spot
+
+    def anchor(self, report, playing, rate, now, today):
+        position, updated = report
+        try:
+            age = (today - updated).total_seconds()
+        except (TypeError, OverflowError):
+            age = None
+        stamped = age is not None and age < NEVER
+        # A position that moves under an unchanged stamp is current already.
+        current = self.seen is not None and updated == self.seen[1] and position != self.seen[0]
+        added = 0.0
+        if playing and stamped and not current:
+            added = max(0.0, age)
+            if self.paused is not None:     # Time before the last pause we saw does not count.
+                added = min(added, now - self.paused)
+        self.spot, self.at = position + added * rate, now
+        self.trusted = stamped or position > 0
+        self.seen, self.since = report, now
+
+    def read(self, song, position, duration, updated, playing, rate, now, today):
+        """@return the position in seconds now, or None when it cannot be known."""
+        report = (position, updated)
+        if song != self.song:
+            # The numbers of the song before, still standing under the new title.
+            stale = self.song is not None and report == self.seen and now - self.since > EARLY
+            self.song, self.looked, self.paused = song, None, None
+            if stale:
+                self.spot, self.at, self.trusted = 0.0, now, False
+            else:
+                self.seen = None
+                self.anchor(report, playing, rate, now, today)
+        elif report != self.seen:
+            self.anchor(report, playing, rate, now, today)
+        elif self.looked is not None:
+            if now - self.looked > GAP:             # The PC slept: that time did not play.
+                self.spot, self.at = self.estimate(self.looked), now
+            elif playing != self.playing or rate != self.rate:
+                middle = (self.looked + now) / 2    # It changed somewhere between two looks.
+                self.spot, self.at = self.estimate(middle), middle
+        self.playing, self.rate, self.looked = playing, rate, now
+        if not playing:
+            self.paused = now
+        place = self.estimate(now)
+        if not self.trusted or place > duration + LATE:
+            return None
+        return max(0.0, min(place, duration))
 
 
 def from_spotify_web(title, window_titles):
@@ -113,6 +187,8 @@ class Reader:
         self.key = None
         self.art = b""
         self.reads = 0
+        self.clock = Clock()
+        self.start = 0.0
 
     async def snapshot(self):
         sessions = list(self.manager.get_sessions())
@@ -140,11 +216,23 @@ class Reader:
             except (OSError, asyncio.TimeoutError):
                 pass
         controls = info.controls
-        position, duration = timeline(self.session, playing)
+        rate = getattr(info, "playback_rate", None)
+        rate = float(rate) if rate and 0.1 <= rate <= 4 else 1.0
+        position, duration, timed, self.start = 0.0, 0.0, True, 0.0
+        said = reading(self.session)
+        if said:
+            place, length, updated, self.start = said
+            now = time.monotonic()
+            found = self.clock.read(key, place, length, updated, playing, rate, now, datetime.now(timezone.utc))
+            position, duration, timed = found or 0.0, float(int(length)), found is not None
+        else:
+            now = time.monotonic()
         # Whole seconds, so a track counts as changed once a second. Lyrics use the exact start.
         return Track(self.last, props.title, props.artist, playing,
                      bool(controls.is_previous_enabled), bool(controls.is_next_enabled), self.art,
-                     float(int(position)), duration, started=time.monotonic() - position)
+                     float(int(position)), duration, started=now - position / rate if timed else 0.0,
+                     rate=rate, timed=timed, album=getattr(props, "album_title", "") or "",
+                     exact=position)
 
     async def resume(self, waited, press):
         """Start playback in a player that has just been opened.
@@ -168,7 +256,8 @@ class Reader:
         if self.session is None:
             return
         if name == "seek":
-            await wait(self.session.try_change_playback_position_async(int(value * 10_000_000)))
+            await wait(self.session.try_change_playback_position_async(
+                int((value + self.start) * 10_000_000)))
             return
         call = {"previous": self.session.try_skip_previous_async,
                 "toggle": self.session.try_toggle_play_pause_async,
@@ -176,8 +265,13 @@ class Reader:
         await wait(call())
 
 
+def moved(track, shown):
+    """Tell if the time in a track shifted by more than reading jitter, such as by a short seek."""
+    return bool(track and shown) and (abs(track.started - shown.started) > .15 or abs(track.exact - shown.exact) > .15)
+
+
 class MediaWorker(QThread):
-    """Polls once a second and runs button commands as soon as they arrive."""
+    """Polls twice a second and runs button commands as soon as they arrive."""
     changed = Signal(object)
     failed = Signal(str)
 
@@ -220,16 +314,16 @@ class MediaWorker(QThread):
                 track = await reader.snapshot()
             except (OSError, asyncio.TimeoutError):
                 track = None  # The player closed while it was being read.
-            if track and track.playing and PLAYER not in track.app.lower():
+            if track and track.playing and PLAYER not in track.app.lower() and (track.title, track.artist) != web_song:
                 if from_spotify_web(track.title, windows.window_titles()):
                     web_song = (track.title, track.artist)
             if track and (track.title, track.artist) == web_song:
                 track = replace(track, site=PLAYER)
-            if track != shown:
+            if track != shown or moved(track, shown):
                 shown = track
                 self.changed.emit(track)
             try:
-                request = self.commands.get(timeout=1)
+                request = self.commands.get(timeout=POLL)
             except queue.Empty:
                 continue
             if request is None:

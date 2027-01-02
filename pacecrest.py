@@ -37,7 +37,7 @@ from services.former import bring_all, data_folder
 from services.lastplayed import LastPlayed
 from services.launch import Launch
 from services.library import Library, Snippets
-from services.lyrics import Lyricist
+from services.lyrics import Lyricist, Timing
 from services.maths import answer
 from services.media import MediaWorker
 from services.notes import Notes
@@ -130,7 +130,7 @@ class Pacecrest(QWidget):
         self.build_frame()
         self.home = HomePage(self.agenda, self.camera)
         self.tabs.addTab(self.home, "Home")
-        self.lyricist = Lyricist(self)
+        self.lyricist = Lyricist(self, timing=Timing(folder / "lyrics_timing.dat" if self.windows else None, protect))
         self.lyrics = LyricsPage(self.lyricist)
         self.tabs.addTab(self.lyrics, "Lyrics")
         self.notch = Notch(self)
@@ -384,6 +384,8 @@ class Pacecrest(QWidget):
         page.tuck.toggled.connect(self.notch.tuck.set_enabled)
         page.hover.toggled.connect(lambda on: setattr(self.notch, "hover_opens", on))
         page.lyrics.toggled.connect(self.lyricist.set_enabled)
+        page.forget_timing.clicked.connect(lambda: (self.lyricist.forget_timing(), self.lyrics.refresh(),
+                                                    self.status.setText("Saved lyrics timing cleared")))
         page.strip.toggled.connect(self.show_line)
         page.player.toggled.connect(self.set_player)
         page.tour.clicked.connect(self.show_tour)

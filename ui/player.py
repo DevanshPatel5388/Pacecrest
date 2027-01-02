@@ -462,7 +462,7 @@ class HomePlayer(MediaView):
 
     def show_track(self, track):
         super().show_track(track)
-        timed = bool(track and track.duration)
+        timed = bool(track and track.duration) and track.timed
         self.seek.setEnabled(bool(timed and track.live))
         self.seek.set_level(track.position / track.duration if timed else 0)
         self.gone.setText(clock(track.position) if timed else "")

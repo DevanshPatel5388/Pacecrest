@@ -278,6 +278,9 @@ class SettingsPage(QWidget):
         self.lyrics = self.switch(column, "Find synced lyrics online (LRCLIB)",
                                   tip="Sends the title and artist of what you play to lrclib.net.")
         self.strip = self.switch(column, "Show the current line on the closed notch", True)
+        self.forget_timing = Button("Clear saved lyrics timing")
+        self.forget_timing.setToolTip("Forget the Earlier and Later corrections made for single songs")
+        column.addWidget(self.forget_timing, 0, Qt.AlignLeft)
         column.addSpacing(6)
         self.head(column, "Calendar")
         self.calendar = QLineEdit()

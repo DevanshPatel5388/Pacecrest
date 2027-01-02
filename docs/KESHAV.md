@@ -3,7 +3,7 @@
 Keshav is an optional assistant on the Ask page. It is **off until you turn it on**. It is
 experimental: keep the pull request in draft until the [Windows checks](#windows-checklist) pass.
 
-Engineering details, measurements and the review are in [KESHAV_ENGINEERING.md](KESHAV_ENGINEERING.md).
+See [Phase 3 changes and release gates](KESHAV_PHASE3.md). The earlier review is in [KESHAV_ENGINEERING.md](KESHAV_ENGINEERING.md).
 
 ## Set it up
 
@@ -16,6 +16,15 @@ Engineering details, measurements and the review are in [KESHAV_ENGINEERING.md](
 For use that stays on the PC: choose Qwen, LM Studio or Ollama, turn on **Restrict Ask to on-device
 AI**, and choose on-device dictation in Settings > Voice.
 
+## Manual handoff
+
+With on-device restriction off and Ask idle, type your question and open **Keshav → Manual handoff**.
+Choose Claude or ChatGPT. Optionally preview document excerpts. Edit the draft and remove sensitive
+content. **Copy draft** writes to your system clipboard and may enter its history. Open the site,
+paste and submit yourself. To keep the answer, paste it into the reply field and choose **Import reply**.
+The reply is unverified. Use **Read last answer** to listen. Import follows your chat history settings.
+Do not paste passwords, confidential material or session tokens.
+
 ## What you can do
 
 | You want to | Do this |
@@ -23,9 +32,9 @@ AI**, and choose on-device dictation in Settings > Voice.
 | Ask by voice | Microphone button, or hold **Hold**. Set a shortcut for **Talk to Keshav** in Settings > Shortcuts. |
 | Ask about a file | **Keshav > Attach a document**. PDF, Word, Excel, PowerPoint, CSV, text and code. Then ask as usual, and follow up. |
 | Ask about your screen | Type the question, for example “What does this error mean?”. Choose the window, crop, then **Send image** or **Read text locally**. |
-| Keep looking at one window | In that review window choose **look at this window again when I ask**. Lasts 5 minutes. |
+| Keep looking at one window | With local LM Studio or local Ollama vision, choose **look at this window again when I ask**. Lasts 5 minutes. |
 | Find files | “Find my lab report”, then “open the second one” or “summarize the first one”. Choose a search folder in settings first. |
-| Find files, with voice commands also installed | The search and the choice move to the Search page. To ask about a found file, attach it. |
+| Find files, with voice commands also installed | Use Search, then return to Ask and request a numbered result while it is current. Confirm the file before reading. If results are unavailable, attach it manually. |
 | Let the AI suggest a step | Ask for it in your own words. A row **Do it / Dismiss** appears. Nothing runs before you click. Not offered with Qwen 0.8B or 2B. |
 | Save a preference | Turn on **Saved preferences**, then “remember that I like short answers”. See and edit them in the Keshav menu. |
 | Wake it by voice | Turn on **Keep listening for “Hey Keshav”**, or choose **Listen once** in the menu. |
@@ -54,8 +63,7 @@ See [PRIVACY.md](PRIVACY.md).
 - The wake words are fixed: “Hey Keshav”, English (United States). A new display name does not
   change them. Anyone near the microphone can say them.
 - “Hey Keshav” is unreliable. It is tuned to stay quiet on similar words, so it often misses the
-  name. Use the microphone button or a shortcut when it matters. If automatic sending is on in Voice
-  settings, a false wake can send what the microphone hears.
+  name. Use the microphone button or a shortcut when it matters. Wake dictation leaves a draft for review. Check the transcription before sending.
 - A small model can follow instructions hidden in a document and give a misleading answer. It
   cannot act on them.
   It can also get stuck repeating itself; press **Stop**.

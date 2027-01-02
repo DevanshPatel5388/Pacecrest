@@ -1,0 +1,58 @@
+Linux offscreen Qt. Selected raw output excerpts, final code a233233 plus evaluation 1690745.
+python -m unittest test_assistant test_chatgpt test_chats test_keshav test_keshav_core
+----------------------------------------------------------------------
+Ran 100 tests in 26.265s
+
+OK (skipped=1)
+Temporary combination only. python -m unittest test_keshav test_commands test_intents test_native_intelligence
+----------------------------------------------------------------------
+Ran 93 tests in 23.370s
+
+OK (skipped=2)
+python tools/eval_phase3.py followed by python tools/eval_keshav.py --show
+answer 80 / 80 perfect templates 8 / 8
+files 90 / 90 perfect templates 9 / 9
+screen 80 / 80 perfect templates 8 / 8
+routing, development: 56/56 (100%); questions kept from the AI by mistake: 0/26
+    answer    26/26
+    screen    8/8
+    files     8/8
+    stop      4/4
+    reset     3/3
+    remember  2/2
+    pick      5/5
+routing, held-out: 75/79 (95%); questions kept from the AI by mistake: 0/36
+    answer    36/36
+    screen    13/15
+    files     12/13
+    stop      5/5
+    reset     2/2
+    remember  2/3
+    pick      5/5
+      wanted screen, got answer: "can you see what I'm looking at?"
+      wanted screen, got answer: "read what's in front of me"
+      wanted files, got answer: "show me last week's presentation"
+      wanted remember, got answer: 'note for the future: I like tables'
+retrieval, held-out: 12/14 (86%) with 2500 characters of room
+      missed 'every second Monday' (matching): how often do we check the sterilizer
+      missed 'Tuesdays' (spread): when do ingredients arrive
+python tools/eval_keshav_transfer.py
+answer 100 / 100 ordinary questions diverted 0
+files 45 / 75 ordinary questions diverted 0
+screen 55 / 75 ordinary questions diverted 0
+python tools/benchmark_keshav.py benchmark.md
+# Keshav benchmarks
+
+Linux-6.18.64-x86_64-with-glibc2.41, Python 3.12.16, 9 processors. No model, microphone or screen.
+
+| Work | Median ms | 95th percentile ms | Runs |
+|---|---|---|---|
+| Route one question | 0.01 | 0.01 | 2000 |
+| Cut a 3,000 character answer into speech | 2.86 | 4.82 | 200 |
+| Read a suggested step | 0.01 | 0.03 | 2000 |
+| Load a 872 KB text file | 1401.24 | 1886.06 | 10 |
+| Choose from 727 parts | 271.54 | 341.52 | 20 |
+| Load a 100 page PDF | 8328.22 | 8328.22 | 3 |
+| Load a 20,000 row sheet | 1920.21 | 2271.36 | 5 |
+
+Python memory for one loaded text document: 1.0 MB. Still held after loading it 20 more times and letting go: 0.00 MB.

@@ -1,0 +1,153 @@
+test_01_first_connection_then_chat (test_ask.AskTest.test_01_first_connection_then_chat) ... ok
+test_02_connecting_during_a_chat_keeps_it_and_offers_the_new_one (test_ask.AskTest.test_02_connecting_during_a_chat_keeps_it_and_offers_the_new_one) ... ok
+test_03_04_local_to_cloud_and_back_in_one_chat (test_ask.AskTest.test_03_04_local_to_cloud_and_back_in_one_chat) ... ok
+test_05_another_model_of_the_same_ai (test_ask.AskTest.test_05_another_model_of_the_same_ai) ... ok
+test_06_declining_keeps_local_messages_here (test_ask.AskTest.test_06_declining_keeps_local_messages_here) ... ok
+test_07_17_an_unavailable_ai_is_not_replaced_without_fallback (test_ask.AskTest.test_07_17_an_unavailable_ai_is_not_replaced_without_fallback) ... ok
+test_08_an_unavailable_local_ai_never_goes_online (test_ask.AskTest.test_08_an_unavailable_local_ai_never_goes_online) ... ok
+test_09_a_wrong_key_is_not_kept (test_ask.AskTest.test_09_a_wrong_key_is_not_kept) ... ok
+test_10_a_key_that_stops_working (test_ask.AskTest.test_10_a_key_that_stops_working) ... ok
+test_11_changing_the_ai_while_it_answers (test_ask.AskTest.test_11_changing_the_ai_while_it_answers) ... ok
+test_12_stop_then_ask_something_else (test_ask.AskTest.test_12_stop_then_ask_something_else) ... ok
+test_13_connections_open_and_close_without_losing_anything (test_ask.AskTest.test_13_connections_open_and_close_without_losing_anything) ... This plugin does not support propagateSizeHints()
+ok
+test_14_disconnecting_the_chosen_ai (test_ask.AskTest.test_14_disconnecting_the_chosen_ai) ... ok
+test_15_resizing_with_the_selector_open (test_ask.AskTest.test_15_resizing_with_the_selector_open) ... This plugin does not support propagateSizeHints()
+ok
+test_16_keyboard_only (test_ask.AskTest.test_16_keyboard_only) ... This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+This plugin does not support propagateSizeHints()
+ok
+test_18_fallback_without_cloud_permission (test_ask.AskTest.test_18_fallback_without_cloud_permission) ... ok
+test_19_too_long_for_the_model (test_ask.AskTest.test_19_too_long_for_the_model) ... ok
+test_20_copied_text_retry_and_copy (test_ask.AskTest.test_20_copied_text_retry_and_copy) ... ok
+test_a_short_question_hugs_the_right_and_a_long_one_reads_from_the_left (test_ask.AskTest.test_a_short_question_hugs_the_right_and_a_long_one_reads_from_the_left) ... This plugin does not support propagateSizeHints()
+ok
+test_an_answer_cannot_press_the_pages_own_links (test_ask.AskTest.test_an_answer_cannot_press_the_pages_own_links) ... ok
+test_fallback_to_the_cloud_sends_no_earlier_messages_unless_allowed (test_ask.AskTest.test_fallback_to_the_cloud_sends_no_earlier_messages_unless_allowed) ... ok
+test_friendly_names (test_ask.AskTest.test_friendly_names) ... ok
+test_older_settings_start_without_fallback_and_keep_the_first_ai (test_ask.AskTest.test_older_settings_start_without_fallback_and_keep_the_first_ai) ... ok
+test_paid_ais_never_step_in (test_ask.AskTest.test_paid_ais_never_step_in) ... ok
+test_a_limit_is_remembered (test_assistant.AssistantTest.test_a_limit_is_remembered) ... ok
+test_a_model_that_is_gone_is_replaced_for_good (test_assistant.AssistantTest.test_a_model_that_is_gone_is_replaced_for_good) ... ok
+test_an_overloaded_model_is_asked_again_and_then_replaced (test_assistant.AssistantTest.test_an_overloaded_model_is_asked_again_and_then_replaced) ... ok
+test_answers_cannot_bring_html (test_assistant.AssistantTest.test_answers_cannot_bring_html) ... ok
+test_conversation (test_assistant.AssistantTest.test_conversation) ... ok
+test_errors_inside_a_stream (test_assistant.AssistantTest.test_errors_inside_a_stream) ... ok
+test_half_an_answer_is_not_started_again (test_assistant.AssistantTest.test_half_an_answer_is_not_started_again) ... ok
+test_key_is_checked_saved_and_forgotten (test_assistant.AssistantTest.test_key_is_checked_saved_and_forgotten) ... ok
+test_key_never_follows_a_redirect (test_assistant.AssistantTest.test_key_never_follows_a_redirect) ... ok
+test_list_of_ais (test_assistant.AssistantTest.test_list_of_ais) ... ok
+test_models_are_sorted_and_filtered (test_assistant.AssistantTest.test_models_are_sorted_and_filtered) ... ok
+test_models_of_each_service (test_assistant.AssistantTest.test_models_of_each_service) ... ok
+test_nobody_can_answer (test_assistant.AssistantTest.test_nobody_can_answer) ... ok
+test_own_addresses (test_assistant.AssistantTest.test_own_addresses) ... ok
+test_pages_in_the_notch (test_assistant.AssistantTest.test_pages_in_the_notch) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_stream_survives_odd_lines (test_assistant.AssistantTest.test_stream_survives_odd_lines) ... ok
+test_the_next_ai_answers (test_assistant.AssistantTest.test_the_next_ai_answers) ... ok
+test_translation (test_assistant.AssistantTest.test_translation) ... ok
+test_trouble_gives_the_question_back (test_assistant.AssistantTest.test_trouble_gives_the_question_back) ... ok
+test_claude_app (test_chatgpt.ChatGPTTest.test_claude_app) ... ok
+test_limits_and_broken_answers (test_chatgpt.ChatGPTTest.test_limits_and_broken_answers) ... ok
+test_other_account_and_cancel (test_chatgpt.ChatGPTTest.test_other_account_and_cancel) ... ok
+test_sign_in_and_ask (test_chatgpt.ChatGPTTest.test_sign_in_and_ask) ... ok
+test_sign_in_that_goes_wrong (test_chatgpt.ChatGPTTest.test_sign_in_that_goes_wrong) ... ok
+test_signatures (test_chatgpt.ChatGPTTest.test_signatures) ... ok
+test_the_door_opens_only_for_the_right_state (test_chatgpt.ChatGPTTest.test_the_door_opens_only_for_the_right_state) ... ok
+test_tokens_are_renewed (test_chatgpt.ChatGPTTest.test_tokens_are_renewed) ... ok
+test_a_chat_with_qwen_goes_online_only_after_a_yes (test_chats.ChatsTest.test_a_chat_with_qwen_goes_online_only_after_a_yes) ... ok
+test_new_chat_keeps_the_old_one_after_a_restart (test_chats.ChatsTest.test_new_chat_keeps_the_old_one_after_a_restart) ... ok
+test_the_choice_of_ai_stays_after_a_restart (test_chats.ChatsTest.test_the_choice_of_ai_stays_after_a_restart) ... ok
+test_code (test_keshav.Core.test_code) ... ok
+test_command (test_keshav.Core.test_command) ... ok
+test_scope (test_keshav.Core.test_scope) ... ok
+test_stream (test_keshav.Core.test_stream) ... ok
+test_visual (test_keshav.Core.test_visual) ... ok
+This plugin does not support raise()
+test_cancel_job (test_keshav.Integration.test_cancel_job) ... ok
+test_command_adapter (test_keshav.Integration.test_command_adapter) ... ok
+test_local (test_keshav.Integration.test_local) ... ok
+test_pin_failure (test_keshav.Integration.test_pin_failure) ... ok
+test_preview (test_keshav.Integration.test_preview) ... ok
+test_screen_route (test_keshav.Integration.test_screen_route) ... ok
+test_settings (test_keshav.Integration.test_settings) ... qt.multimedia.ffmpeg: Using Qt multimedia with FFmpeg version 9.0.2 LGPL version 2.1 or later
+[W][01:14:09.534240] pw.conf      | [          conf.c: 1182 try_load_conf()] can't load config client.conf: No such file or directory
+[E][01:14:09.534253] pw.conf      | [          conf.c: 1215 pw_conf_load_conf_for_context()] can't load config client.conf: No such file or directory
+socket(): Operation not permitted
+socket(): Operation not permitted
+PulseAudioService: pa_context_connect() failed
+This plugin does not support propagateSizeHints()
+ok
+test_snapshot_is_ephemeral (test_keshav.Integration.test_snapshot_is_ephemeral) ... ok
+test_temporary (test_keshav.Integration.test_temporary) ... ok
+test_voice_and_chat (test_keshav.Integration.test_voice_and_chat) ... ok
+test_wake_threshold (test_keshav.Integration.test_wake_threshold) ... ok
+test_answers_on_this_pc_and_keeps_running (test_local.LocalTest.test_answers_on_this_pc_and_keeps_running) ... ok
+test_delete_and_download (test_local.LocalTest.test_delete_and_download) ... ok
+test_model_for_the_memory (test_local.LocalTest.test_model_for_the_memory) ... ok
+test_offline_goes_to_qwen_and_qwen_is_not_passed_on (test_local.LocalTest.test_offline_goes_to_qwen_and_qwen_is_not_passed_on) ... ok
+test_bundle (test_pacecrest.Tests.test_bundle) ... ok
+test_limits (test_pacecrest.Tests.test_limits) ... ok
+test_ui (test_pacecrest.Tests.test_ui) ... This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_best_kind_first_and_kinds_together (test_search.FinderTest.test_best_kind_first_and_kinds_together) ... ok
+test_pins_order_and_memory (test_search.LayoutTest.test_pins_order_and_memory) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_search_finds_and_does (test_search.LayoutTest.test_search_finds_and_does) ... This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_search_opens_narrow_and_closes_again (test_search.LayoutTest.test_search_opens_narrow_and_closes_again) ... This plugin does not support raise()
+This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_short_messages (test_search.LayoutTest.test_short_messages) ... This plugin does not support raise()
+ok
+test_tabs_fit_with_wide_letters (test_search.LayoutTest.test_tabs_fit_with_wide_letters) ... This plugin does not support raise()
+ok
+test_loudness_and_tidy (test_voice.SoundTests.test_loudness_and_tidy) ... ok
+test_other_formats_are_converted (test_voice.SoundTests.test_other_formats_are_converted) ... ok
+test_a_note_waits_and_goes_to_its_own_page (test_voice.VoiceTests.test_a_note_waits_and_goes_to_its_own_page) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_a_question_ends_after_a_silence (test_voice.VoiceTests.test_a_question_ends_after_a_silence) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_download_is_checked (test_voice.VoiceTests.test_download_is_checked) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_first_click_leads_to_the_choice (test_voice.VoiceTests.test_first_click_leads_to_the_choice) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_reader_on_this_pc (test_voice.VoiceTests.test_reader_on_this_pc) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_services_get_what_they_expect (test_voice.VoiceTests.test_services_get_what_they_expect) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_shortcut_speaks_a_new_note_and_closing_keeps_it (test_voice.VoiceTests.test_shortcut_speaks_a_new_note_and_closing_keeps_it) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_silence_is_not_sent (test_voice.VoiceTests.test_silence_is_not_sent) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_the_question_can_wait_for_enter (test_voice.VoiceTests.test_the_question_can_wait_for_enter) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+test_translation_starts_by_itself (test_voice.VoiceTests.test_translation_starts_by_itself) ... This plugin does not support raise()
+This plugin does not support raise()
+ok
+
+----------------------------------------------------------------------
+Ran 95 tests in 35.741s
+
+OK

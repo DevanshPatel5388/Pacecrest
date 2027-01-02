@@ -49,12 +49,19 @@ class Shared(unittest.TestCase):
         self.root = Path(folder.name).resolve()
         self.names = ("sales.txt", "invoices.txt")
         self.roots = [self.root]
-        self.flow = Comparison(lambda: self.roots, self.names)
+        self.flow = Comparison(lambda: self.roots, self.names, lambda path: path.parent == self.root)
         for name in self.names:
             (self.root / name).write_text("revenue 100", encoding="utf8")
 
     def test_pair(self):
         self.assertEqual([d.name for d in self.flow.run(lambda: False)], list(self.names))
+
+    def test_denied(self):
+        asked = []
+        self.flow.consent = lambda path: asked.append(path)
+        with self.assertRaises(docs.Unreadable):
+            self.flow.run(lambda: False)
+        self.assertEqual(asked, [self.root / self.names[0]])
 
     def test_ambiguous(self):
         (self.root / "other").mkdir()
@@ -74,3 +81,36 @@ class Shared(unittest.TestCase):
         self.flow.cancel()
         with self.assertRaises(docs.Unreadable):
             self.flow.run(lambda: False)
+
+
+class Presentation(unittest.TestCase):
+    def test_priority(self):
+        from ui.keshav_ambient import activity
+        self.assertEqual(activity(False, "Listening", "", "", "", 22, True), "")
+        self.assertEqual(activity(True, "", "Approval", "Search", "", 22, True), "Approval")
+        self.assertEqual(activity(True, "Listening", "", "", "Speaking", 22, True), "Listening")
+        self.assertEqual(activity(True, "", "", "", "", None, False), "")
+
+    def test_idle_and_levels(self):
+        from PySide6.QtWidgets import QApplication, QWidget
+        from ui.keshav_ambient import Indicator
+        app = QApplication.instance() or QApplication([])
+        parent = QWidget()
+        indicator = Indicator(parent)
+        prefs = dict(appearance="Ambient", wave=True)
+        indicator.sync("Listening", prefs)
+        indicator.level(.75)
+        self.assertEqual(indicator.samples[-1], .75)
+        indicator.clear()
+        indicator.level(1)
+        self.assertFalse(any(indicator.samples))
+        self.assertFalse(indicator.timer.isActive())
+        parent.close()
+
+    def test_no_implicit_screen_review(self):
+        for prompt in ('Draft a reminder to check my screen', 'If you read my screen will it be saved?',
+                       'Translate "check my screen" to German'):
+            self.assertEqual(route(prompt).kind, "answer")
+
+    def test_ordinal_does_not_turn_into_search(self):
+        self.assertEqual(route("open the fifth file", results=1).kind, "clarify")

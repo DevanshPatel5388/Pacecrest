@@ -499,6 +499,31 @@ class Flows(Window):
         self.k.emergency()
         self.assertIsNone(self.k.watch)
 
+    def test_shared_comparison_requires_each_path_and_separate_send(self):
+        if not self.k.adapter.engine:
+            self.skipTest("requires shared search host")
+        names = ["before.txt", "after.txt"]
+        for i, name in enumerate(names):
+            (self.root / name).write_text(f"Amount {100+i}", encoding="utf8")
+        with patch.object(self.k.adapter.engine.locations, "roots", [str(self.root)]), \
+                patch.object(self.k, "ask_yes", return_value=True) as approve, self.model("ok") as model:
+            self.ask.box.setText('Compare "before.txt" and "after.txt"')
+            self.ask.send()
+            for _ in range(500):
+                QTest.qWait(10)
+                if not self.k.job:
+                    break
+            self.assertFalse(self.k.job)
+            self.assertEqual(approve.call_count, 2)
+            for call, name in zip(approve.call_args_list, names):
+                self.assertIn(str(self.root.resolve() / name), call.args[0])
+            model.assert_not_called()
+            self.assertEqual(len(self.k.context.of(self.k.chat(), "document")), 2)
+            self.ask.send()
+            self.wait()
+            self.assertEqual(approve.call_count, 3)
+            model.assert_called_once()
+
     def test_busy_stop_invalidates_job_and_preserves_non_commands(self):
         self.k.job = "Reading"
         before = self.k.serial

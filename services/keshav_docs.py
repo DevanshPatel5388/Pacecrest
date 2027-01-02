@@ -400,6 +400,7 @@ CITE = ("Cite where facts come from with the marks in square brackets exactly as
 def unsupported_references(answer, sent):
     """@return references in an answer that look like ours but were never sent."""
     shape = r"(?:p\.\s?\d+|slide \d+|lines \d+-\d+|rows \d+-\d+|\u00a7 [^\]\n]{1,60}|[^\[\]\n!]{1,40}![A-Z]+\d+:[A-Z]+\d+)"
+    shape = r"(?:D\d+ · )?" + shape
     found = []
     for ref in re.findall(r"\[(" + shape + r")\]", answer):
         if ref.replace("p. ", "p.") not in sent and ref not in found:

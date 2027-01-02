@@ -33,8 +33,10 @@ from services.names import friendly
 from ui.elements import Button
 from ui.keshav_screen import Review, Watch, cut, grab, jpeg, safe, sources, title_of
 from ui.keshav_tray import Tray
+from ui.keshav_ambient import Indicator, activity, customize
 
-DEFAULTS = dict(temporary=False, enabled=False, name="Keshav", mode=2, brief=False, local=False,
+DEFAULTS = dict(appearance="Minimal", accent="Violet", glow=95, motion=100, wave=True, reduce=False,
+                all_displays=False, temporary=False, enabled=False, name="Keshav", mode=2, brief=False, local=False,
                 voice="", speed=0, volume=85, mic="", root="", threshold=60, follow=0,
                 suggest=True, memory=False, wake_closed=False, chime=False)
 MODES = ["Text only", "Voice · hide transcript", "Voice and text"]
@@ -87,6 +89,7 @@ class Turn:
 
 class Keshav(QObject):
     result = Signal(int, object)
+    read_requested = Signal(object, object, object, object)
 
     def __init__(self, panel):
         super().__init__(panel)
@@ -126,6 +129,9 @@ class Keshav(QObject):
         self.wake_paused = False
         self.wake_failures = 0
 
+        self.indicator = Indicator(self.ask)
+        self.ask.ask_header.insertWidget(self.ask.ask_header.count()-2, self.indicator)
+        self.voice.level.connect(self.indicator.level)
         self.button = Button()
         self.button.setFixedHeight(28)
         self.button.setAccessibleName("Keshav assistant menu")
@@ -157,6 +163,7 @@ class Keshav(QObject):
         panel.assistant.part.connect(self.speaker.feed)
         panel.assistant.ended.connect(self.ended)
         self.result.connect(self.finish)
+        self.read_requested.connect(self.review_read)
         self.timer = QTimer(self, singleShot=True)
         self.timer.timeout.connect(self.follow)
         self.keeper = QTimer(self)          # Opted in: keeps listening for the name while closed.
@@ -213,8 +220,9 @@ class Keshav(QObject):
     def display(self):
         v = self.voice
         mic = ("Listening" if v.listening else "Transcribing" if v.writing else "") if v.asked_by == "Ask" else ""
-        state = (mic or self.job or self.waiting or self.audio or ("Thinking" if self.turn else "")
-                 or ("Watching" if self.watch else ""))
+        state = activity(self.prefs["enabled"], mic, self.waiting, self.job, self.audio, self.turn, self.watch)
+        self.indicator.sync(state, self.prefs)
+        self.button.setAccessibleDescription(state or "Idle")
         self.button.setText(state or self.prefs["name"])
         self.button.setCheckable(True)
         self.button.setChecked(bool(state))
@@ -246,6 +254,7 @@ class Keshav(QObject):
     def menu(self):
         menu = QMenu(self.button)
         menu.addAction("Assistant settings…", self.configure)
+        menu.addAction("Appearance…", lambda: customize(self))
         if self.prefs["enabled"]:
             menu.addAction("Talk now", self.listen)
             from ui.keshav_exchange import exchange, SITES
@@ -501,6 +510,9 @@ class Keshav(QObject):
                 if not parts:
                     self.notice(f"No room left for {item.value.name}. Shorten the question.")
                     continue
+                if len(documents) > 1:
+                    # Keep equal page and line references distinct across files.
+                    parts = [docs.Part(f"D{item.ref} · {part.ref}", part.text, part.number) for part in parts]
                 body, sent = docs.render(item.value, parts, how)
                 blocks.append(wrap(item.value.name, body))
                 docs.index_figures(turn.evidence, parts)
@@ -707,6 +719,8 @@ class Keshav(QObject):
 
     def forget(self):
         """Drop all that would go along with a question."""
+        if self.comparison:
+            self.stop()
         self.context.clear()
         self.consent.clear()
         self.watch = None
@@ -778,24 +792,43 @@ class Keshav(QObject):
         self.ask.box.clear()
         return True
 
+    def review_read(self, flow, chat, path, response):
+        event, decision = response
+        try:
+            def live():
+                return (self.comparison is flow and self.chat() == chat and self.prefs["enabled"]
+                        and not windows.locked() and not event.is_set())
+            if live() and self.ask_yes(f"Read this local file for comparison?\n{path}") and live():
+                decision.append(True)
+        finally:
+            event.set()
+
     def compare_files(self, names):
         from services.keshav_compare import Comparison
         engine = self.adapter.engine
         if engine is None or not hasattr(engine, "locations"):
             self.notice("Voice Commands v1 required · attach the two documents manually")
             return
-        chat, serial = self.chat(), self.serial
+        chat = self.chat()
         if self.context.live(chat):
             self.notice("Clear shared context first to isolate this comparison")
             return
-        if windows.locked() or not self.ask_yes(
-                f"Search approved folders and read {names[0]} and {names[1]} locally? "
-                "Only unique exact matches will be attached for review."):
+        if windows.locked():
             return
-        if chat != self.chat() or serial != self.serial or windows.locked():
-            return
+
+        def consent(path):
+            # Marshal the exact verified target to Qt. Never wait indefinitely on a closing window.
+            event, decision = threading.Event(), []
+            self.read_requested.emit(flow, chat, path, (event, decision))
+            end = time.monotonic() + 85
+            while not event.wait(.1):
+                if self.comparison is not flow or windows.locked() or time.monotonic() >= end:
+                    event.set()
+                    return False
+            return bool(decision) and self.comparison is flow and not windows.locked()
+
         try:
-            flow = Comparison(lambda: tuple(engine.locations.roots), names)
+            flow = Comparison(lambda: tuple(engine.locations.roots), names, consent)
         except (ImportError, AttributeError):
             self.notice("Voice Commands v1 unavailable")
             return

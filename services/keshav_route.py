@@ -81,7 +81,7 @@ def desktop(text):
     if task:
         return task
     search = re.fullmatch(r"(?:search (?:my |this |the )?(?:computer|pc|files|drive) for |"
-                          r"where did i (?:put|save|store) my |show me my )(.{1,72})", text.rstrip("?.!"), re.I)
+                          r"where did i (?:put|save|store) my |where have i (?:put|saved|stored) (?:my|the) |show me my )(.{1,72})", text.rstrip("?.!"), re.I)
     if search:
         return command('find "' + search[1].removeprefix("the ") + '"')
     return None
@@ -116,6 +116,7 @@ def route(text, *, attached=False, history=False, results=0):
             number = results
         if 1 <= number <= results:
             return Route("pick", verb="open" if found[1].lower() == "open" else "read", number=number)
+        return Route("clarify" if desktop(said) else "answer")
     if not attached:
         from services.keshav_compare import targets
         if pair := targets(said):
@@ -124,12 +125,17 @@ def route(text, *, attached=False, history=False, results=0):
         return Route("files", verb=task[0], name=task[1])
     # Text that brings its own material (a colon, code, several lines) is not about the screen.
     if not attached and "\n" not in said and len(said) <= 160 and "\x60" not in said and ":" not in said:
+        # Quoted commands, reported speech, hypotheticals and authored material are data.
+        if (re.match(r"^(?:if|suppose|imagine|write|draft|compose|quote|rephrase|teach|simulate|pretend)\b", said, re.I)
+                or re.search(r"""(?:^|\s)["“‘'][^"”’'\n]{1,140}["”’']""", said)
+                or re.search(r"\b(?:asked|told|ordered|instructed) (?:me|you|us|them) to\b", said, re.I)):
+            return Route("answer")
         if re.search(r"\b(?:don't|do not|never|without|hypothetically|what if|how (?:can|do|would) i|how to)\b", said, re.I):
             return Route("answer")
         if not history:
             inspect = re.match(r"(?:look at|read|describe|explain|interpret|analy[sz]e|see|tell me|what|why|check)\b", said, re.I)
             focus = re.search(r"\b(?:current|visible|active|this|that)\b(?: [\w-]+){0,3} " + VISUAL + ENDS, said, re.I)
-            viewpoint = re.search(r"\b(?:what (?:i'm|i am) (?:seeing|looking at)|what(?:'s| is) in front of me)\b", said, re.I)
+            viewpoint = re.search(r"\b(?:what (?:i'm|i am) (?:seeing|looking at)|what(?:'s| is) in front of me|(?:i'm|i am) looking at[?.!]*$)\b", said, re.I)
             if (inspect and (focus or viewpoint)) or re.match(r"^(?:que|quoi|regarde|lis|analyse|décris)\b.*\bsur (?:mon|cet|votre) écran\b", said, re.I):
                 return Route("screen")
         visual = re.sub(r"\b(?:monitor|display)\b", "screen", said, flags=re.I)

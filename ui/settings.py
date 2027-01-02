@@ -240,6 +240,7 @@ class SettingsPage(QWidget):
         self.over = self.switch(column, "Show messages over windows", True,
                                 "The notch comes out for two seconds. Your clicks still reach the window.")
         self.todo = self.switch(column, "Show the to-do list on the desktop", True)
+        self.recent = self.switch(column, "Show workspaces to resume on Home", True)
 
     def build_hud(self, column):
         """What the closed notch says about Windows: volume, brightness, power and the like."""

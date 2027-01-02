@@ -37,7 +37,9 @@ class Projects(QWidget):
         self.save_as = button("Save\u2026", self.save, "Only you can open the file, on this PC")
         self.send_out = button("Export\u2026", self.export, "A folder that anyone can read, with your notes and pictures")
         layout.addLayout(row(self.combo, button("New project", self.new), button("Open\u2026", self.open_saved),
-                             None, self.save_as, self.send_out))
+                             None, self.save_as, self.send_out,
+                             button("Workspaces", lambda: panel.open_page("Workspaces"),
+                                    "Open apps, files and sites together again")))
         self.list = Rows()
         self.list.setObjectName("recipes")
         self.list.setAccessibleName("In this project")

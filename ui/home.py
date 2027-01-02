@@ -3,11 +3,11 @@ from datetime import date, datetime, timedelta
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen, QTransform
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from services.agenda import on_day
 from services.todo import spell
-from ui.elements import BLUE, GREEN, QUIET, WHITE, Element, IconButton, font
+from ui.elements import BLUE, GREEN, QUIET, WHITE, Button, Element, IconButton, font
 from ui.icons import icon
 from ui.material import tile
 from ui.physics import SHAPE, SLIDE, Value
@@ -286,12 +286,15 @@ class HomePage(QWidget):
     add_task, open_today = Signal(), Signal()
     open_note = Signal(str)     # its id, or empty for a new one
     resized = Signal()
+    resume = Signal(str)        # the id of a workspace
+    STRIP = 40                  # height of "Resume your work"
     LOW, HIGH = 304, 372        # height of the notch with the sites beside the cards, and below them
     BESIDE = 2                  # so many sites still fit beside the cards
 
     def __init__(self, agenda, camera):
         super().__init__()
         self.agenda, self.camera = agenda, camera
+        self.recent = None
         self.player = HomePlayer()
         self.dates = DateStrip()
         self.next_up = EventRow()
@@ -358,7 +361,51 @@ class HomePage(QWidget):
         self.arrange()
 
     def tall(self):
-        return self.LOW if len(self.sites.launch.sites) <= self.BESIDE else self.HIGH
+        base = self.LOW if len(self.sites.launch.sites) <= self.BESIDE else self.HIGH
+        return base + (self.STRIP if self.recent and self.recent.isVisibleTo(self) else 0)
+
+    def add_workspaces(self, store):
+        """A short row of pinned and recent workspaces. It is not there while there are none."""
+        self.store, self.wanted = store, True
+        self.recent = QWidget()
+        self.recent.setFixedHeight(32)
+        line = QHBoxLayout(self.recent)
+        line.setContentsMargins(6, 0, 6, 0)
+        line.setSpacing(8)
+        words = QLabel("Resume your work")
+        words.setObjectName("hint")
+        line.addWidget(words)
+        self.chips = []
+        for _ in range(3):
+            chip = Button("")
+            chip.clicked.connect(lambda checked=False, c=chip: self.resume.emit(c.key))
+            chip.hide()
+            self.chips.append(chip)
+            line.addWidget(chip)
+        line.addStretch()
+        self.layout().insertWidget(2, self.recent)
+        store.changed.connect(self.show_workspaces)
+        self.show_workspaces()
+
+    def show_recent(self, wanted):
+        self.wanted = wanted
+        self.show_workspaces()
+
+    def show_workspaces(self):
+        found = self.store.ordered()[:3] if self.wanted else []
+        for at, chip in enumerate(self.chips):
+            space = found[at] if at < len(found) else None
+            if space:
+                count = "protected" if space.protected else f"{space.count()} item" + ("" if space.count() == 1 else "s")
+                name = space.name if len(space.name) <= 22 else space.name[:21] + "\u2026"
+                chip.key = space.id
+                chip.setText(f"{name}  \u00b7  {count}")
+                chip.setToolTip(f"Resume {space.name}")
+                chip.setAccessibleName(f"Resume {space.name}")
+                chip.updateGeometry()
+            chip.setVisible(bool(space))
+        self.recent.setVisible(bool(found))
+        self.resized.emit()
 
     def arrange(self):
         """A few sites stand beside the cards. More of them get a row of their own."""

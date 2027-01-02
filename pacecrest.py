@@ -1662,7 +1662,10 @@ def self_check(report):
             (home / "notes.dat").write_bytes(same_user(b"[]"))
             backup.save(Path(folder) / "all.pacecrest", "a password", home, same_user, None)
             kept = backup.read(Path(folder) / "all.pacecrest", "a password")["files"] == {"notes.dat": "W10="}
-        said = "ok" if drawn and kept and segno.make("a").matrix and phone_page.is_file() and SCRIPT.is_file() else "a part is missing"
+        from PySide6.QtTextToSpeech import QTextToSpeech         # Keshav reads answers with it.
+        speaks = sys.platform != "win32" or bool(QTextToSpeech.availableEngines())
+        said = "ok" if (drawn and kept and speaks and segno.make("a").matrix and phone_page.is_file()
+                        and SCRIPT.is_file()) else "a part is missing"
         if said == "ok" and store.packaged():
             said = f"ok packaged, startup task read: {store.ask()}"
         Path(report).write_text(said, encoding="utf-8")

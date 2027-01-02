@@ -59,6 +59,26 @@ jobs:
         timeout-minutes: 15
         shell: cmd
         run: .build\Scripts\python.exe tools\check_local.py dist\Pacecrest\_internal\llm
+      - name: Check what Keshav can do on this Windows
+        continue-on-error: true
+        timeout-minutes: 15
+        shell: cmd
+        run: |
+          .build\Scripts\python.exe tools\check_keshav.py reports\keshav-windows.md
+          .build\Scripts\python.exe tools\eval_keshav.py --show > reports\keshav-evaluation.txt
+          .build\Scripts\python.exe tools\benchmark_keshav.py reports\keshav-benchmarks.md
+      - name: Measure Keshav with real local models
+        if: github.ref_name == 'feature/keshav-voice-vision-assistant'
+        continue-on-error: true
+        timeout-minutes: 40
+        shell: cmd
+        run: .build\Scripts\python.exe tools\eval_keshav_models.py dist\Pacecrest\_internal\llm reports\keshav-models.md "Qwen3.5 0.8B" "Qwen3.5 2B"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Keshav-reports
+          path: reports
+          if-no-files-found: warn
       - name: Make the package for the Microsoft Store
         shell: pwsh
         run: |

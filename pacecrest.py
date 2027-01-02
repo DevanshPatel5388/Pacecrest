@@ -554,6 +554,7 @@ class Pacecrest(QWidget):
     # Documents
 
     def edit_pdf(self, paths):
+        self.notch.collapse()       # It stays above other windows and would cover the editor's questions.
         self.editor.open(paths)
         if self.editor.failure:
             self.status.setText(self.editor.failure)

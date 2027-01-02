@@ -281,6 +281,8 @@ class PdfEditor(GlassWindow):
     def open(self, paths):
         """Start with these files, in this order."""
         self.forget()
+        if not self.isVisible():
+            self.set_card(centred(980, 720))    # Questions open over this place, not at the top under the notch.
         for path in paths:
             self.add(path)
         if not self.plan.sheets:
@@ -295,8 +297,6 @@ class PdfEditor(GlassWindow):
         self.chose = False
         self.clear_choice()
         self.refresh([0])
-        if not self.isVisible():
-            self.set_card(centred(980, 720))
         self.appear()
 
     def add(self, path):
@@ -308,7 +308,7 @@ class PdfEditor(GlassWindow):
                 break
             except Locked as error:
                 password, ok = QInputDialog.getText(self, "Password", f"{Path(path).name}: {error}. Type it to open the file.",
-                                                    QLineEdit.Password)
+                                                    QLineEdit.Password, "", Qt.Dialog | Qt.WindowStaysOnTopHint)
                 if not ok:
                     return False
             except (Trouble, OSError) as error:
@@ -451,6 +451,7 @@ class PdfEditor(GlassWindow):
         box = QMessageBox(QMessageBox.Warning, "Remove password protection", REMOVING, parent=self)
         yes = box.addButton("Save without password", QMessageBox.DestructiveRole)
         box.setDefaultButton(box.addButton(QMessageBox.Cancel))
+        box.setWindowFlag(Qt.WindowStaysOnTopHint)
         box.exec()
         return box.clickedButton() is yes
 
@@ -510,6 +511,19 @@ class PdfEditor(GlassWindow):
         self.words.clear()
         self.refresh([row])
 
+    def ask_where(self, suggestion):
+        """Ask for the name and folder of the new file. No file is ever replaced.
+
+        @return a path that does not exist yet, or None when the person cancels.
+        """
+        path, _ = QFileDialog.getSaveFileName(self, "Save the new PDF", str(suggestion), "PDF (*.pdf)",
+                                              options=QFileDialog.DontConfirmOverwrite)
+        if not path:
+            return None
+        path = Path(path)
+        stem = path.stem if path.suffix.lower() == ".pdf" else path.name
+        return free_name(path.parent, stem, ".pdf")
+
     def save(self, rows):
         if rows is not None and not rows:
             self.tell("Select the pages to save first")
@@ -530,7 +544,10 @@ class PdfEditor(GlassWindow):
                 self.tell("Nothing was saved")
                 return
         first = self.plan.files[0][0]
-        target = free_name(first.parent, first.stem + (" (edited)" if rows is None else " (pages)"), ".pdf")
+        target = self.ask_where(free_name(first.parent, first.stem + (" (edited)" if rows is None else " (pages)"), ".pdf"))
+        if not target:
+            self.tell("Nothing was saved")
+            return
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             self.plan.save(target, rows, password, choice, confirmed)
@@ -550,5 +567,5 @@ class PdfEditor(GlassWindow):
             how = ", without a password."
         else:
             how = ""
-        self.tell(f"Saved as {target.name}, next to the original{how}")
+        self.tell(f"Saved as {target.name}, in {target.parent}{how}")
         self.saved.emit(str(target))

@@ -231,6 +231,7 @@ class ScreenTest(Files):
         editor.undo()
         editor.lock.setText("key")
         editor.again.setText("key")
+        editor.ask_where = lambda suggestion: suggestion
         editor.save(None)
         made = self.folder / "a (edited).pdf"
         self.assertIn("Hello", words(made, "key")[1])

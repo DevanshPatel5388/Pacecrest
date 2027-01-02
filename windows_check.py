@@ -479,6 +479,7 @@ def check_documents(pacecrest, check, shoot):
     editor.write(.4, .1)
     QTest.qWait(300)
     shoot("2-pdf-editor")
+    editor.ask_where = lambda suggestion: suggestion      # The save window would wait for a person.
     editor.save(None)
     edited = folder / "Notes (edited).pdf"
     check("the edited PDF holds the added text", edited.exists() and "Approved" in str(convert.pdf_text(edited)))

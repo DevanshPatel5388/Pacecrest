@@ -157,6 +157,7 @@ class ProtectionScreenTest(Protected, ScreenTest):
             self.v.edit_pdf([str(path) for path, _ in files])
         clock.settle()
         self.app.processEvents()
+        self.v.editor.ask_where = lambda suggestion: suggestion
         return self.v.editor
 
     def test_default_cancel_and_confirm(self):
@@ -193,6 +194,35 @@ class ProtectionScreenTest(Protected, ScreenTest):
             self.assertFalse(editor.confirm_removal())
         self.assertIn("anyone with access", seen[0][0])
         self.assertEqual(seen[0][1], "Cancel")
+
+    def test_the_person_chooses_where_to_save(self):
+        editor = self.edit((self.locked("a.pdf", "key"), "key"))
+        del editor.ask_where
+        dialog = "ui.pdfeditor.QFileDialog.getSaveFileName"
+        with patch(dialog, return_value=("", "")):
+            editor.save(None)
+        self.nothing_new("a.pdf")
+        other = self.folder / "other"
+        other.mkdir()
+        with patch(dialog, return_value=(str(other / "mine"), "")):
+            editor.save(None)
+        self.assert_locked(other / "mine.pdf", "key", ["one"])
+        before = (self.folder / "a.pdf").read_bytes()
+        with patch(dialog, return_value=(str(self.folder / "a.pdf"), "")):
+            editor.save(None)                           # Choosing the original does not replace it.
+        self.assertEqual((self.folder / "a.pdf").read_bytes(), before)
+        self.assert_locked(self.folder / "a (2).pdf", "key", ["one"])
+
+    def test_the_password_question_is_not_at_the_top(self):
+        places = []
+
+        def answer(editor, *rest):
+            places.append(editor.geometry())
+            return "key", True
+
+        with patch("ui.pdfeditor.QInputDialog.getText", answer):
+            self.v.edit_pdf([str(self.locked("a.pdf", "key"))])
+        self.assertGreater(places[0].width(), 600)      # Placed before the question is asked.
 
     def test_different_passwords_need_a_choice(self):
         editor = self.edit((self.locked("a.pdf", "one"), "one"), (self.locked("b.pdf", "two"), "two"))

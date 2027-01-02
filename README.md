@@ -247,7 +247,7 @@ Drag documents to the notch and drop them on a tile, or click a tile to choose f
 
 <img src="docs/pdf-editor.png" alt="The PDF editor with small pages on the left and a page with added text on the right" width="860">
 
-**Edit PDF** opens a window where you drag pages into order, rotate or delete them, add another PDF, put text on a page, save only some pages, or lock the new file with a password (AES-256). A PDF that was protected stays protected: you can keep its password (the default), set a new one, or remove it after confirming. Form fields and digital signatures may not work in the new file.
+**Edit PDF** opens a window where you drag pages into order, rotate or delete them, add another PDF, put text on a page, save only some pages, or lock the new file with a password (AES-256). A PDF that was protected stays protected: you can keep its password (the default), set a new one, or remove it after confirming. You choose the name and folder, and no file is replaced. Form fields and digital signatures may not work in the new file.
 
 ### Your phone
 

@@ -233,7 +233,7 @@ class Commands(QObject):
         if command.action not in ("open", "find", "switch"):
             return intents.Result("permission_required", "Speak this action directly or use the command view.")
         # Adapter can propose a search, never a clipboard or file operation.
-        if command.steps:
+        if command.steps or command.criteria.content:
             return intents.Result("permission_required", "Use the command view to approve this workflow.")
         return self._submit_intent(replace(command, source="adapter", confidence="suggested"), "")
 

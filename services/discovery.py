@@ -98,7 +98,7 @@ def trusted_program(raw):
             if stat.S_ISLNK(info.st_mode) or flags & commands.REPARSE:
                 return None
         info = path.lstat()
-        if not stat.S_ISREG(info.st_mode) or path.resolve(strict=True) != path:
+        if commands.skipped(path.name, info) or not stat.S_ISREG(info.st_mode) or path.resolve(strict=True) != path:
             return None
         return Program(path.stem, path, commands.fingerprint(info))
     except (OSError, ValueError, TypeError, RuntimeError):

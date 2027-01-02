@@ -431,6 +431,7 @@ class Pacecrest(QWidget):
         from ui.keshav import Keshav
         self.keshav = Keshav(self)
         self.key.acts["keshav"] = self.keshav.listen
+        self.key.acts["keshav_stop"] = self.keshav.emergency
         self.build_hud()
 
     # System HUD

@@ -12,19 +12,6 @@ GUIDANCE = (
 )
 
 
-def visual(link, model):
-    """Conservative allowlist of image input families for chat completions."""
-    if link.base or model.lower().endswith((":cloud", "-cloud")):
-        return False
-    patterns = {
-        "gemini": r"gemini-(?:2\.0|2\.5|3(?:\.\d+)?)-(?:flash|pro)(?:-lite)?(?:-preview)?",
-        "openai": r"gpt-(?:4o|4\.1|5)(?:-mini|-nano)?(?:-\d{4}-\d\d-\d\d)?",
-        "lmstudio": r"(?:[\w.-]+/)?(?:qwen[23](?:\.5)?-vl|llava|gemma-3-\d+b)(?:[-:._][\w.:-]+)?",
-        "ollama": r"(?:llava|qwen2\.5vl|qwen3-vl|gemma3:(?:4|12|27)b)(?::[\w.-]+)?",
-    }
-    return bool(link.kind in patterns and re.fullmatch(patterns[link.kind], model.lower()))
-
-
 def with_capture(messages, capture):
     """Only modify the transient request, never Chats or the next turn."""
     image, words = capture
@@ -101,8 +88,10 @@ class Sentences:
                 label = self.pending[3:].split("\n", 1)[0].strip()
                 if "\n" not in self.pending and not end:
                     return                          # Wait for the label of the block.
-                self.code, self.cut = True, True
+                self.code = True
                 self.pending = self.pending[3:]
+                if label != "pacecrest":
+                    self.cut = True
                 if label != "pacecrest" and not self.announced:
                     self.announced = True
                     yield from self.say(CODE_SAID)
@@ -117,6 +106,21 @@ class Sentences:
         yield line
 
 
+SCRIPTS = (("gu", "\u0a80-\u0aff"), ("pa", "\u0a00-\u0a7f"), ("hi", "\u0900-\u097f"), ("bn", "\u0980-\u09ff"),
+           ("ta", "\u0b80-\u0bff"), ("ar", "\u0600-\u06ff"), ("he", "\u0590-\u05ff"), ("ru", "\u0400-\u04ff"),
+           ("el", "\u0370-\u03ff"), ("ko", "\uac00-\ud7af"), ("ja", "\u3040-\u30ff"), ("zh", "\u4e00-\u9fff"))
+
+
+def script_of(text):
+    """@return the language a writing system stands for, or "" for Latin text. Windows can only
+    read such text with a voice of that language."""
+    letters = max(1, sum(ch.isalpha() for ch in text))
+    for language, span in SCRIPTS:
+        if len(re.findall("[" + span + "]", text)) > letters * .4:
+            return language
+    return ""
+
+
 class Speaker(QObject):
     state = Signal(str)
 
@@ -125,6 +129,10 @@ class Speaker(QObject):
         self.engine = self.default_voice = None
         self.turn = None
         self.queue = []
+        self.language = ""
+        self.home = None            # (locale, voice) to go back to after another writing system
+        self.paused = False
+        self.follow_script = True
 
     def ready(self):
         if self.engine is None:
@@ -145,6 +153,7 @@ class Speaker(QObject):
             self.state.emit("Voice unavailable")
             return
         self.turn = turn
+        self.follow_script = not prefs["voice"]
         self.sentences = Sentences(prefs["brief"])
         self.engine.setRate(prefs["speed"] / 100)
         self.engine.setVolume(prefs["volume"] / 100)
@@ -174,15 +183,49 @@ class Speaker(QObject):
             self.state.emit("Voice unavailable")
 
     def pump(self):
-        if self.engine.state().name == "Ready":
+        if self.engine.state().name == "Ready" and not self.paused:
             if self.queue:
-                self.engine.say(self.queue.pop(0))
+                line = self.queue.pop(0)
+                self.speak_in(script_of(line) if self.follow_script else "")
+                self.engine.say(line)
             else:
                 self.state.emit("")
+
+    def speak_in(self, language):
+        """Change the voice when the writing system changes, if Windows has one for it."""
+        if language == self.language or not hasattr(self.engine, "availableLocales"):
+            return
+        if language:
+            locale = next((one for one in self.engine.availableLocales()
+                           if one.name().split("_")[0] == language), None)
+            if locale is None:
+                return
+            self.home = self.home or (self.engine.locale(), self.engine.voice())
+            self.engine.setLocale(locale)
+        elif self.home:
+            self.engine.setLocale(self.home[0])
+            self.engine.setVoice(self.home[1])
+            self.home = None
+        self.language = language
+
+    def pause(self):
+        """@return whether reading is now paused."""
+        if not self.engine:
+            return False
+        self.paused = not self.paused
+        if self.paused:
+            self.engine.pause()
+            self.state.emit("Paused")
+        else:
+            self.engine.resume()
+            self.state.emit("Speaking")
+            self.pump()
+        return self.paused
 
     def stop(self):
         self.queue.clear()
         self.turn = None
+        self.paused = False
         if self.engine:
             self.engine.stop()
         self.state.emit("")

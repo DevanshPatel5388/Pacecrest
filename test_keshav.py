@@ -2,7 +2,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from services.assistant import Link
-from services.keshav import Sentences, with_capture, visual, command, find, allowed
+from services.keshav import Sentences, with_capture, command, find, allowed
+from services import keshav_vision
 
 
 class Core(unittest.TestCase):
@@ -43,9 +44,10 @@ class Core(unittest.TestCase):
             self.assertEqual(command(text), want, text)
 
     def test_visual(self):
-        self.assertTrue(visual(Link("gemini", "", ""), "gemini-2.5-flash"))
-        self.assertFalse(visual(Link("qwen", "", ""), "gpt-4o"))
-        self.assertFalse(visual(Link("ollama", "", ""), "llava:cloud"))
+        # Behaviour change: the answer comes from services/keshav_vision.py (see test_keshav_core.py).
+        self.assertTrue(keshav_vision.by_name(Link("gemini", "", ""), "gemini-2.5-flash"))
+        self.assertFalse(keshav_vision.by_name(Link("qwen", "", ""), "gpt-4o"))
+        self.assertFalse(keshav_vision.by_name(Link("ollama", "", ""), "llava:cloud"))
         body = [dict(content="rules"), dict(content="why?")]
         result = with_capture(body, ("abc", ""))
         self.assertIn("base64,abc", str(result))
@@ -81,7 +83,7 @@ from services.wire import Trouble
 app = QApplication.instance() or QApplication([])
 
 
-class Integration(unittest.TestCase):
+class Window(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.panel = Pacecrest()
@@ -117,6 +119,8 @@ class Integration(unittest.TestCase):
                 return
         self.fail("Ask did not complete")
 
+
+class Integration(Window):
     def test_settings(self):
         with patch.object(self.k.speaker, "ready", return_value=False):
             QTimer.singleShot(20, lambda: app.activeModalWidget().accept())
@@ -206,13 +210,23 @@ class Integration(unittest.TestCase):
         self.assertIs(self.ask.chats, self.k.saved_chats)
 
     def test_command_adapter(self):
+        # Behaviour change: the engine now gets a checked Intent, not the raw words.
+        import sys
+        import types
         from unittest.mock import Mock
-        from PySide6.QtWidgets import QMessageBox
+        intents = types.ModuleType("services.intents")
+        intents.FILE_TYPES = {}
+        intents.Criteria = lambda **kw: kw
+        intents.Intent = lambda action, target, kind, criteria: (action, target, kind)
         commands = Mock()
-        with patch.object(self.panel, "voice_commands", commands, create=True), \
-                patch.object(self.panel, "open_search"), patch.object(QMessageBox, "question", return_value=QMessageBox.Yes):
+        commands.submit_intent.return_value = types.SimpleNamespace(
+            state="multiple_matches", message="2 found", count=2, complete=True)
+        with patch.dict(sys.modules, {"services.intents": intents}), \
+                patch.object(self.panel, "voice_commands", commands, create=True), \
+                patch.object(self.panel, "open_search"):
             self.assertTrue(self.k.route("Hey Keshav, open Networking folder"))
-            commands.spoken.assert_called_once_with("open Networking folder")
+            commands.submit_intent.assert_called_once_with(("open", "networking", "file"))
+            commands.spoken.assert_not_called()
 
     def test_screen_route(self):
         with patch.object(self.k, "screen") as screen:
@@ -247,3 +261,190 @@ class Integration(unittest.TestCase):
             self.assertIsNone(wake.process)
             listen.assert_called_once()
             self.panel.notch.is_open = False
+
+
+F = chr(96) * 3
+
+
+class Flows(Window):
+    """Whole turns on the Ask page, with a fake model."""
+
+    def setUp(self):
+        super().setUp()
+        self.k.forget()
+        self.k.prefs.update(suggest=True, memory=False, root="", wake_closed=False)
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.root = Path(self.folder.name)
+        self.sent = []
+
+    def model(self, *answers):
+        queue = list(answers)
+
+        def words(link, model, messages, timeout=90):
+            self.sent.append((link.kind, messages))
+            return [queue.pop(0) if len(queue) > 1 else queue[0]]
+        return patch.object(self.bot, "words", side_effect=words)
+
+    def attach(self, name, text):
+        path = self.root / name
+        path.write_text(text, encoding="utf-8")
+        self.k.attach_path(path)
+        for _ in range(100):
+            QTest.qWait(10)
+            if not self.k.job:
+                return
+
+    def say(self, text):
+        self.ask.box.setText(text)
+        self.ask.send()
+        self.wait()
+
+    def test_document_goes_along_only_after_a_yes_and_is_not_kept(self):
+        self.attach("plan.txt", "The launch is on Friday.\nBudget is 40 units.")
+        with self.model("On Friday [lines 1-2]. Also [p.9].") as words:
+            with patch.object(self.k, "ask_yes", return_value=False):
+                self.say("When is the launch?")
+            words.assert_not_called()
+            self.assertEqual(self.ask.box.text(), "When is the launch?")
+            with patch.object(self.k, "ask_yes", return_value=True) as yes:
+                self.say("When is the launch?")
+                self.say("And the budget?")
+                yes.assert_called_once()
+        request = str(self.sent[-1][1])
+        self.assertIn("Budget is 40 units", request)
+        self.assertIn("untrusted data", request)
+        self.assertNotIn("```pacecrest", request)                 # no steps offered beside untrusted text
+        self.assertNotIn("Budget is 40 units", str(self.ask.talk))
+        self.assertIn("p.9 was not in what was sent", self.ask.talk[1]["note"])
+        self.assertEqual(self.k.tray.chip_row.count(), 2)           # one chip and the stretch
+
+    def test_another_provider_needs_its_own_yes_and_no_fallback(self):
+        self.attach("a.txt", "private words")
+        with self.model("ok"), patch.object(self.k, "ask_yes", return_value=True) as yes:
+            self.say("read it")
+            self.bot.use(self.bot.links[1].id, "gemini-2.5-flash")
+            with patch.object(self.ask, "must_ask", return_value=False):
+                self.say("read it again")
+            self.assertEqual(yes.call_count, 2)
+        with patch.object(self.bot, "words", side_effect=Trouble("limit", "limit")) as words, \
+                patch.object(self.k, "ask_yes", return_value=True), patch.object(self.ask, "must_ask", return_value=False):
+            self.say("once more")
+            self.assertEqual({call.args[0].kind for call in words.call_args_list}, {"gemini"})
+
+    def test_new_chat_and_remove_forget_the_document(self):
+        self.attach("a.txt", "only for the first chat")
+        self.ask.clear()
+        with self.model("ok"):
+            self.say("What did I attach?")
+        self.assertNotIn("first chat", str(self.sent[-1][1]))
+
+    def test_suggested_step_waits_for_a_click(self):
+        plan = 'I can search.\n' + F + 'pacecrest\n{"steps":[{"tool":"open_app","query":"paint"}]}\n' + F
+        with patch("ui.keshav.launch", return_value=True) as launch:
+            with self.model(plan):
+                self.say("I want to draw something")
+            launch.assert_not_called()
+            self.assertEqual(self.ask.answer(), "I can search.")
+            self.assertNotIn("pacecrest", str(self.ask.talk))
+            self.assertIn("Open Paint", self.k.tray.text.text())
+            self.k.tray.go.click()
+            self.k.tray.go.click()
+            launch.assert_called_once_with("paint")
+        self.assertIsNone(self.k.plan)
+
+    def test_a_stopped_answer_and_a_disabled_setting_offer_nothing(self):
+        plan = F + 'pacecrest\n{"steps":[{"tool":"open_app","query":"paint"}]}\n' + F
+        self.k.prefs["suggest"] = False
+        with self.model(plan):
+            self.say("hello")
+        self.assertIsNone(self.k.plan)
+        self.assertNotIn("Pacecrest can do", str(self.sent[-1][1]))
+
+    def test_disabled_keshav_changes_nothing(self):
+        self.k.prefs["enabled"] = False
+        self.k.apply()
+        with self.model("ok"):
+            self.say("stop")
+        system = self.sent[-1][1][0]["content"]
+        self.assertNotIn("Pacecrest can do", system)
+        self.assertEqual(self.sent[-1][1][-1]["content"], "stop")
+
+    def test_search_then_open_and_summarize_by_number(self):
+        (self.root / "alpha report.txt").write_text("alpha facts")
+        (self.root / "beta report.txt").write_text("beta facts")
+        self.k.prefs["root"] = str(self.root)
+        from PySide6.QtWidgets import QInputDialog
+        with patch.object(QInputDialog, "getItem", return_value=("", False)), self.model("Summary.") as words:
+            self.ask.box.setText("find my report")
+            self.ask.send()
+            for _ in range(100):
+                QTest.qWait(10)
+                if not self.k.job:
+                    break
+            words.assert_not_called()
+            chosen = self.k.context.of(self.k.chat(), "results")[0].value
+            with patch.object(self.k, "ask_yes", return_value=True), \
+                    patch("ui.keshav.QDesktopServices.openUrl", return_value=True) as opened:
+                self.ask.box.setText("open the second one")
+                self.ask.send()
+                self.assertEqual(Path(opened.call_args.args[0].toLocalFile()), chosen[1])
+                self.ask.box.setText("summarize the first one")
+                self.ask.send()
+                for _ in range(100):
+                    QTest.qWait(10)
+                    if not self.k.job and not self.ask.number:
+                        break
+        self.assertIn(chosen[0].stem.split()[0] + " facts", str(self.sent[-1][1]))
+        self.assertNotIn(str(self.root), str(self.sent[-1][1]))
+
+    def test_kept_snapshot_only_for_the_same_model(self):
+        self.k.keep_look("keep", ("picture-data", ""), None, "", None, ("openai", "", "gpt-4o"), "Display 1")
+        with self.model("It falls in May."):
+            self.say("why does it fall?")
+        self.assertIn("picture-data", str(self.sent[-1][1]))
+        self.assertIn("snapshot", self.ask.talk[-1]["note"])
+        self.assertNotIn("picture-data", str(self.ask.talk))
+        self.bot.use(self.bot.links[1].id, "gemini-2.5-flash")
+        with self.model("ok"):
+            self.say("and now?")
+        self.assertNotIn("picture-data", str(self.sent[-1][1]))
+
+    def test_watch_looks_only_when_asked_and_says_why_not(self):
+        from unittest.mock import Mock
+        from ui.keshav_screen import Watch
+        scope = ("openai", "", "gpt-4o")
+        watch = self.k.watch = Watch((5, "chrome.exe"), "Chart", None, scope, self.k.chat())
+        image = QImage(40, 30, QImage.Format_RGB32)
+        image.fill(0)
+        with patch.object(watch, "why_not", return_value=""), patch("ui.keshav.grab", return_value=image) as grab, \
+                patch("windows.hide_from_capture"), self.model("ok"):
+            QTest.qWait(30)
+            grab.assert_not_called()
+            self.say("and now?")
+            grab.assert_called_once()
+        self.assertIn("base64,/9j", str(self.sent[-1][1]))
+        with patch.object(watch, "why_not", return_value="that window is not in front"), \
+                patch("ui.keshav.grab", Mock()) as grab, self.model("ok"):
+            self.say("again?")
+            grab.assert_not_called()
+        self.assertIn("not in front", self.ask.talk[-1]["note"])
+        self.k.emergency()
+        self.assertIsNone(self.k.watch)
+
+    def test_remember_and_emergency_stop(self):
+        self.k.prefs["memory"] = True
+        with self.model("ok"):
+            self.say("remember that I prefer short answers")
+            self.assertFalse(self.sent)
+            self.say("what is DNS?")
+        self.assertIn("I prefer short answers", self.sent[-1][1][0]["content"])
+        self.k.memory.clear()
+        self.k.prefs["wake_closed"] = True
+        self.ask.box.setText("stop")
+        self.ask.send()
+        self.assertTrue(self.k.wake_paused)
+        with patch.object(self.k.wake, "start") as start, patch.object(self.panel, "windows", True):
+            self.k.keep_listening()
+            start.assert_not_called()
+

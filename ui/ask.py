@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QPlainTextEdit
 
 from services import context
 from services.guard import HELD
+from services.keshav_actions import visible
 from services.sensitive import classify
 from services.assistant import claude_link, has_claude
 from services.chats import Chats
@@ -686,15 +687,26 @@ class AskPage(QWidget):
         earlier = [] if capture else [dict(m) for m in self.talk]
         chat = self.chats.current["id"]
         system = SYSTEM.format(day=date.today().strftime("%A, %d %B %Y"))
+        # What Keshav adds goes along with this request only. The chat keeps the question as asked.
+        extra = None
+        if self.keshav:
+            extra = self.keshav.prepare(text, capture, link, model, system)
+            if extra is None:
+                if not shown and not self.box.text():
+                    self.box.setText(text)
+                return False
+            system += extra.system
+        asked = text + extra.material if extra else text
+        image = capture or (extra.capture if extra else None)
 
         def build(target, name):
-            body = context.build(system, earlier, text, target, name, self.shared.get((chat, target.id), False))[0]
-            if capture:
+            body = context.build(system, earlier, asked, target, name, self.shared.get((chat, target.id), False))[0]
+            if image:
                 from services.keshav import with_capture
-                return with_capture(body, capture)
+                return with_capture(body, image)
             return body
         try:
-            left = context.build(system, earlier, text, link, model, self.shared.get((chat, link.id), False))[1]
+            left = context.build(system, earlier, asked, link, model, self.shared.get((chat, link.id), False))[1]
         except Trouble as error:
             self.trouble = str(error)
             if not shown and not self.box.text():
@@ -709,10 +721,11 @@ class AskPage(QWidget):
         if left:
             answer["note"] = "Older messages were left out to fit this model."
         self.talk.append(answer)
-        pin = capture or (self.keshav and self.keshav.prefs["local"])
+        # Shared material never moves to another AI by itself.
+        pin = image or (extra and extra.material) or (self.keshav and self.keshav.prefs["local"])
         self.number = self.assistant.ask(build, pinned=chosen) if pin else self.assistant.ask(build)
         if self.keshav:
-            self.keshav.begin(self.number)
+            self.keshav.begin(self.number, extra)
         self.chats.keep()
         self.draw(True)
         return True
@@ -853,11 +866,15 @@ class AskPage(QWidget):
                 if question["shown"] == question["content"] or rest:
                     self.box.setText(typed)
         self.replaced = None
+        if self.keshav:
+            answered = self.talk[-1] if self.talk and self.talk[-1]["role"] == "assistant" else None
+            self.keshav.finished(number, answered, trouble)
         self.chats.keep()
         self.draw()
 
     def halt(self):
         if self.keshav:
+            self.keshav.abandon()
             self.keshav.silence()
         if self.number:
             number = self.number
@@ -865,7 +882,8 @@ class AskPage(QWidget):
             self.end(number, "")
 
     def answer(self):
-        return next((m["content"] for m in reversed(self.talk) if m["role"] == "assistant" and m["content"]), "")
+        return visible(next((m["content"] for m in reversed(self.talk)
+                             if m["role"] == "assistant" and m["content"]), ""))
 
     def copy_answer(self):
         self.copy.emit(self.answer().strip())
@@ -991,7 +1009,7 @@ class AskPage(QWidget):
                 if self.keshav and self.keshav.hide_answer and m["content"]:
                     parts.append("<p>Voice reply · switch modes to show transcript</p>")
                 elif m["content"]:
-                    parts.append(as_html(m["content"]))
+                    parts.append(as_html(visible(m["content"])))
                 else:
                     wait = (f"Starting {friendly('qwen', model)} on this PC\u2026"
                             if m.get("kind") == "qwen" and self.assistant.starting(model) else "Thinking\u2026")

@@ -297,6 +297,7 @@ class HistoryPanel(Panel):
 
 class AskPage(QWidget):
     """One conversation, whoever answers, and the earlier ones."""
+    keshav = None
     go = Signal(str)
     copy = Signal(str)
     resized = Signal()          # the person wants a taller or shorter page
@@ -337,6 +338,7 @@ class AskPage(QWidget):
         self.more.setToolTip("History, connections and more")
         self.more.setAccessibleName("More")
         self.more.clicked.connect(self.show_menu)
+        self.ask_header = top
         top.addWidget(self.fresh)
         top.addWidget(self.more)
         column.addLayout(top)
@@ -653,8 +655,10 @@ class AskPage(QWidget):
         return bool(chosen) and not context.here(*chosen) and context.kept_here(talk) \
             and (self.chats.current["id"], chosen[0].id) not in self.shared
 
-    def put(self, text, shown=""):
+    def put(self, text, shown="", *, capture=None):
         """Add a question and ask the chosen AI. @return whether it was sent."""
+        if self.keshav and not self.keshav.permits():
+            return False
         if not self.assistant.ready:
             if not self.assistant.claude and not has_claude():
                 self.open_panel(self.form)
@@ -673,18 +677,22 @@ class AskPage(QWidget):
             if self.isVisible():
                 self.show_picker()
             return False
-        if self.must_ask(self.talk):
+        if not capture and self.must_ask(self.talk):
             if not self.box.text() and not shown:
                 self.box.setText(text)
             self.hold((text, shown, False))
             return False
         link, model = chosen
-        earlier = [dict(m) for m in self.talk]
+        earlier = [] if capture else [dict(m) for m in self.talk]
         chat = self.chats.current["id"]
         system = SYSTEM.format(day=date.today().strftime("%A, %d %B %Y"))
 
         def build(target, name):
-            return context.build(system, earlier, text, target, name, self.shared.get((chat, target.id), False))[0]
+            body = context.build(system, earlier, text, target, name, self.shared.get((chat, target.id), False))[0]
+            if capture:
+                from services.keshav import with_capture
+                return with_capture(body, capture)
+            return body
         try:
             left = context.build(system, earlier, text, link, model, self.shared.get((chat, link.id), False))[1]
         except Trouble as error:
@@ -701,7 +709,10 @@ class AskPage(QWidget):
         if left:
             answer["note"] = "Older messages were left out to fit this model."
         self.talk.append(answer)
-        self.number = self.assistant.ask(build)
+        pin = capture or (self.keshav and self.keshav.prefs["local"])
+        self.number = self.assistant.ask(build, pinned=chosen) if pin else self.assistant.ask(build)
+        if self.keshav:
+            self.keshav.begin(self.number)
         self.chats.keep()
         self.draw(True)
         return True
@@ -709,6 +720,8 @@ class AskPage(QWidget):
     def send(self):
         text = self.box.text().strip()
         if not text or self.number:
+            return
+        if self.keshav and not self.attached and self.keshav.route(text):
             return
         content, shown = text, ""
         if self.attached:
@@ -773,6 +786,11 @@ class AskPage(QWidget):
         if self.number or len(self.talk) < 2 or self.talk[-1]["role"] != "assistant":
             return
         question = self.talk[-2]
+        if question["shown"].endswith("· one turn only"):
+            self.box.setText(question["content"])
+            self.trouble = "Review a fresh snapshot from the assistant menu."
+            self.draw()
+            return
         if self.must_ask(self.talk[:-2]):
             self.hold((question["content"], question["shown"], True))
             return
@@ -792,6 +810,10 @@ class AskPage(QWidget):
 
     def open_claude(self, text):
         """@return whether the Claude app took the question."""
+        if self.keshav and self.keshav.prefs["local"]:
+            self.trouble = "Turn off local-only Ask before handing text to another app."
+            self.draw()
+            return False
         address, fits = claude_link(text)
         good = has_claude() and QDesktopServices.openUrl(QUrl.fromEncoded(address.encode("ascii")))
         self.trouble = "" if good else "The Claude app did not open. Install it, or connect an AI."
@@ -835,6 +857,8 @@ class AskPage(QWidget):
         self.draw()
 
     def halt(self):
+        if self.keshav:
+            self.keshav.silence()
         if self.number:
             number = self.number
             self.assistant.stop(number)
@@ -964,7 +988,9 @@ class AskPage(QWidget):
             else:
                 running = bool(self.number) and at == len(self.talk) - 1
                 model = m.get("model", "")
-                if m["content"]:
+                if self.keshav and self.keshav.hide_answer and m["content"]:
+                    parts.append("<p>Voice reply · switch modes to show transcript</p>")
+                elif m["content"]:
                     parts.append(as_html(m["content"]))
                 else:
                     wait = (f"Starting {friendly('qwen', model)} on this PC\u2026"

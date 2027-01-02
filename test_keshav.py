@@ -40,3 +40,127 @@ class Core(unittest.TestCase):
             self.assertEqual(find(root, "lab", lambda: False), [root/"Lab.pdf"])
             self.assertFalse(allowed(root.parent, root))
             self.assertEqual(find(root, "lab", lambda: True), [])
+
+
+import os
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+from unittest.mock import patch
+from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QTimer
+from PySide6.QtTest import QTest
+from PySide6.QtGui import QImage
+from ui.keshav_screen import Review, jpeg
+from pacecrest import Pacecrest
+from services.wire import Trouble
+
+app = QApplication.instance() or QApplication([])
+
+
+class Integration(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.panel = Pacecrest()
+        cls.k = cls.panel.keshav
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.panel.shut_down()
+        cls.panel.notch.close()
+
+    def setUp(self):
+        self.k.stop()
+        self.k.prefs.update(enabled=True, mode=0, local=False)
+        self.k.apply()
+        self.ask = self.panel.ask
+        self.ask.clear()
+        self.ask.box.clear()
+        self.bot = self.panel.assistant
+        self.bot.links = [Link("openai", "", "gpt-4o"), Link("gemini", "", "gemini-2.5-flash")]
+        self.bot.picked = None
+        self.bot.pass_on = True
+
+    def wait(self):
+        for _ in range(100):
+            QTest.qWait(10)
+            if not self.ask.number:
+                return
+        self.fail("Ask did not complete")
+
+    def test_settings(self):
+        with patch.object(self.k.speaker, "ready", return_value=False):
+            QTimer.singleShot(20, lambda: app.activeModalWidget().accept())
+            self.k.configure()
+        self.assertEqual(self.k.prefs["name"], "Keshav")
+
+    def test_pin_failure(self):
+        with patch.object(self.bot, "words", side_effect=Trouble("bad model", "model")) as words:
+            self.ask.put("Why?", capture=("fake-image", ""))
+            self.wait()
+            self.assertEqual(words.call_count, 1)
+            self.assertEqual(words.call_args.args[0].kind, "openai")
+
+    def test_snapshot_is_ephemeral(self):
+        with patch.object(self.bot, "words", return_value=["A decline."]) as words:
+            self.ask.put("earlier secret")
+            self.wait()
+            self.ask.put("Why?", capture=("fake-image", ""))
+            self.wait()
+            sent = str(words.call_args.args[2])
+            self.assertNotIn("earlier secret", sent)
+            self.assertIn("fake-image", sent)
+            self.assertNotIn("fake-image", str(self.ask.talk))
+            self.ask.put("Simpler please")
+            self.wait()
+            self.assertNotIn("fake-image", str(words.call_args.args[2]))
+            self.assertIn("A decline.", str(words.call_args.args[2]))
+
+    def test_local(self):
+        self.k.prefs["local"] = True
+        self.k.apply()
+        with patch.object(self.bot, "ask") as ask:
+            self.assertFalse(self.ask.put("private"))
+            ask.assert_not_called()
+        self.assertTrue(self.k.voice.local_only)
+
+    def test_preview(self):
+        image = QImage(320, 200, QImage.Format_RGB32)
+        image.fill(0)
+        dialog = Review(self.panel, image, self.bot.links[0], "gpt-4o", False)
+        self.assertTrue(dialog.send.isEnabled())
+        self.assertTrue(jpeg(dialog.crop.selection()).startswith("/9j"))
+        dialog.reject()
+        self.assertFalse(hasattr(dialog, "result_data"))
+        dialog.deleteLater()
+
+    def test_voice_and_chat(self):
+        self.k.prefs.update(mode=2)
+        speaker = self.k.speaker
+        class Output:
+            def state(self):
+                from types import SimpleNamespace
+                return SimpleNamespace(name="Ready")
+
+            def availableVoices(self):
+                return []
+
+            def stop(self):
+                pass
+
+            def say(self, text):
+                said.append(text)
+
+            def setVolume(self, value):
+                pass
+
+            def setRate(self, value):
+                pass
+        said = []
+        with patch.object(speaker, "engine", Output()), patch.object(self.bot, "words", return_value=["First. ", "Last."]):
+            self.ask.hear_words("What?", True)
+            self.wait()
+            self.assertEqual(said, ["First.", "Last."])
+            self.assertEqual(self.ask.answer(), "First. Last.")
+            self.assertEqual(len(self.ask.talk), 2)
+            self.k.stop()
+            speaker.feed(999, "Unexpected.", True)
+            self.assertEqual(len(said), 2)

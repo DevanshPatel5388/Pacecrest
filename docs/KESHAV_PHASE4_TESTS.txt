@@ -1,0 +1,46 @@
+Linux Python 3.12, PySide6 6.12, QT_QPA_PLATFORM=offscreen
+python -m unittest test_assistant test_chatgpt test_chats test_keshav test_keshav_core
+..............This plugin does not support raise()
+This plugin does not support raise()
+........................This plugin does not support raise()
+.............s........This plugin does not support raise()
+......qt.multimedia.ffmpeg: Using Qt multimedia with FFmpeg version 9.0.2 LGPL version 2.1 or later
+[W][11:56:45.184543] pw.conf      | [          conf.c: 1182 try_load_conf()] can't load config client.conf: No such file or directory
+[E][11:56:45.184577] pw.conf      | [          conf.c: 1215 pw_conf_load_conf_for_context()] can't load config client.conf: No such file or directory
+socket(): Operation not permitted
+socket(): Operation not permitted
+PulseAudioService: pa_context_connect() failed
+This plugin does not support propagateSizeHints()
+......invalid pdf header: b'not a'
+EOF marker not found
+..............................
+----------------------------------------------------------------------
+Ran 102 tests in 17.740s
+
+OK (skipped=1)
+python tools/eval_phase3.py
+answer 80 / 80 perfect templates 8 / 8
+files 90 / 90 perfect templates 9 / 9
+screen 80 / 80 perfect templates 8 / 8
+python tools/eval_keshav_transfer.py
+answer 100 / 100 ordinary questions diverted 0
+files 45 / 75 ordinary questions diverted 0
+screen 55 / 75 ordinary questions diverted 0
+python tools/eval_keshav.py
+routing, development: 56/56 (100%); questions kept from the AI by mistake: 0/26
+    answer    26/26
+    screen    8/8
+    files     8/8
+    stop      4/4
+    reset     3/3
+    remember  2/2
+    pick      5/5
+routing, held-out: 75/79 (95%); questions kept from the AI by mistake: 0/36
+    answer    36/36
+    screen    13/15
+    files     12/13
+    stop      5/5
+    reset     2/2
+    remember  2/3
+    pick      5/5
+retrieval, held-out: 12/14 (86%) with 2500 characters of room

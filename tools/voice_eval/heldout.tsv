@@ -1,0 +1,100 @@
+# text	action	target	kind	extension	scope	date_label	content	reference
+Locate my tender folder	find	tender	folder					
+Find the directory called 河川	find	河川	folder					
+Search for the urban heat spreadsheet	find	urban heat	file	.xlsx				
+Look for PDF files about gasket failure	find		file	.pdf			gasket failure	
+Find spreadsheets with text oxygen purity	find		file	.xlsx			oxygen purity	
+Retrieve the wind load file in Documents	find	wind load	file		documents			
+Where are my pictures from this month?	find		file	.png		Modified this month		
+Find a presentation edited last week	find		file	.pptx		Modified last week		
+Show me files created yesterday	find		file			Created yesterday		
+Find the newest contract PDF	find	contract	file	.pdf				
+Show me the biggest videos	find		file	.mp4				
+List the launch checklist document	find	launch checklist	file	.docx				
+Find the report I downloaded sometime last week	find	report			downloads	Downloads · modified last week		
+Find files related to network configuration that I modified recently	find	network configuration	file					
+Find text files containing build failed	find		file	.txt			build failed	
+Find source files mentioning retry budget	find		file	.py			retry budget	
+Bring up the auditorium plans directory	open	auditorium plans	folder					
+Open the budget.xlsx	open	budget.xlsx	file	.xlsx				
+Please start Inkscape	open	inkscape	app					
+Switch to CircuitLab	switch	circuitlab	app					
+Launch the Épure application	open	épure	app					
+Show the first matching result	reference							1
+Open result number 8	reference							8
+Bring up the last search result	reference							-1
+Choose the third file	reference							3
+Open it	reference							0
+Take me to its parent folder	reference							0
+Copy its path	reference							0
+Show details	reference							0
+The one from last month	refine					Modified last month		
+Actually, I meant the PDF, not the Word file	refine			.pdf				
+No, the presentation	refine			.pptx				
+Find the newest version of my drawing	find	drawing						
+Show the files saved today	find		file			Modified today		
+Find the slides I revised this morning	find		file	.pptx		Modified this morning		
+Look for the spreadsheet I was working on yesterday	find		file	.xlsx		Modified yesterday		
+Find the schedule document modified in September	find	schedule	file	.docx		Modified in september		
+Find the 3 largest photos	find		file	.png				
+Find the older version of this document	refine							
+Show the newest files from Downloads	find		file		downloads			
+Locate the folder where I keep receipts	find	receipts	folder					
+Find report.pdf in my documents	find	report.pdf	file	.pdf	documents			
+Find a file with text AXJ 781	find		file				axj 781	
+Find photos in Pictures	find		file	.jpg	pictures			
+Open the second matching result instead	reference							2
+Cancel search	cancel							
+Forget that	clear							
+Show more	next_page							
+Previous results	previous_page							
+Find my notes	find		note						
+Pause	pause							
+Resume the design workspace	open	design	workspace					
+Open Bluetooth settings	open	bluetooth setting	setting					
+Show me the weather tomorrow	~							
+How do I open my downloads folder?	~							
+Explain how to launch the IDE	~							
+Open example.pdf if I say yes later	~							
+“Launch calculator”	~							
+If I wanted to locate a file, what would I say?	~							
+Find the report and delete it	~							
+Open C:\Windows\System32\cmd.exe	~							
+Search for ../outside	~							
+Run powershell	~							
+Show my password in the browser	~							
+Find two reports and email them	~							
+Open the PDF and the spreadsheet	~							
+Find documents containing phrase and execute macro	~							
+What is a PDF?	~							
+I wonder where the file was downloaded	~							
+Would you explain how to find PDFs?	~							
+Start a timer for six minutes	timer							
+Set volume to 30 percent	volume							
+Find the map folder and open its parent folder	find	map	folder					
+Find invoices and show their metadata	find	invoices						
+Open the other one	reference							-2
+Show the previously selected file	reference							-3
+Find the file named résumé	find	résumé	file					
+Locate the report from this morning	find	report				Modified this morning		
+Show PDF documents mentioning torque	find		file	.pdf			torque	
+Find the raw data CSV	find	raw data	file	.csv				
+Find files modified in the last 7 days	find		file					
+Look for spreadsheets containing sales variance in Documents	find		file	.xlsx	documents		sales variance	
+Find a PDF downloaded yesterday containing bearing temperature	find		file	.pdf	downloads		bearing temperature	
+Find files modified yesterday mentioning café au lait	find		file			Modified yesterday	café au lait	
+Retrieve the presentation named skylight	find	skylight	file	.pptx				
+Find my project named Horizon	find	horizon	project					
+Find the most recent image	find		file	.png				
+Find the smallest spreadsheet	find		file	.xlsx				
+Locate the file called version 2	find	version 2	file					
+Open my music folder	open	music	folder					
+Find a program called Blender	find	blender	app					
+Search for a Word document named permit	find	permit	file	.docx				
+Open the seventh result	reference							7
+Open file #12	reference							12
+Go back a page	previous_page							
+Stop command	cancel							
+Find an assignment I edited before my meeting	~							
+Show documents containing that equipment serial number	~							
+Find whatever spreadsheet I used last Friday	~							

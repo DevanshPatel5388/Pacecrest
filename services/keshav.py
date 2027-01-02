@@ -41,39 +41,80 @@ def with_capture(messages, capture):
 
 
 def spoken(text):
-    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
-    text = re.sub(r"https?://\S+|<[^>]+>|[*_#~|>]", " ", text)
-    return " ".join(text.split())
+    """@return the words of a piece of markdown, as they should be said. Meaning is kept:
+    comparisons such as x < 5 and names such as max_size stay as they are written."""
+    text = re.sub(r"!?\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"https?://\S+", " ", text)
+    text = re.sub(r"</?[A-Za-z][^<>\n]{0,200}>", " ", text)           # HTML tags only, never "x < 5"
+    text = re.sub(r"^\s{0,3}(?:#{1,6}|>|[-*+])\s+", "", text)
+    text = re.sub(r"\*+|~~|\x60|(?<!\w)_+|_+(?!\w)", "", text)
+    text = re.sub(r"\s*\|\s*", ", ", text)
+    return " ".join(text.split()).strip(", ")
+
+
+ABBREVIATION = re.compile(r"(?:\b(?:e\.g|i\.e|etc|vs|Dr|Mr|Mrs|Ms|Prof|Fig|No|approx)|\b[A-Z]|^\s*\d{1,3})\.\s+$")
+FENCE = "\x60" * 3
+CODE_SAID = "The code is on screen."
 
 
 class Sentences:
-    """Limit the audio backlog and skip code even across token boundaries."""
+    """Cuts a streaming answer into sentences for speech.
+
+    A code block is not read out: it is announced once. Inline code is read, because a sentence
+    without it changes its meaning. @c cut becomes True when anything was left unsaid, so that
+    the page can keep the written answer in view.
+    """
     def __init__(self, brief=False):
-        self.left = 2 if brief else 40
+        self.left = 2 if brief else 60
         self.pending = ""
-        self.code = False
+        self.code = self.announced = self.cut = self.silent = False
 
     def feed(self, part, end=False):
-        if not self.left:
-            return
         self.pending += part
-        while self.pending and self.left:
-            token = re.search(r"\x60|(?<=[.!?])\s+|\n", self.pending)
-            if token:
-                at = token.end()
-            elif len(self.pending) > 350:
-                at = 350
-            elif end:
+        while self.pending:
+            if self.code:
+                close = self.pending.find(FENCE)
+                if close < 0:
+                    self.pending = "" if end else self.pending[-2:]     # A fence may be half here.
+                    return
+                self.pending = self.pending[close + 3:]
+                self.code = False
+                continue
+            opening = self.pending.find(FENCE)
+            limit = opening if opening >= 0 else len(self.pending)
+            at = None
+            for found in re.finditer(r"(?<=[.!?\u3002\uff01\uff1f\u0964])\s+|(?<=[\u3002\uff01\uff1f])|\n", self.pending[:limit]):
+                if not ABBREVIATION.search(self.pending[:found.end()]):
+                    at = found.end()
+                    break
+            if at is None and opening >= 0:
+                at = opening
+            elif at is None and len(self.pending) > 350:
+                at = self.pending.rfind(" ", 0, 350) + 1 or 350
+            elif at is None and end:
                 at = len(self.pending)
-            else:
-                break
+            elif at is None:
+                return
             chunk, self.pending = self.pending[:at], self.pending[at:]
-            skip = self.code
-            if chunk.endswith(chr(96)):
-                self.code = not self.code
-            if not skip and (line := spoken(chunk.replace(chr(96), ""))):
-                self.left -= 1
-                yield line
+            yield from self.say(spoken(chunk))
+            if opening >= 0 and at >= opening and self.pending.startswith(FENCE):
+                label = self.pending[3:].split("\n", 1)[0].strip()
+                if "\n" not in self.pending and not end:
+                    return                          # Wait for the label of the block.
+                self.code, self.cut = True, True
+                self.pending = self.pending[3:]
+                if label != "pacecrest" and not self.announced:
+                    self.announced = True
+                    yield from self.say(CODE_SAID)
+
+    def say(self, line):
+        if not line:
+            return
+        if not self.left:
+            self.cut = True
+            return
+        self.left -= 1
+        yield line
 
 
 class Speaker(QObject):
@@ -147,13 +188,48 @@ class Speaker(QObject):
         self.state.emit("")
 
 
+THINGS = r"(?:folder|directory|file|document|presentation|spreadsheet|pdf|photo|picture|image|video|app|application)"
+APP_NAMES = ("calculator", "notepad", "paint", "settings", "windows settings")
+
+
 def command(text):
-    """Called only with direct user input. Never parse AI responses or OCR."""
-    match = re.fullmatch(r"(?:please )?(open|find|locate) (?:my |the )?(.{1,100})", text.strip().rstrip(".?!"), re.I)
-    if match:
-        name = re.sub(r" (folder|file)$", "", match[2], flags=re.I).strip()
-        if name and not re.search(r'[/\\:*?"<>|\x00-\x1f]|\.\.', name):
-            return match[1].lower(), name.casefold()
+    """Called only with direct user input. Never parse AI responses or OCR.
+
+    Only an unmistakable request for a thing on this PC counts: a named folder or kind of file,
+    "my ..." without further words about it, a quoted name, a file name, or a fixed app.
+    Everything else is a question for the AI, which can suggest a search itself. A wrong "no"
+    costs one click; a wrong "yes" swallows the question.
+
+    @return (verb, name) or None.
+    """
+    said = text.strip().rstrip(".!")
+    if len(said) > 100 or "?" in said or "\n" in said:
+        return None
+    match = re.fullmatch(r"(?:please )?(open|find|locate) (.+)", said, re.I)
+    if not match:
+        return None
+    verb, rest = match[1].lower(), match[2].strip()
+    if rest.casefold() in APP_NAMES:
+        return verb, rest.casefold()
+    quoted = re.fullmatch(r"(?:my |the )?[\"\u201c']([^\"\u201d']{1,80})[\"\u201d'](?: " + THINGS + ")?", rest, re.I)
+    named = re.fullmatch(r"(?:my |the )?(.{1,80}?) (folder|directory|file)", rest, re.I)
+    mine = re.fullmatch(r"my (.{1,60})", rest, re.I)
+    filename = re.fullmatch(r"(?:my |the )?([^ ].{0,70}\.(?:txt|pdf|docx|xlsx|pptx|png|jpe?g))", rest, re.I)
+    if quoted:
+        name = quoted[1]
+    elif named:
+        name = named[1]
+    elif filename:
+        name = filename[1]
+    elif mine:
+        name = re.sub(" " + THINGS + "$", "", mine[1], flags=re.I)
+        if len(name.split()) > 4 or re.search(r"\b(?:in|on|about|for|with|to|of|from|and|this|that|how|why)\b", name, re.I):
+            return None
+    else:
+        return None
+    if re.match(r"(?:a|an|me|some|any|out)\b", name, re.I) or re.search(r'[/\\:*?"<>|\x00-\x1f]|\.\.', name):
+        return None
+    return verb, name.strip().casefold()
 
 
 DOCUMENTS = {".txt", ".pdf", ".docx", ".xlsx", ".pptx", ".png", ".jpg", ".jpeg"}

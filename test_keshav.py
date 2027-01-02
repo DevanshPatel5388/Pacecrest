@@ -12,10 +12,35 @@ class Core(unittest.TestCase):
         self.assertEqual(list(s.feed(". More. ", True)), ["See this."])
 
     def test_code(self):
+        # Behaviour change: a code block is still never read, but is announced once,
+        # so that a listener knows the answer holds something to look at.
         s = Sentences()
         fence = chr(96)*3
-        self.assertEqual(list(s.feed(fence+"print('secret')\n")), [])
-        self.assertEqual(list(s.feed(fence+"Done", True)), ["Done"])
+        self.assertEqual(list(s.feed(fence+"print('secret')\n")), ["The code is on screen."])
+        self.assertEqual(list(s.feed("more = 'secret'\n"+fence[:2])), [])
+        self.assertEqual(list(s.feed(fence[2:]+"Done", True)), ["Done"])
+        self.assertTrue(s.cut)
+
+    def test_inline_code_and_comparisons_are_said(self):
+        for text, said in (("Press `Ctrl+C` to copy.", "Press Ctrl+C to copy."),
+                           ("It holds when x < 5 and y > 3.", "It holds when x < 5 and y > 3."),
+                           ("Set max_size to 10.", "Set max_size to 10."),
+                           ("Use a port, e.g. 443. Done.", "Use a port, e.g. 443.|Done."),
+                           ("A <b>bold</b> word.", "A bold word.")):
+            self.assertEqual("|".join(Sentences().feed(text, True)), said)
+
+    def test_questions_are_never_taken_for_file_commands(self):
+        for text in ("Find the derivative of x squared", "Open a savings account, how does that work?",
+                     "find me a good recipe for dinner", "Find my mistake in this code", "open the pod bay doors",
+                     "Find out why the sky is blue", "Open source licences, explain them",
+                     "find my way to learn French"):
+            self.assertIsNone(command(text), text)
+        for text, want in (("Open my Networking folder", ("open", "networking")),
+                           ('find "budget 2026"', ("find", "budget 2026")),
+                           ("open report.pdf", ("open", "report.pdf")),
+                           ("find the routing lab document", None), ("open calculator", ("open", "calculator")),
+                           ("find my r\u00e9sum\u00e9", ("find", "r\u00e9sum\u00e9"))):
+            self.assertEqual(command(text), want, text)
 
     def test_visual(self):
         self.assertTrue(visual(Link("gemini", "", ""), "gemini-2.5-flash"))

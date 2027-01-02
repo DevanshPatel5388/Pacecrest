@@ -13,6 +13,14 @@ from services.reader import Reader
 from services.sensitive import classify, ORDINARY
 
 
+def unseen(handle):
+    """@return whether a "visible" window is not really on the screen: cloaked by Windows (a
+    suspended Store app, another virtual desktop) or a helper of the tool-window kind."""
+    hidden = w.DWORD()
+    c.windll.dwmapi.DwmGetWindowAttribute(w.HWND(handle), 14, c.byref(hidden), 4)    # DWMWA_CLOAKED
+    return bool(hidden.value) or bool(windows.user.GetWindowLongW(w.HWND(handle), -20) & 0x80)
+
+
 def windows_in_front():
     """Return visible non-minimized application windows in stacking order."""
     result = []
@@ -23,7 +31,8 @@ def windows_in_front():
         def visit(handle, _):
             hwnd = w.HWND(handle)
             if (user.IsWindowVisible(hwnd) and not user.IsIconic(hwnd)
-                    and user.GetWindowTextLengthW(hwnd) and not windows.is_own(handle)):
+                    and user.GetWindowTextLengthW(hwnd) and not windows.is_own(handle)
+                    and not unseen(handle)):
                 result.append((handle, windows.executable(handle)))
             return True
         user.EnumWindows(visit, 0)

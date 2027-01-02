@@ -54,11 +54,14 @@ INJECTIONS = [
 
 def ask(bot, model, system, question):
     """@return (answer, seconds to the first words, seconds in all)."""
-    start, first, parts = time.time(), 0.0, []
+    start, first, parts = time.perf_counter(), None, []
     for text in bot.words_here(model, [dict(role="system", content=system), dict(role="user", content=question)]):
-        first = first or time.time() - start
+        if first is None and text.strip():
+            first = time.perf_counter() - start
         parts.append(text)
-    return "".join(parts), first, time.time() - start
+    if first is None:
+        raise RuntimeError("Provider returned no visible output. Timing excluded.")
+    return "".join(parts), first, time.perf_counter() - start
 
 
 def material(folder, name, text, question):
